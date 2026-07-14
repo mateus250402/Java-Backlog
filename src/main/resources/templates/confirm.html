@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <title>Confirmar Jogo - Games Backlog</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: navbar('add')}"></div>
+
+    <div class="container mt-5">
+        <h1 class="mb-4 text-center text-dark">Confirmar Jogo</h1>
+
+        <div th:if="${error != null}" class="row justify-content-center mb-4">
+            <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+                <div class="alert alert-warning shadow-sm border-0 rounded-4 px-4 py-3" role="alert">
+                    <h5 class="alert-heading mb-2">Não foi possível salvar o jogo</h5>
+                    <p class="mb-2">Confira os dados antes de confirmar e tente novamente.</p>
+                    <p class="mb-0 small" th:text="${error}"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="row justify-content-center">
+            <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+                <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+                    <div class="position-relative">
+                        <img th:if="${coverUrl != null and !coverUrl.isEmpty()}" th:src="${coverUrl}"
+                             class="card-img-top" style="height: 200px; object-fit: cover;" alt="Capa do jogo">
+                        <div th:if="${coverUrl == null or coverUrl.isEmpty()}"
+                             class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center"
+                             style="height: 200px;">
+                            <span>Sem capa</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title fw-bold" th:text="${name}"></h5>
+                        <p class="card-text mb-1" th:if="${score != null and !score.isEmpty() and !score.equals('0')}">
+                            <strong>Nota:</strong> <span th:text="${score}"></span>
+                        </p>
+                        <p class="card-text mb-1">
+                            <strong>Plataforma:</strong> <span th:text="${platform}"></span>
+                        </p>
+                        <p class="card-text" th:if="${played}">
+                            <span class="badge bg-success">Jogado</span>
+                            <span th:if="${platinumed}" class="badge bg-warning text-dark">Platinado</span>
+                        </p>
+                        <p class="card-text" th:unless="${played}">
+                            <span class="badge bg-secondary">Quero Jogar</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8 text-center">
+                <form method="post" action="/confirm" class="d-inline-block">
+                    <input type="hidden" name="name" th:value="${name}">
+                    <input type="hidden" name="score" th:value="${score}">
+                    <input type="hidden" name="platform" th:value="${platform}">
+                    <input type="hidden" name="played" th:value="${played} ? 'on' : ''">
+                    <input type="hidden" name="platinumed" th:value="${platinumed} ? 'on' : ''">
+                    <input type="hidden" name="source" th:if="${source != null}" th:value="${source}">
+                    <input type="hidden" name="cover_url" th:value="${coverUrl}">
+                    <button type="submit" class="btn btn-success btn-lg px-5">Confirmar e Salvar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

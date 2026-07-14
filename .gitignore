@@ -22,3 +22,13 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 .idea/misc.xml
+
+# Gradle build output
+build/
+.gradle/
+
+# API credentials (igdb client-id and client-secret)
+config.properties
+
+# SQLite database (user-managed)
+*.db

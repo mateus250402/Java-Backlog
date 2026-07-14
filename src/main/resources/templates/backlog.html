@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <title>Meu Backlog - Games Backlog</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        body { background: #f8f9fa; }
+        .htmx-indicator { display: none; }
+        .htmx-request .htmx-indicator { display: inline-block; }
+        .htmx-request#game-list { opacity: 0.5; transition: opacity 0.2s ease-in-out; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .game-card { border-radius: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.07); border: 1px solid #e0e0e0; color: #222; overflow: hidden; position: relative; padding: 0; background: #fff; transition: box-shadow 0.2s; height: 100%; display: flex; flex-direction: column; }
+        .game-card:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+        .game-cover { border-radius: 1rem 1rem 0 0; background: #222; height: 200px; width: 100%; object-fit: cover; display: block; transition: filter 0.3s ease; }
+        .game-title { font-size: 1rem; line-height: 1.2; font-weight: bold; margin-bottom: 0.2rem; }
+        .game-info { font-size: 0.8rem; line-height: 1.1; }
+        .game-col { padding: 0.75rem !important; display: flex; flex-direction: column; justify-content: flex-start; flex-grow: 1; }
+        .game-img-col { padding: 0 !important; display: flex; align-items: center; justify-content: flex-start; background: #f0f0f0; width: 100%; height: 200px; }
+        .platinum-tag { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.3); color: #4a6fa5; padding: 2px 10px; font-size: 1.1rem; border-radius: 0.8rem; z-index: 20; font-weight: 800; border: 1px solid rgba(0,0,0,0.2); filter: sepia(1) hue-rotate(180deg) brightness(1.1) contrast(1.2); }
+        .htmx-request.game-card { opacity: 0.5; }
+        .container-mobile { width: 100%; padding-right: var(--bs-gutter-x, .75rem); padding-left: var(--bs-gutter-x, .75rem); margin-right: auto; margin-left: auto; }
+        @media (min-width: 576px) { .container-mobile { max-width: 540px; } }
+        @media (min-width: 768px) { .container-mobile { max-width: 720px; } }
+        @media (min-width: 992px) { .container-mobile { max-width: 960px; } }
+        @media (min-width: 1200px) { .container-mobile { max-width: 1140px; } }
+        @media (min-width: 1400px) { .container-mobile { max-width: 1320px; } }
+        @media (max-width: 576px) { .container-mobile { padding-left: 10px; padding-right: 10px; max-width: 100%; } .row { --bs-gutter-x: 0.5rem; } }
+        @media (max-width: 576px) { .btn { padding: 0.5rem 0.75rem; font-size: 0.9rem; } .form-control, .form-select { font-size: 16px; } }
+        @media (max-width: 576px) { .game-card { height: 100%; min-height: 250px; border-radius: 1rem; margin-bottom: 0px; } .game-title { font-size: 1rem; line-height: 1.2; margin-bottom: 4px !important; } .game-info { font-size: 0.85rem; } .game-img-col, .game-cover { width: 100% !important; height: 180px !important; border-radius: 1rem 1rem 0 0 !important; } .game-col { padding: 0.6rem !important; flex-grow: 1; display: flex; flex-direction: column; justify-content: flex-start; } .platinum-tag { top: 6px; right: 6px; font-size: 1rem; padding: 2px 8px; } }
+    </style>
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: navbar('backlog')}"></div>
+
+    <div class="container-mobile mt-5">
+        <h1 class="mb-4 text-center text-dark fw-bold">Meu Backlog</h1>
+
+        <div th:if="${editError != null and htmx != true}" class="alert alert-warning shadow-sm border-0 rounded-4 px-4 py-3" role="alert">
+            <h5 class="alert-heading mb-2">Não foi possível atualizar o jogo</h5>
+            <p class="mb-2">Nada foi perdido. Ajuste os dados e tente novamente.</p>
+            <p class="mb-0 small" th:text="${editError}"></p>
+        </div>
+
+        <div class="mb-4 text-center d-flex justify-content-center gap-2 flex-wrap">
+            <a href="/add" class="btn btn-success">Adicionar Jogo</a>
+            <a href="/recomend" class="btn btn-primary fw-bold">✨ Recomendações</a>
+            <a href="/tournament" class="btn btn-warning fw-bold">🏆 O que Jogar?</a>
+            <a href="/" class="btn btn-outline-primary">Home</a>
+        </div>
+
+        <form id="filter-form" method="get" action="/backlog"
+              hx-get="/backlog"
+              hx-target="#game-list"
+              hx-select="#game-list"
+              hx-trigger="change from:select, change from:input[type='checkbox'], input from:#search-input delay:300ms"
+              hx-push-url="true"
+              hx-indicator="#loading-indicator"
+              hx-swap="innerHTML transition:true"
+              class="mb-4 d-flex flex-wrap justify-content-center align-items-center gap-2">
+            <input type="text" id="search-input" name="search" class="form-control" style="max-width: 250px;" placeholder="Pesquisar jogos..." th:value="${search}">
+            <select id="platform-select" name="platform" class="form-select w-auto">
+                <option value="" th:selected="${#strings.isEmpty(platform)}">Todas</option>
+                <option value="PlayStation" th:selected="${platform == 'PlayStation'}">PlayStation</option>
+                <option value="Nintendo" th:selected="${platform == 'Nintendo'}">Nintendo</option>
+                <option value="PC" th:selected="${platform == 'PC'}">PC</option>
+                <option value="Xbox" th:selected="${platform == 'Xbox'}">Xbox</option>
+            </select>
+            <select id="sort-select" name="sort" class="form-select w-auto">
+                <option value="alpha" th:selected="${sort == 'alpha'}">Ordem Alfabética</option>
+                <option value="recent" th:selected="${sort == 'recent' or sort == null}">Mais Recentes</option>
+                <option value="score" th:selected="${sort == 'score'}">Ordenar por Nota</option>
+            </select>
+            <div class="d-flex gap-3 px-2">
+                <div class="form-check">
+                    <input type="checkbox" name="want_to_play" class="form-check-input" id="filterWantToPlay" th:checked="${wantToPlay}">
+                    <label class="form-check-label" for="filterWantToPlay">Quero Jogar</label>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" name="played" class="form-check-input" id="filterPlayed" th:checked="${played}">
+                    <label class="form-check-label" for="filterPlayed">Jogado</label>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" name="platinumed" class="form-check-input" id="filterPlatinumed" th:checked="${platinumed}">
+                    <label class="form-check-label" for="filterPlatinumed">Platinado</label>
+                </div>
+            </div>
+        </form>
+
+        <h2 class="mt-4 mb-3 text-secondary d-flex align-items-center gap-2">
+            <span>Jogos Salvos</span>
+            <div id="loading-indicator" class="htmx-indicator spinner-border spinner-border-sm text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+        </h2>
+
+        <div id="game-list" class="fade-in" th:replace="~{fragments/game-list :: game-list(${games}, ${editError})}"></div>
+    </div>
+
+    <div id="game-details-modal" class="modal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="edit-form" method="post" action=""
+                      hx-include="#filter-form"
+                      hx-target="#game-list"
+                      hx-select="#game-list"
+                      hx-swap="innerHTML transition:true">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Editar Jogo</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body text-start">
+                        <div id="edit-form-feedback" class="mb-3"></div>
+
+                        <div class="text-center mb-3">
+                            <img id="modal-cover" src="" class="img-fluid rounded mx-auto d-block" style="max-height: 200px; display: none;" alt="Capa do Jogo">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Título</label>
+                            <input type="text" id="modal-title-input" name="name" class="form-control" required>
+                        </div>
+
+                        <div id="modal-tags-container" class="mb-3">
+                            <div id="modal-genres-tags" class="d-flex flex-wrap gap-1 mb-1"></div>
+                            <div id="modal-themes-tags" class="d-flex flex-wrap gap-1"></div>
+                        </div>
+
+                        <div class="mb-3" id="modal-score-container">
+                            <label class="form-label">Nota (0-10)</label>
+                            <input type="number" id="modal-score-input" name="score" step="0.1" min="0" max="10" class="form-control">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Plataforma</label>
+                            <select id="modal-platform-input" name="edit_platform" class="form-select" required>
+                                <option value="PC">PC</option>
+                                <option value="PlayStation">PlayStation</option>
+                                <option value="Xbox">Xbox</option>
+                                <option value="Nintendo">Nintendo</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3 d-flex gap-4">
+                            <div class="form-check">
+                                <input type="checkbox" id="modal-played-input" name="edit_played" class="form-check-input" onclick="toggleModalScore()">
+                                <label class="form-check-label" for="modal-played-input">Jogado</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" id="modal-platinum-input" name="edit_platinumed" class="form-check-input">
+                                <label class="form-check-label" for="modal-platinum-input">Platinado</label>
+                            </div>
+                        </div>
+
+                        <input type="hidden" id="modal-cover-url-input" name="cover_url">
+                    </div>
+                    <div class="modal-footer d-flex justify-content-between">
+                        <button type="button" class="btn btn-danger" onclick="handleDelete()">Excluir</button>
+                        <div>
+                            <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentGameId = null;
+
+        function showGameDetails(dataset) {
+            currentGameId = dataset.gameId;
+            const form = document.getElementById('edit-form');
+            const feedback = document.getElementById('edit-form-feedback');
+            form.action = '/edit/' + currentGameId;
+            form.setAttribute('hx-post', '/edit/' + currentGameId);
+            htmx.process(form);
+            if (feedback) feedback.innerHTML = '';
+
+            document.getElementById('modal-title-input').value = dataset.title;
+            document.getElementById('modal-score-input').value = dataset.score;
+            document.getElementById('modal-platform-input').value = dataset.platform;
+            document.getElementById('modal-cover-url-input').value = dataset.coverUrl || '';
+            document.getElementById('modal-played-input').checked = dataset.played === 'true';
+            document.getElementById('modal-platinum-input').checked = dataset.platinumed === 'true';
+            toggleModalScore();
+
+            const genresContainer = document.getElementById('modal-genres-tags');
+            const themesContainer = document.getElementById('modal-themes-tags');
+            genresContainer.innerHTML = '';
+            themesContainer.innerHTML = '';
+
+            if (dataset.genres) {
+                dataset.genres.split(',').forEach(function(g) {
+                    const span = document.createElement('span');
+                    span.className = 'badge rounded-pill bg-info text-dark';
+                    span.innerText = g.trim();
+                    genresContainer.appendChild(span);
+                });
+            }
+
+            if (dataset.themes) {
+                dataset.themes.split(',').forEach(function(t) {
+                    const span = document.createElement('span');
+                    span.className = 'badge rounded-pill bg-light text-dark border';
+                    span.innerText = t.trim();
+                    themesContainer.appendChild(span);
+                });
+            }
+
+            const coverImg = document.getElementById('modal-cover');
+            if (dataset.coverUrl && dataset.coverUrl !== '') {
+                coverImg.src = dataset.coverUrl;
+                coverImg.style.display = 'block';
+            } else {
+                coverImg.style.display = 'none';
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById('game-details-modal'));
+            modal.show();
+        }
+
+        function toggleModalScore() {
+            const played = document.getElementById('modal-played-input').checked;
+            const scoreInput = document.getElementById('modal-score-input');
+            const scoreContainer = document.getElementById('modal-score-container');
+            const platinumCheck = document.getElementById('modal-platinum-input');
+            if (!played) {
+                scoreInput.value = '';
+                scoreInput.disabled = true;
+                scoreContainer.style.opacity = '0.5';
+                platinumCheck.checked = false;
+                platinumCheck.disabled = true;
+            } else {
+                scoreInput.disabled = false;
+                scoreContainer.style.opacity = '1';
+                platinumCheck.disabled = false;
+            }
+        }
+
+        function handleDelete() {
+            if (confirm('Tem certeza que deseja excluir este jogo?')) {
+                const modalElement = document.getElementById('game-details-modal');
+                const modal = bootstrap.Modal.getInstance(modalElement);
+                htmx.ajax('POST', '/delete/' + currentGameId, {
+                    target: '#game-list',
+                    select: '#game-list',
+                    swap: 'innerHTML transition:true',
+                    values: Object.fromEntries(new FormData(document.getElementById('filter-form')))
+                }).then(function() {
+                    if (modal) modal.hide();
+                });
+            }
+        }
+
+        document.body.addEventListener('edit-saved', function() {
+            const modalElement = document.getElementById('game-details-modal');
+            const modal = bootstrap.Modal.getInstance(modalElement);
+            const feedback = document.getElementById('edit-form-feedback');
+            if (feedback) feedback.innerHTML = '';
+            if (modal) modal.hide();
+        });
+    </script>
+</body>
+</html>

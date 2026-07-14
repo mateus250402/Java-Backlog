@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+</head>
+<body>
+    <th:block th:fragment="apiConfigModal">
+        <th:block th:if="${!apiConfigured}">
+            <div class="modal fade" id="apiConfigModal" tabindex="-1"
+                 data-bs-backdrop="static" data-bs-keyboard="false"
+                 aria-labelledby="apiConfigModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+                    <div class="modal-content shadow-lg">
+                        <div class="modal-header bg-primary text-white border-0">
+                            <div>
+                                <h5 class="modal-title fw-bold" id="apiConfigModalLabel">
+                                    🔑 Configurar Acesso à API IGDB
+                                </h5>
+                                <p class="mb-0 small text-white-50">
+                                    Configure suas credenciais da Twitch para buscar jogos e gerar recomendações
+                                </p>
+                            </div>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="alert alert-info border-0 rounded-4 px-4 py-3">
+                                <h6 class="fw-bold mb-2">📋 Passo a passo para obter suas credenciais</h6>
+                                <ol class="mb-0 small">
+                                    <li class="mb-1">
+                                        Acesse o
+                                        <a href="https://dev.twitch.tv/console" target="_blank" class="fw-bold">
+                                            Twitch Developer Console
+                                        </a>
+                                        e faça login com sua conta Twitch
+                                    </li>
+                                    <li class="mb-1">
+                                        Clique em <strong>"Register Your Application"</strong>
+                                    </li>
+                                    <li class="mb-1">
+                                        Preencha o nome (ex: "Games Backlog"), use
+                                        <code>http://localhost:8080</code> como OAuth Redirect URL
+                                        e selecione a categoria <strong>"Application Integration"</strong>
+                                    </li>
+                                    <li class="mb-1">
+                                        Após registrar, clique em <strong>"Manage"</strong> e depois em
+                                        <strong>"New Secret"</strong> para gerar o Client Secret
+                                    </li>
+                                    <li class="mb-2">
+                                        Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong>
+                                        nos campos abaixo
+                                    </li>
+                                </ol>
+                            </div>
+
+                            <form th:action="@{/api-config}" method="post" class="mt-4">
+                                <input type="hidden" name="redirect" value="/" />
+
+                                <div class="mb-3">
+                                    <label for="clientId" class="form-label fw-bold">Client ID</label>
+                                    <input type="text" id="clientId" name="clientId"
+                                           class="form-control form-control-lg"
+                                           placeholder="Cole seu Client ID aqui"
+                                           th:value="${clientId}" required />
+                                    <div class="form-text">Encontrado no Twitch Developer Console após registrar seu aplicativo</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="clientSecret" class="form-label fw-bold">Client Secret</label>
+                                    <input type="password" id="clientSecret" name="clientSecret"
+                                           class="form-control form-control-lg"
+                                           placeholder="Cole seu Client Secret aqui"
+                                           th:value="${clientSecret}" required />
+                                    <div class="form-text">Gerado clicando em "New Secret" no console da Twitch</div>
+                                </div>
+
+                                <div th:if="${error}" class="alert alert-danger border-0 rounded-3 py-2 px-3">
+                                    <span th:text="${error}"></span>
+                                </div>
+
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                                        🔗 Testar e Salvar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer bg-light border-0 justify-content-center">
+                            <p class="text-muted small mb-0">
+                                Suas credenciais ficam salvas no arquivo
+                                <code>config.properties</code> (apenas localmente).
+                                Você pode alterá-las a qualquer momento.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    var modalEl = document.getElementById('apiConfigModal');
+                    if (modalEl && typeof bootstrap !== 'undefined') {
+                        var modal = new bootstrap.Modal(modalEl);
+                        modal.show();
+                    }
+                });
+            </script>
+        </th:block>
+    </th:block>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="game-list(games, editError)" id="game-list" class="fade-in">
+    <div th:if="${editError != null and htmx == true}" id="edit-form-feedback" hx-swap-oob="innerHTML" class="mb-3">
+        <div class="alert alert-warning shadow-sm border-0 rounded-4 px-4 py-3" role="alert">
+            <h6 class="alert-heading mb-2">Não foi possível salvar as alterações</h6>
+            <p class="mb-2">Ajuste os dados do jogo e tente novamente.</p>
+            <p class="mb-0 small" th:text="${editError}"></p>
+        </div>
+    </div>
+
+    <p th:if="${#lists.isEmpty(games)}" class="text-center text-muted fs-4">Nenhum jogo salvo ainda.</p>
+
+    <div th:unless="${#lists.isEmpty(games)}" class="row row-cols-2 row-cols-sm-2 row-cols-md-4 row-cols-lg-5 row-cols-xl-6 g-2 g-sm-4">
+        <div class="col" th:each="game : ${games}">
+            <div class="game-card position-relative h-100 d-flex flex-column"
+                 th:with="
+                     played=${game.played},
+                     plat=${game.platinumed},
+                     p=${game.platform},
+                     bg=${played} ? (${p} == 'PlayStation' ? '#e3ecfa' : (${p} == 'Nintendo' ? '#ffeaea' : (${p} == 'PC' ? '#e6e6e6ff' : (${p} == 'Xbox' ? '#eafaf1' : '#f8f9fa')))) : '#f0f0f0',
+                     border=${played} ? (${p} == 'PlayStation' ? '#0050d9' : (${p} == 'Nintendo' ? '#e60012' : (${p} == 'PC' ? '#303030ff' : (${p} == 'Xbox' ? '#107c10' : '#6c757d')))) : '#999999',
+                     cardStyle = 'background: ' + (${plat} ? 'rgba(0,0,0,0.05)' : ${bg}) + '; border-bottom: 8px solid ' + ${border} + ';' + (${played} ? '' : 'opacity: 0.6; filter: grayscale(0.5);') + ' cursor: pointer;'"
+                 th:style="${cardStyle}"
+                 th:data-game-id="${game.id}"
+                 th:data-title="${game.title}"
+                 th:data-score="${game.score}"
+                 th:data-platform="${game.platform}"
+                 th:data-cover-url="${game.coverUrl}"
+                 th:data-played="${game.played}"
+                 th:data-platinumed="${game.platinumed}"
+                 th:data-genres="${game.genres}"
+                 th:data-themes="${game.themes}"
+                 onclick="showGameDetails(this.dataset)">
+                <div class="game-img-col">
+                    <div th:if="${game.platinumed}" class="platinum-tag">🏆</div>
+                    <img th:if="${game.coverUrl != null and !game.coverUrl.isEmpty()}" th:src="${game.coverUrl}" class="game-cover" alt="Capa do jogo"
+                         th:style="${!game.played} ? 'filter: grayscale(1) contrast(0.8);' : ''">
+                    <div th:if="${game.coverUrl == null or game.coverUrl.isEmpty()}" class="bg-secondary text-white text-center rounded-top w-100 d-flex align-items-center justify-content-center" style="height:180px;">
+                        Sem capa disponível
+                    </div>
+                </div>
+                <div class="game-col">
+                    <div class="game-title" th:text="${game.title}"></div>
+                    <div th:if="${game.score > 0}" class="game-info">
+                        <strong>Nota: </strong><span th:text="${game.score}"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <meta charset="utf-8">
+</head>
+<body>
+    <th:block th:fragment="navbar(activePage)">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="/">🎮 Games Backlog</a>
+                <div class="navbar-nav ms-auto">
+                    <a class="nav-link" th:classappend="${activePage == 'login'} ? 'active' : ''" href="/login">Login</a>
+                    <a class="nav-link" th:classappend="${activePage == 'register'} ? 'active' : ''" href="/register">Registrar</a>
+                    <a class="nav-link" href="/logout">Logout</a>
+                    <a class="nav-link" th:classappend="${activePage == 'home'} ? 'active' : ''" href="/">Início</a>
+                    <a class="nav-link" th:classappend="${activePage == 'config'} ? 'active' : ''" href="/api-config">⚙ API</a>
+                </div>
+            </div>
+        </nav>
+        <div th:replace="~{fragments/api-config-modal :: apiConfigModal}"></div>
+    </th:block>
+</body>
+</html>

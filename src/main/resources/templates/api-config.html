@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <title>Configurar API - Games Backlog</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: navbar('config')}"></div>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+
+                <div th:if="${param.apiSaved}" class="alert alert-success border-0 rounded-4 px-4 py-3 mb-4">
+                    <h5 class="alert-heading fw-bold mb-1">✅ API configurada com sucesso!</h5>
+                    <p class="mb-0 small">As credenciais foram salvas e o token de acesso foi gerado.</p>
+                </div>
+
+                <div th:if="${apiConfigured}" class="alert alert-success border-0 rounded-4 px-4 py-3 mb-4 d-flex align-items-center gap-3">
+                    <span class="fs-3">✅</span>
+                    <div>
+                        <strong class="d-block">API configurada e funcionando</strong>
+                        <span class="small" th:if="${clientId}">
+                            Client ID: <code th:text="${#strings.substring(clientId, 0, 4) + '****'}"></code>
+                        </span>
+                    </div>
+                </div>
+                <div th:if="${!apiConfigured}" class="alert alert-secondary border-0 rounded-4 px-4 py-3 mb-4 d-flex align-items-center gap-3">
+                    <span class="fs-3">❌</span>
+                    <div>
+                        <strong class="d-block">API não configurada</strong>
+                        <span class="small">Configure seu Client-ID e Client-Secret da Twitch abaixo.</span>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+                    <div class="card-header bg-primary text-white p-4">
+                        <h3 class="m-0 fw-bold">🔑 Configurar Acesso à API IGDB</h3>
+                        <p class="mb-0 mt-1 small text-white-50">
+                            Configure suas credenciais da Twitch para buscar jogos e gerar recomendações
+                        </p>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="alert alert-info border-0 rounded-4 px-4 py-3">
+                            <h6 class="fw-bold mb-2">📋 Passo a passo</h6>
+                            <ol class="mb-0 small">
+                                <li class="mb-1">
+                                    Acesse o
+                                    <a href="https://dev.twitch.tv/console" target="_blank" class="fw-bold">
+                                        Twitch Developer Console
+                                    </a>
+                                    e faça login com sua conta Twitch
+                                </li>
+                                <li class="mb-1">
+                                    Clique em <strong>"Register Your Application"</strong>
+                                </li>
+                                <li class="mb-1">
+                                    Preencha o nome (ex: "Games Backlog"), use
+                                    <code>http://localhost:8080</code> como OAuth Redirect URL
+                                    e selecione a categoria <strong>"Application Integration"</strong>
+                                </li>
+                                <li class="mb-1">
+                                    Após registrar, clique em <strong>"Manage"</strong> e depois em
+                                    <strong>"New Secret"</strong> para gerar o Client Secret
+                                </li>
+                                <li class="mb-2">
+                                    Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong>
+                                    nos campos abaixo
+                                </li>
+                            </ol>
+                        </div>
+
+                        <form th:action="@{/api-config}" method="post" class="mt-4">
+                            <div class="mb-3">
+                                <label for="clientId" class="form-label fw-bold">Client ID</label>
+                                <input type="text" id="clientId" name="clientId"
+                                       class="form-control form-control-lg"
+                                       placeholder="Cole seu Client ID aqui"
+                                       th:value="${clientId}" required />
+                                <div class="form-text">Encontrado no Twitch Developer Console após registrar seu aplicativo</div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="clientSecret" class="form-label fw-bold">Client Secret</label>
+                                <input type="password" id="clientSecret" name="clientSecret"
+                                       class="form-control form-control-lg"
+                                       placeholder="Cole seu Client Secret aqui"
+                                       th:value="${clientSecret}" required />
+                                <div class="form-text">Gerado clicando em "New Secret" no console da Twitch</div>
+                            </div>
+
+                            <div th:if="${error}" class="alert alert-danger border-0 rounded-3 py-2 px-3">
+                                <span th:text="${error}"></span>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                                    🔗 Testar e Salvar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="card-footer bg-light border-0 text-center p-3">
+                        <p class="text-muted small mb-0">
+                            Suas credenciais ficam salvas no arquivo
+                            <code>config.properties</code> (apenas localmente).
+                        </p>
+                        <a href="/" class="btn btn-link text-decoration-none">← Voltar ao início</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
