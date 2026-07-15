@@ -183,6 +183,7 @@ public class IgdbAuthService {
 
     public static WebClient.Builder webClientBuilder() {
         return WebClient.builder()
-                .clientConnector(new JdkClientHttpConnector(HttpClient.newHttpClient()));
+                .clientConnector(new JdkClientHttpConnector(HttpClient.newHttpClient()))
+                .codecs(cfg -> cfg.defaultCodecs().maxInMemorySize(4 * 1024 * 1024));
     }
 }

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <meta charset="utf-8">
+</head>
+<body>
+    <th:block th:fragment="recommendation-card(game)">
+        <div class="col">
+            <div class="card h-100 shadow-sm border-0 rounded-4 overflow-hidden position-relative recommended-card">
+                <form method="post" action="/ignore-recomend" class="position-absolute" style="top: 8px; right: 8px; z-index: 10;">
+                    <input type="hidden" name="title" th:value="${game.name}">
+                    <button type="submit" class="btn btn-sm btn-light rounded-circle shadow-sm"
+                            style="width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0.8;"
+                            title="Não recomendar este jogo">&#10005;</button>
+                </form>
+
+                <div class="d-flex flex-column flex-md-row align-items-stretch recommended-card-body">
+                    <div class="recommended-media">
+                        <img th:if="${game.coverUrl != null}" th:src="${game.coverUrl}" class="recommended-cover" alt="Capa">
+                        <div th:unless="${game.coverUrl != null}" class="bg-secondary h-100 w-100 d-flex align-items-center justify-content-center text-white">Sem capa</div>
+                    </div>
+
+                    <div class="p-3 flex-grow-1 d-flex flex-column justify-content-between recommended-content">
+                        <div class="mb-3">
+                            <h5 class="card-title fw-bold mb-1" style="font-size: 1.1rem;" th:text="${game.name}"></h5>
+                            <p class="text-muted small mb-0" th:text="${game.year != null ? game.year : ''}"></p>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 recommended-tags"
+                             th:with="genreCount=${game.genres != null ? game.genres.size() : 0}; themeCount=${game.themes != null ? game.themes.size() : 0}">
+                            <span th:if="${genreCount > 0}" class="badge rounded-pill"
+                                  style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                  th:text="${game.genres[0]}"></span>
+                            <span th:if="${genreCount > 1}" class="badge rounded-pill"
+                                  style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                  th:text="${game.genres[1]}"></span>
+                            <span th:if="${themeCount > 0}" class="badge rounded-pill"
+                                  style="background: #f3e5f5; color: #7b1fa2; font-size: 0.7rem;"
+                                  th:text="${game.themes[0]}"></span>
+                        </div>
+
+                        <a th:href="'https://www.youtube.com/results?search_query=' + ${game.name.replace(' ', '+')} + '+game review'"
+                           target="_blank" class="btn btn-sm btn-outline-danger align-self-start mt-3"
+                           style="position: relative; z-index: 2; padding: 0.1rem 0.4rem; font-size: 0.75rem;"
+                           title="Pesquisar no YouTube">&#9654;</a>
+                    </div>
+                </div>
+
+                <a th:href="'/add?name=' + ${game.name.replace(' ', '+')} + '&source=recomend'" class="stretched-link"></a>
+            </div>
+        </div>
+    </th:block>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <title>O que Jogar? - Tournament - Games Backlog</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        body { background: #f8f9fa; }
+        .selection-img { height: 150px; object-fit: cover; transition: opacity 0.2s; }
+        .selection-card { border: 4px solid transparent; transition: all 0.2s; }
+        .cursor-pointer { cursor: pointer; }
+        .battle-img { width: 100%; height: 450px; object-fit: cover; display: block; }
+        .vs-badge { background: #0d6efd; color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.5rem; z-index: 5; flex-shrink: 0; border: 4px solid white; margin: -20px 0; }
+        .battle-wrapper { max-width: 350px; }
+        @media (max-width: 768px) {
+            .battle-img { height: 280px; }
+            .vs-badge { width: 50px; height: 50px; font-size: 1.2rem; margin: -25px 0; }
+            .tournament-title { font-size: 1.4rem; }
+            .battle-wrapper { max-width: 100%; }
+        }
+        .battle-card { border: none; border-radius: 15px; overflow: hidden; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s; }
+        .battle-card:hover { transform: scale(1.05); z-index: 2; box-shadow: 0 20px 40px rgba(0,0,0,0.3) !important; }
+        .battle-card-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.8)); padding: 20px 15px 10px; text-shadow: 1px 1px 3px rgba(0,0,0,0.5); }
+        .hover-scale { transition: transform 0.2s; }
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .tournament-checkbox:checked ~ .selection-img { opacity: 1; filter: none; }
+        .tournament-checkbox:not(:checked) ~ .selection-img { opacity: 0.3; filter: grayscale(1); }
+        .tournament-checkbox:checked ~ .card-body { background: #0d6efd !important; color: white !important; }
+        .tournament-checkbox:not(:checked) ~ .card-body { background: white; color: #666; }
+        .random-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+        .random-card { transform: scale(0.5); opacity: 0; transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .random-card.show { transform: scale(1); opacity: 1; }
+        .slot-machine { height: 300px; overflow: hidden; position: relative; width: 200px; border: 4px solid #ffc107; border-radius: 12px; background: #222; }
+        .slot-strip { position: absolute; top: 0; left: 0; width: 100%; transition: top 3s cubic-bezier(0.45, 0.05, 0.55, 0.95); }
+        .slot-item { height: 300px; width: 100%; object-fit: cover; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">🎮 Games Backlog</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/backlog">Voltar ao Backlog</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5 text-center">
+        <div id="tournament-container">
+            <div th:if="${view == 'selection'}" class="fade-in">
+                <script>
+                    function toggleAll() {
+                        var checkboxes = document.querySelectorAll('.tournament-checkbox');
+                        if (checkboxes.length === 0) return;
+                        var allChecked = Array.from(checkboxes).every(function(c) { return c.checked; });
+                        checkboxes.forEach(function(c) { c.checked = !allChecked; });
+                    }
+                    var lastSelectedId = null;
+                    var pickRandomPending = null;
+                    function pickRandom() {
+                        if (pickRandomPending) { clearTimeout(pickRandomPending); pickRandomPending = null; }
+                        var checkboxes = Array.from(document.querySelectorAll('.tournament-checkbox'));
+                        if (checkboxes.length === 0) return alert('Selecione ao menos um jogo para sortear!');
+                        var overlay = document.getElementById('random-picker-overlay');
+                        var strip = document.getElementById('slot-strip');
+                        var container = document.getElementById('random-card-container');
+                        var nameDisplay = document.getElementById('random-game-name');
+                        var randomIdx = Math.floor(Math.random() * checkboxes.length);
+                        var selectedInput = checkboxes[randomIdx];
+                        var gameCard = selectedInput.closest('.card');
+                        var gameTitle = gameCard.querySelector('.small').innerText;
+                        var gameImg = gameCard.querySelector('.selection-img').src;
+                        lastSelectedId = selectedInput.value;
+                        strip.innerHTML = '';
+                        container.classList.remove('show');
+                        strip.style.transition = 'none';
+                        strip.style.top = '0px';
+                        for (var i = 0; i < 20; i++) {
+                            var img = document.createElement('img');
+                            var randImg = checkboxes[Math.floor(Math.random() * checkboxes.length)].closest('.card').querySelector('.selection-img').src;
+                            img.src = (i === 19) ? gameImg : randImg;
+                            img.className = 'slot-item';
+                            strip.appendChild(img);
+                        }
+                        overlay.style.display = 'flex';
+                        setTimeout(function() {
+                            strip.style.transition = 'top 2.5s cubic-bezier(0.1, 0, 0.1, 1)';
+                            strip.style.top = '-' + (19 * 300) + 'px';
+                        }, 50);
+                        pickRandomPending = setTimeout(function() {
+                            nameDisplay.innerText = gameTitle;
+                            container.classList.add('show');
+                            pickRandomPending = null;
+                        }, 2600);
+                    }
+                    function hideRandom() {
+                        if (pickRandomPending) { clearTimeout(pickRandomPending); pickRandomPending = null; }
+                        document.getElementById('random-picker-overlay').style.display = 'none';
+                        document.getElementById('random-card-container').classList.remove('show');
+                    }
+                    function confirmRandom() {
+                        if (pickRandomPending) { clearTimeout(pickRandomPending); pickRandomPending = null; }
+                        var checkboxes = document.querySelectorAll('.tournament-checkbox');
+                        checkboxes.forEach(function(c) { c.checked = (c.value === lastSelectedId); });
+                        document.getElementById('tournament-form').submit();
+                    }
+                </script>
+
+                <h1 class="mb-2 fw-bold">🏆 O que Jogar?</h1>
+                <p class="text-muted mb-4">Selecione os jogos que entrarão na disputa ou use todos</p>
+
+                <form id="tournament-form"
+                      hx-post="/tournament/start"
+                      hx-target="#tournament-container"
+                      hx-swap="innerHTML transition:true">
+                    <div class="mb-4 d-flex justify-content-center gap-2 flex-wrap">
+                        <button type="button" class="btn btn-outline-secondary shadow-sm" onclick="toggleAll()">Selecionar/Desmarcar Todos</button>
+                        <button type="button" class="btn btn-info shadow-sm fw-bold" onclick="pickRandom()">🎲 Sorteio Rápido</button>
+                        <button type="submit" class="btn btn-primary btn-lg px-5 fw-bold shadow-sm">Iniciar Batalha!</button>
+                    </div>
+
+                    <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-3">
+                        <div th:each="game : ${gameList}" class="col">
+                            <div class="card h-100 selection-card shadow-sm">
+                                <label class="h-100 cursor-pointer">
+                                    <input type="checkbox" name="game_ids" th:value="${game.id}" checked class="tournament-checkbox d-none">
+                                    <img th:if="${game.coverUrl != null}" th:src="${game.coverUrl}" class="card-img-top selection-img" alt="">
+                                    <div th:unless="${game.coverUrl != null}" class="bg-secondary text-white d-flex align-items-center justify-content-center selection-img">Sem Capa</div>
+                                    <div class="card-body p-2">
+                                        <div class="small fw-bold text-truncate" th:text="${game.title}"></div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="random-picker-overlay" class="random-overlay">
+                    <div id="random-card-container" class="random-card text-center text-white">
+                        <h2 class="mb-4 fw-bold text-warning">O destino escolheu...</h2>
+                        <div class="d-flex justify-content-center mb-4">
+                            <div class="slot-machine shadow-lg">
+                                <div id="slot-strip" class="slot-strip"></div>
+                            </div>
+                        </div>
+                        <h3 id="random-game-name" class="mb-4 fw-bold"></h3>
+                        <div class="d-flex justify-content-center gap-3">
+                            <button type="button" class="btn btn-outline-light btn-lg" onclick="hideRandom(); setTimeout(pickRandom, 300);">Tentar de Novo</button>
+                            <button type="button" class="btn btn-warning btn-lg fw-bold px-4" onclick="confirmRandom()">BORAAA!</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div th:if="${gameList != null and #lists.isEmpty(gameList)}" class="alert alert-info">
+                Você precisa de pelo menos 2 jogos no backlog (não jogados) para iniciar um torneio.
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

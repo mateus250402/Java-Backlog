@@ -92,7 +92,8 @@ Java-Backlog/
 │   │           └── fragments/
 │   │               ├── game-card.html
 │   │               ├── edit-modal.html
-│   │               └── navbar.html
+│   │               ├── navbar.html
+│   │               └── recommendation-card.html
 │   └── test/
 │       └── java/com/gamesbacklog/
 │           ├── service/
@@ -209,20 +210,28 @@ Java-Backlog/
   - `add-game.html` (busca HTMX + modal inline)
   - `game-selection.html` (grid de resultados IGDB + OOB swap modal)
   - `confirm.html` (preview + form de confirmação)
+- Recommendation completo com:
+  - `RecommendationCriteria.java` (record: genreStats, themeStats, minYear, maxYear)
+  - `RecommendationService.java` (processStats, rankByPreference, calculateMatchScore, isNewGame, isAndroidOnly, shuffleList, getRecommendations)
+  - `IgnoredRecommendationRepository.java` (insert, findTitlesByUserId)
+  - `IgdbClient.searchRecommendations()` (3 chamadas IGDB: personalized, trending, top-rated)
+  - `RecommendationController.java` (GET /recomend, POST /recomend, POST /ignore-recomend, GET /migrate-metadata)
+  - `recommendation.html` (página com 3 seções: Em Alta, Recomendados, Aclamados)
+  - `fragments/recommendation-card.html` (card com ignore, cover, badges, YouTube link, stretched-link)
 
 ### 🔄 Em Andamento
-- Próximo: Página Recommendation (recomendações IGDB)
+- Próximo: Página Tournament (torneio de jogos)
 
 ### Pipeline de Criação (Ordem Recomendada)
 
 1. **Setup do projeto**: Gradle Kotlin DSL, dependencies, application.properties ✅
 2. **Config**: WebConfig, SessionConfig, schema.sql
-3. **Model + Repository**: Game, User, GameRepository (JdbcTemplate), UserRepository (JdbcTemplate), IgnoredRecommendationRepository (JdbcTemplate) ✅ (parcial)
-4. **Util**: FormatUtil, GameFilterUtil ✅ (parcial)
+3. **Model + Repository**: Game, User, GameRepository (JdbcTemplate), UserRepository (JdbcTemplate), IgnoredRecommendationRepository (JdbcTemplate) ✅
+4. **Util**: FormatUtil, GameFilterUtil ✅
 5. **IGDB Client**: IgdbClient (WebClient) ✅
-6. **Service**: GameService, AuthService, RecommendationService, TournamentService ✅ (parcial)
-7. **Thymeleaf Templates**: navbar → index → login → register → backlog + fragments → add-game + modal → game-selection → confirm → recommendation → tournament/winner ✅ (parcial)
-8. **Controller**: Index → Auth → Backlog → Game → Recommendation → Tournament ✅ (parcial)
+6. **Service**: GameService, AuthService, RecommendationService ✅
+7. **Thymeleaf Templates**: navbar → index → login → register → backlog + fragments → add-game + modal → game-selection → confirm → recommendation + fragments ✅
+8. **Controller**: Index → Auth → Backlog → Game → Recommendation ✅
 9. **Testes**: AuthServiceTest → GameServiceTest → IgdbClientTest
 10. **Verificação**: build, run, test, comparar visual com original
 

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-br">
+<head>
+    <title>Recomendações para Você - Games Backlog</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8f9fa; }
+        .card { transition: transform 0.2s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important; }
+        .badge { font-weight: 500; }
+        .recommended-card { min-height: 220px; }
+        .recommended-card-body { min-height: 220px; }
+        .recommended-media { width: 160px; min-width: 160px; align-self: stretch; }
+        .recommended-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .recommended-content { min-width: 0; }
+        .recommended-tags { margin-top: auto; }
+        @media (max-width: 767.98px) {
+            .recommended-card-body { flex-direction: column !important; }
+            .recommended-media { width: 100%; min-width: 100%; height: 180px; }
+        }
+    </style>
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: navbar('recomend')}"></div>
+
+    <div class="container mt-5 mb-5">
+        <h1 class="mb-4 text-center text-dark fw-bold">Recomendações Personalizadas</h1>
+        <p class="text-center text-muted mb-5">Baseado nos gêneros e temas que você mais gosta e bem avalia no seu backlog.</p>
+
+        <div class="card shadow-sm border-0 rounded-4 mb-5">
+            <div class="card-body p-4">
+                <form method="get" action="/recomend" class="row g-3 align-items-end justify-content-center">
+                    <div class="col-md-3">
+                        <label for="min_year" class="form-label small fw-bold">Ano Mínimo</label>
+                        <input type="number" name="min_year" id="min_year" class="form-control"
+                               placeholder="Ex: 2010" th:value="${minYear}" min="1950" max="2030">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="max_year" class="form-label small fw-bold">Ano Máximo</label>
+                        <input type="number" name="max_year" id="max_year" class="form-control"
+                               placeholder="Ex: 2024" th:value="${maxYear}" min="1950" max="2030">
+                    </div>
+                    <div class="col-md-auto">
+                        <button type="submit" class="btn btn-primary px-4">&#128269; Filtrar e Gerar</button>
+                    </div>
+                    <div class="col-md-auto">
+                        <a href="/backlog" class="btn btn-outline-secondary">Voltar</a>
+                    </div>
+                    <div class="col-md-auto">
+                        <a href="/migrate-metadata" class="btn btn-outline-warning" title="Busca gêneros e temas para jogos antigos no seu backlog">Atualizar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div th:if="${#lists.isEmpty(trendingGames) and #lists.isEmpty(recommendedGames)}"
+             class="alert alert-info text-center mt-5">
+            <h4>Ops! Não conseguimos gerar recomendações agora.</h4>
+            <p>Certifique-se de ter jogos avaliados no seu backlog para que possamos entender seu gosto.</p>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(trendingGames)}">
+            <h3 class="mt-5 mb-3 fw-bold text-danger">&#128293; Em Alta (Populares)</h3>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                <div th:each="game : ${trendingGames}" class="col">
+                    <div class="card h-100 shadow-sm border-0 rounded-4 overflow-hidden position-relative recommended-card">
+                        <form method="post" action="/ignore-recomend" class="position-absolute" style="top: 8px; right: 8px; z-index: 10;">
+                            <input type="hidden" name="title" th:value="${game.name}">
+                            <button type="submit" class="btn btn-sm btn-light rounded-circle shadow-sm"
+                                    style="width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0.8;"
+                                    title="Não recomendar este jogo">&#10005;</button>
+                        </form>
+                        <div class="d-flex flex-column flex-md-row align-items-stretch recommended-card-body">
+                            <div class="recommended-media">
+                                <img th:if="${game.coverUrl != null}" th:src="${game.coverUrl}" class="recommended-cover" alt="Capa">
+                                <div th:unless="${game.coverUrl != null}" class="bg-secondary h-100 w-100 d-flex align-items-center justify-content-center text-white">Sem capa</div>
+                            </div>
+                            <div class="p-3 flex-grow-1 d-flex flex-column justify-content-between recommended-content">
+                                <div class="mb-3">
+                                    <h5 class="card-title fw-bold mb-1" style="font-size: 1.1rem;" th:text="${game.name}"></h5>
+                                    <p class="text-muted small mb-0" th:text="${game.year != null ? game.year : ''}"></p>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 recommended-tags">
+                                    <span th:if="${game.genres != null and game.genres.size() > 0}" class="badge rounded-pill"
+                                          style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                          th:text="${game.genres[0]}"></span>
+                                    <span th:if="${game.genres != null and game.genres.size() > 1}" class="badge rounded-pill"
+                                          style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                          th:text="${game.genres[1]}"></span>
+                                    <span th:if="${game.themes != null and game.themes.size() > 0}" class="badge rounded-pill"
+                                          style="background: #f3e5f5; color: #7b1fa2; font-size: 0.7rem;"
+                                          th:text="${game.themes[0]}"></span>
+                                </div>
+                                <a th:href="'https://www.youtube.com/results?search_query=' + ${game.name.replace(' ', '+')} + '+game review'"
+                                   target="_blank" class="btn btn-sm btn-outline-danger align-self-start mt-3"
+                                   style="position: relative; z-index: 2; padding: 0.1rem 0.4rem; font-size: 0.75rem;"
+                                   title="Pesquisar no YouTube">&#9654;</a>
+                            </div>
+                        </div>
+                        <a th:href="'/add?name=' + ${game.name.replace(' ', '+')} + '&source=recomend'" class="stretched-link"></a>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+
+        <th:block th:unless="${#lists.isEmpty(recommendedGames)}">
+            <h3 class="mt-5 mb-3 fw-bold text-primary">&#127919; Recomendações para Você</h3>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                <div th:each="game : ${recommendedGames}" class="col">
+                    <div class="card h-100 shadow-sm border-0 rounded-4 overflow-hidden position-relative recommended-card">
+                        <form method="post" action="/ignore-recomend" class="position-absolute" style="top: 8px; right: 8px; z-index: 10;">
+                            <input type="hidden" name="title" th:value="${game.name}">
+                            <button type="submit" class="btn btn-sm btn-light rounded-circle shadow-sm"
+                                    style="width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0.8;"
+                                    title="Não recomendar este jogo">&#10005;</button>
+                        </form>
+                        <div class="d-flex flex-column flex-md-row align-items-stretch recommended-card-body">
+                            <div class="recommended-media">
+                                <img th:if="${game.coverUrl != null}" th:src="${game.coverUrl}" class="recommended-cover" alt="Capa">
+                                <div th:unless="${game.coverUrl != null}" class="bg-secondary h-100 w-100 d-flex align-items-center justify-content-center text-white">Sem capa</div>
+                            </div>
+                            <div class="p-3 flex-grow-1 d-flex flex-column justify-content-between recommended-content">
+                                <div class="mb-3">
+                                    <h5 class="card-title fw-bold mb-1" style="font-size: 1.1rem;" th:text="${game.name}"></h5>
+                                    <p class="text-muted small mb-0" th:text="${game.year != null ? game.year : ''}"></p>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 recommended-tags">
+                                    <span th:if="${game.genres != null and game.genres.size() > 0}" class="badge rounded-pill"
+                                          style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                          th:text="${game.genres[0]}"></span>
+                                    <span th:if="${game.genres != null and game.genres.size() > 1}" class="badge rounded-pill"
+                                          style="background: #e3f2fd; color: #1976d2; font-size: 0.7rem;"
+                                          th:text="${game.genres[1]}"></span>
+                                    <span th:if="${game.themes != null and game.themes.size() > 0}" class="badge rounded-pill"
+                                          style="background: #f3e5f5; color: #7b1fa2; font-size: 0.7rem;"
+                                          th:text="${game.themes[0]}"></span>
+                                </div>
+                                <a th:href="'https://www.youtube.com/results?search_query=' + ${game.name.replace(' ', '+')} + '+game review'"
+                                   target="_blank" class="btn btn-sm btn-outline-danger align-self-start mt-3"
+                                   style="position: relative; z-index: 2; padding: 0.1rem 0.4rem; font-size: 0.75rem;"
+                                   title="Pesquisar no YouTube">&#9654;</a>
+                            </div>
+                        </div>
+                        <a th:href="'/add?name=' + ${game.name.replace(' ', '+')} + '&source=recomend'" class="stretched-link"></a>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
