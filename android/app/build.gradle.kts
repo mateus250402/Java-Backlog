@@ -13,8 +13,13 @@ android {
         applicationId = "com.gamesbacklog.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        // CI passes -PappVersionCode (run number + 100) so every build installs over the previous one
+        // and the in-app updater can compare versions. Local builds stay at 3.
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
+        versionName = "1.3." + versionCode
+        // Release tag the updater checks: android-latest (main) or android-preview (branches).
+        val channel = (project.findProperty("updateChannel") as String?) ?: "android-latest"
+        buildConfigField("String", "UPDATE_CHANNEL", "\"$channel\"")
     }
 
     signingConfigs {
@@ -43,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

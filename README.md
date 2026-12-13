@@ -66,7 +66,7 @@ O app é distribuído como APK direto pelo GitHub (não está na Play Store).
 2. Abra o arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o navegador ou o gerenciador de arquivos.
 3. Abra o app, vá em **Ajustes** e cole o Client ID e o Client Secret da IGDB ([como conseguir](#chave-da-igdb)).
 
-Para atualizar, baixe o APK de novo pelo mesmo link e instale por cima. Seus jogos continuam lá.
+Para atualizar, não precisa voltar aqui: ao abrir, o app avisa quando há versão nova, baixa e abre o instalador do Android (confirme "Instalar"). Também dá para conferir em Ajustes > Atualizações. Seus jogos continuam lá.
 
 Requer Android 8.0 ou superior.
 

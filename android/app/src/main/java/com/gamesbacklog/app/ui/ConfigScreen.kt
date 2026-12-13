@@ -144,6 +144,8 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () 
 
         SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
 
+        SectionCard("Atualizações") { UpdateSection() }
+
         SectionCard("Diagnóstico") { CrashSection() }
     }
 }
