@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.gamesbacklog.app.ui
 
@@ -42,6 +42,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -97,15 +100,35 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         }
     }
 
+    val result = state.result
+    val tabs = listOf(
+        Triple(Icons.Rounded.LocalFireDepartment, "Em alta", result?.trending.orEmpty()),
+        Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
+        Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
+    )
+    val subtitles = listOf("Populares dos últimos anos", "Combinam com o que você mais curte", "Os mais bem avaliados de todos os tempos")
+    var tab by rememberSaveable { mutableIntStateOf(1) }
+
+    Column(Modifier.fillMaxSize()) {
+    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+        tabs.forEachIndexed { index, (icon, label, games) ->
+            Tab(
+                selected = tab == index,
+                onClick = { tab = index },
+                icon = { Icon(icon, null) },
+                text = { Text(if (result != null) "$label (${games.size})" else label, maxLines = 1) },
+            )
+        }
+    }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f),
     ) {
         item {
             Column {
                 Text(
-                    "Baseado nos gêneros e temas que você mais joga e melhor avalia.",
+                    subtitles[tab] + if (tab == 1) ", com base nos gêneros e temas que você mais joga e melhor avalia." else ".",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -144,7 +167,6 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             }
         }
 
-        val result = state.result
         if (result != null && result.isEmpty && !state.loading) {
             item {
                 EmptyState(
@@ -154,27 +176,13 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                 )
             }
         }
-        if (result != null) {
-            section(Icons.Rounded.LocalFireDepartment, "Em alta", "Populares dos últimos anos", "t", result.trending, onAdd, ::ignore)
-            section(Icons.Rounded.AutoAwesome, "Para você", "Combinam com o que você mais curte", "r", result.recommended, onAdd, ::ignore)
-            section(Icons.Rounded.WorkspacePremium, "Aclamados", "Os mais bem avaliados de todos os tempos", "a", result.acclaimed, onAdd, ::ignore)
+        if (result != null && !result.isEmpty && tabs[tab].third.isEmpty() && !state.loading) {
+            item { EmptyState(tabs[tab].first, "Nada nesta aba agora", "Toque em \"Novas sugestões\" ou ajuste o período.") }
+        }
+        items(tabs[tab].third, key = { "$tab-" + it.name }) { game ->
+            RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game) })
         }
     }
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    prefix: String,
-    games: List<GameResult>,
-    onAdd: (String) -> Unit,
-    onIgnore: (GameResult) -> Unit,
-) {
-    if (games.isEmpty()) return
-    item(key = "header-$prefix") { SectionTitle(icon, title, subtitle) }
-    items(games, key = { "$prefix-" + it.name }) { game ->
-        RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { onIgnore(game) })
     }
 }
 
@@ -189,20 +197,6 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
     )
-}
-
-@Composable
-private fun SectionTitle(icon: ImageVector, text: String, subtitle: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp)) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer) }
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
 
 @Composable
