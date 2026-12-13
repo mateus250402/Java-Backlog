@@ -22,7 +22,13 @@ class BacklogRepository(
 
     val games: Flow<List<Game>> = dao.observeAll().map { list -> list.map { it.toGame() } }
 
+    fun game(id: Long): Flow<Game?> = dao.observe(id).map { it?.toGame() }
+
     val credentials: Flow<IgdbCredentials> = settings.credentials
+
+    val themeMode: Flow<String> = settings.themeMode
+
+    suspend fun setThemeMode(mode: String) = settings.setThemeMode(mode)
 
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()

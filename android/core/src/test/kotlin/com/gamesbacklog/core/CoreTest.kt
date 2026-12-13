@@ -87,3 +87,31 @@ class ImportMergeTest {
         assertEquals(2, plan.duplicates)
     }
 }
+
+class DetailedScoreTest {
+    @Test
+    fun weightedAverageWithPenalty() {
+        var s = DetailedScore()
+        DetailedScore.CRITERIA.forEach { s = s.answer(it.id, 9.0) }
+        assertEquals(9.0, s.final)
+        assertEquals(6.0, s.copy(performance = Performance.SEVERE).final)
+        assertEquals(8.5, s.copy(performance = Performance.MINOR).final)
+    }
+
+    @Test
+    fun notApplicableRedistributesWeight() {
+        val s = DetailedScore()
+            .answer("gameplay", 10.0)
+            .answer("fun", 6.0)
+            .answer("story", null)
+        assertEquals(8.0, s.final)
+        assertTrue(!s.isComplete)
+    }
+
+    @Test
+    fun roundTripsSerialization() {
+        val s = DetailedScore().answer("gameplay", 7.5).answer("story", null).copy(performance = Performance.FREQUENT)
+        assertEquals(s, DetailedScore.parse(s.serialize()))
+        assertEquals(null, DetailedScore.parse(""))
+    }
+}

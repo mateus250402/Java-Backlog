@@ -2,31 +2,49 @@
 
 package com.gamesbacklog.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -39,10 +57,13 @@ import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.ui.AddGameScreen
 import com.gamesbacklog.app.ui.BacklogScreen
 import com.gamesbacklog.app.ui.BacklogTheme
-import com.gamesbacklog.app.ui.Bs
 import com.gamesbacklog.app.ui.ConfigScreen
+import com.gamesbacklog.app.ui.GameDetailScreen
+import com.gamesbacklog.app.ui.LocalDarkTheme
 import com.gamesbacklog.app.ui.RecommendationScreen
+import com.gamesbacklog.app.ui.ThemeMode
 import com.gamesbacklog.app.ui.TournamentScreen
+import kotlinx.coroutines.launch
 
 val LocalRepository = staticCompositionLocalOf<BacklogRepository> { error("Repository not provided") }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar not provided") }
@@ -53,18 +74,28 @@ object Routes {
     const val RECOMMEND = "recommend"
     const val TOURNAMENT = "tournament"
     const val CONFIG = "config"
+    const val GAME = "game/{id}"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
+
+    fun game(id: Long) = "game/$id"
 }
 
-private data class Tab(val route: String, val icon: String, val label: String, val target: String = route)
+private data class Tab(
+    val route: String,
+    val selectedIcon: ImageVector,
+    val icon: ImageVector,
+    val label: String,
+    val title: String,
+    val target: String = route,
+)
 
 private val tabs = listOf(
-    Tab(Routes.BACKLOG, "🎮", "Backlog"),
-    Tab(Routes.ADD, "➕", "Adicionar", Routes.add()),
-    Tab(Routes.RECOMMEND, "✨", "Para você"),
-    Tab(Routes.TOURNAMENT, "🏆", "O que jogar?"),
+    Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Backlog", "Meu Backlog"),
+    Tab(Routes.ADD, Icons.Rounded.AddCircle, Icons.Rounded.AddCircleOutline, "Adicionar", "Adicionar jogo", Routes.add()),
+    Tab(Routes.RECOMMEND, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "Para você", "Recomendações"),
+    Tab(Routes.TOURNAMENT, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents, "O que jogar?", "O que jogar?"),
 )
 
 class MainActivity : ComponentActivity() {
@@ -73,10 +104,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repository = (application as BacklogApp).repository
         setContent {
-            BacklogTheme {
+            val modeName by repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM.name)
+            val mode = runCatching { ThemeMode.valueOf(modeName) }.getOrDefault(ThemeMode.SYSTEM)
+            BacklogTheme(mode) {
+                val dark = LocalDarkTheme.current
+                DisposableEffect(dark) {
+                    val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                    onDispose {}
+                }
                 val snackbar = remember { SnackbarHostState() }
                 CompositionLocalProvider(LocalRepository provides repository, LocalSnackbar provides snackbar) {
-                    App(snackbar)
+                    App(snackbar, mode)
                 }
             }
         }
@@ -84,33 +123,54 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(snackbar: SnackbarHostState) {
+private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
+    val repo = LocalRepository.current
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isDetail = current == Routes.GAME
+    val tab = tabs.firstOrNull { it.route == current }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text("🎮 Games Backlog", fontWeight = FontWeight.Medium) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Bs.Primary, titleContentColor = Color.White),
-                actions = {
-                    TextButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
-                        Text("⚙️ Ajustes", color = Color.White)
-                    }
-                },
-            )
+            if (!isDetail) {
+                TopAppBar(
+                    title = { Text(tab?.title ?: "Ajustes", fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        if (tab == null) {
+                            IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
+                        }
+                    },
+                    actions = {
+                        if (current != Routes.CONFIG) {
+                            IconButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
+                                Icon(Icons.Rounded.Settings, "Ajustes")
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = current == tab.route,
-                        onClick = { nav.switchTab(tab.target) },
-                        icon = { Text(tab.icon, fontSize = 20.sp) },
-                        label = { Text(tab.label, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(selectedTextColor = Bs.Primary, indicatorColor = Bs.Primary.copy(alpha = 0.12f)),
-                    )
+            if (!isDetail) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    tabs.forEach { t ->
+                        val selected = current == t.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { nav.switchTab(t.target) },
+                            icon = { Icon(if (selected) t.selectedIcon else t.icon, null) },
+                            label = { Text(t.label) },
+                        )
+                    }
                 }
             }
         },
@@ -120,8 +180,26 @@ private fun App(snackbar: SnackbarHostState) {
             composable(Routes.BACKLOG) {
                 BacklogScreen(
                     onAdd = { nav.switchTab(Routes.add()) },
-                    onTournament = { nav.switchTab(Routes.TOURNAMENT) },
                     onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
+                    onOpenGame = { nav.navigate(Routes.game(it)) },
+                )
+            }
+            composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                GameDetailScreen(
+                    id = entry.arguments?.getLong("id") ?: 0L,
+                    onBack = { nav.popBackStack() },
+                    onSaved = {
+                        nav.popBackStack()
+                        scope.launch { snackbar.showSnackbar("Alterações salvas") }
+                    },
+                    onDelete = { game ->
+                        nav.popBackStack()
+                        scope.launch {
+                            repo.delete(game.id)
+                            val r = snackbar.showSnackbar("\"${game.title}\" removido", "Desfazer")
+                            if (r == SnackbarResult.ActionPerformed) repo.restore(game)
+                        }
+                    },
                 )
             }
             composable(
@@ -149,7 +227,7 @@ private fun App(snackbar: SnackbarHostState) {
                 TournamentScreen(onBacklog = { nav.switchTab(Routes.BACKLOG) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
-                ConfigScreen(onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
+                ConfigScreen(themeMode = themeMode, onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
             }
         }
     }

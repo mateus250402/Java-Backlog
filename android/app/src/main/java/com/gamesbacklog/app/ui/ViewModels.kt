@@ -237,3 +237,14 @@ class ImportViewModel(
         source?.close()
     }
 }
+
+class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewModel() {
+
+    val game: StateFlow<Game?> = repo.game(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun save(game: Game, onDone: () -> Unit) = viewModelScope.launch {
+        repo.update(game)
+        onDone()
+    }
+}
