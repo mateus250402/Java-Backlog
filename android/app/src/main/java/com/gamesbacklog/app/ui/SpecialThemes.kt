@@ -102,6 +102,8 @@ enum class SpecialTheme(
 
     val fontFamily: FontFamily by lazy { FontFamily(Font(fontRes)) }
 
+    private val scriptFont: Boolean get() = this == GOTY_2018 || this == GOTY_2019 || this == GOTY_2026
+
     val typography: Typography by lazy {
         val base = Typography()
         fun TextStyle.themed() = copy(fontFamily = fontFamily)
@@ -109,6 +111,9 @@ enum class SpecialTheme(
             displayLarge = base.displayLarge.themed(), displayMedium = base.displayMedium.themed(), displaySmall = base.displaySmall.themed(),
             headlineLarge = base.headlineLarge.themed(), headlineMedium = base.headlineMedium.themed(), headlineSmall = base.headlineSmall.themed(),
             titleLarge = base.titleLarge.themed(), titleMedium = base.titleMedium.themed(), titleSmall = base.titleSmall.themed(),
+            // Script fonts stay out of small labels, where they would hurt legibility.
+            labelLarge = if (scriptFont) base.labelLarge else base.labelLarge.themed(),
+            labelMedium = if (scriptFont) base.labelMedium else base.labelMedium.themed(),
         )
     }
 
