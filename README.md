@@ -1,267 +1,316 @@
-<h1 align="center">🎮 Games Backlog</h1>
+<h1 align="center">Games Backlog</h1>
 
 <p align="center">
-  <strong>Organize, rate, and discover your next favorite game.</strong><br>
-  <em>A modern web application for managing your personal video game collection.</em>
+  <strong>Organize, avalie e descubra o próximo jogo que vale o seu tempo.</strong><br>
+  App Android nativo, 100% local, com busca na IGDB, recomendações, sorteio e torneio.
 </p>
 
 <p align="center">
-  <a href="#-features">Features</a> •
-  <a href="#-tech-stack">Tech Stack</a> •
-  <a href="#-getting-started">Getting Started</a> •
-  <a href="#-project-structure">Structure</a> •
-  <a href="#-architecture">Architecture</a>
+  <a href="https://github.com/mateus250402/Java-Backlog/releases/download/android-latest/games-backlog.apk">
+    <img src="https://img.shields.io/badge/Baixar%20APK-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Baixar APK">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mateus250402/Java-Backlog/actions/workflows/android.yml"><img src="https://github.com/mateus250402/Java-Backlog/actions/workflows/android.yml/badge.svg" alt="Build Android"></a>
+  <img src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.2">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
+  <img src="https://img.shields.io/badge/Room-SQLite-003B57?logo=sqlite&logoColor=white" alt="Room">
+  <img src="https://img.shields.io/badge/minSdk-26-3DDC84?logo=android&logoColor=white" alt="minSdk 26">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.2-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 3.2">
+</p>
+
+<p align="center">
+  <strong>Português</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="#instalar">Instalar</a> ·
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#temas-goty">Temas GOTY</a> ·
+  <a href="#como-funciona-a-nota">Nota</a> ·
+  <a href="#chave-da-igdb">Chave da IGDB</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#para-desenvolvedores">Desenvolvedores</a> ·
+  <a href="#versão-pc-web">Versão PC</a>
 </p>
 
 ---
 
-## 📸 Screenshots
+## Telas
 
 <p align="center">
-  <img src="screenshots/backlog.png" alt="Backlog" width="400">
-  &nbsp;&nbsp;
-  <img src="screenshots/backlog2.png" alt="Backolog2" width="400">
+  <img src="screenshots/android/backlog.jpg" alt="Backlog" width="250">
+  <img src="screenshots/android/backlog-grade.jpg" alt="Grade do backlog" width="250">
+  <img src="screenshots/android/detalhes.jpg" alt="Detalhes do jogo" width="250">
 </p>
-
 <p align="center">
-  <img src="screenshots/add-game.png" alt="Add Game" width="400">
-  &nbsp;&nbsp;
-  <img src="screenshots/recommendation.png" alt="Recommendations" width="400">
+  <img src="screenshots/android/nota-detalhada.jpg" alt="Nota detalhada" width="250">
+  <img src="screenshots/android/adicionar.jpg" alt="Adicionar jogo" width="250">
+  <img src="screenshots/android/para-voce.jpg" alt="Para você" width="250">
 </p>
-
 <p align="center">
-  <img src="screenshots/tournament-select.png" alt="Login" width="400">
-   &nbsp;&nbsp;
-  <img src="screenshots/tournament.png" alt="Tournament" width="400">
+  <img src="screenshots/android/torneio.jpg" alt="Torneio" width="250">
+  <img src="screenshots/android/sorteio.jpg" alt="Sorteio" width="250">
+  <img src="screenshots/android/estatisticas.jpg" alt="Estatísticas" width="250">
 </p>
 
 ---
 
-## ✨ Features
+## Instalar
 
-| Feature | Description |
-|---------|-------------|
-| 🎮 **Backlog Management** | Add, edit, delete, filter, and sort your entire game collection |
-| 🔍 **IGDB Search** | Real-time autocomplete game search powered by IGDB v4 API with cover art |
-| 🤖 **Smart Recommendations** | Personalized suggestions based on your genre/theme preferences and play history |
-| ⚔️ **Tournament Mode** | "What should I play?" bracket-style battles to decide your next game |
-| 🏆 **Platinum Tracking** | Trophy badges and dedicated status for 100% completionists |
-| 🎨 **Platform-Colored Cards** | Visual differentiation: PlayStation (blue), Nintendo (red), Xbox (green), PC (gray) |
-| 📈 **Trending Games** | Discover popular recent titles directly from IGDB |
-| 📱 **Responsive Design** | Seamless experience across desktop, tablet, and mobile |
-| 🚀 **Auto-Browser Launch** | Opens in your browser automatically on startup |
-| 🔐 **Password Recovery** | Secure local-only password reset (restricted to localhost) |
+O app é distribuído como APK direto pelo GitHub (não está na Play Store).
+
+1. No celular, baixe o **[games-backlog.apk](https://github.com/mateus250402/Java-Backlog/releases/download/android-latest/games-backlog.apk)**. O link sempre aponta para a versão mais recente.
+2. Abra o arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o navegador ou o gerenciador de arquivos.
+3. Abra o app, vá em **Ajustes** e cole o Client ID e o Client Secret da IGDB ([como conseguir](#chave-da-igdb)).
+
+Para atualizar, baixe o APK de novo pelo mesmo link e instale por cima. Seus jogos continuam lá.
+
+Requer Android 8.0 ou superior.
 
 ---
 
-## 🛠 Tech Stack
+## Funcionalidades
 
-| Layer | Technology |
-|-------|-----------|
-| **Language** | Java 21 |
-| **Framework** | Spring Boot 3.2.5 |
-| **Web** | Spring Web MVC |
-| **Template Engine** | Thymeleaf |
-| **HTTP Client** | Spring WebClient (reactive) |
-| **Database** | SQLite via JdbcTemplate |
-| **Session** | Spring Session + HttpSession |
-| **Auth Hashing** | SHA-256 via `java.security.MessageDigest` |
-| **Frontend CSS** | Bootstrap 5.3 (CDN) |
-| **Frontend JS** | HTMX 1.9 (CDN) |
-| **Build Tool** | Gradle 8.7 (Kotlin DSL) |
-| **Testing** | JUnit 5 + Mockito |
-| **External API** | IGDB v4 via Twitch OAuth2 |
+| | |
+|---|---|
+| **Backlog** | Cards coloridos por plataforma (PlayStation, Xbox, Nintendo, PC), com jogos ainda não jogados em tons de cinza. Busca enquanto digita, filtros e ordenação. |
+| **Status** | Quero jogar, Jogando, Finalizado e Platinado, com data de término e horas jogadas. |
+| **Nota simples ou detalhada** | Uma nota de 0 a 10, ou seis critérios com pesos e penalidade de desempenho. [Veja como funciona](#como-funciona-a-nota). |
+| **Busca na IGDB** | Capa, gêneros, data de lançamento, nota da crítica, nota do público e sinopse. |
+| **Para você** | Três abas: Em alta, Para você (baseada no seu gosto) e Aclamados. |
+| **Sorteio** | Roleta que escolhe um jogo da fila quando você não consegue decidir. |
+| **Torneio** | Chave mata-mata entre os jogos da fila. O vencedor é o próximo a jogar. |
+| **Estatísticas** | Resumo, jogos por plataforma, distribuição das notas, terminados por ano e gêneros favoritos. |
+| **Temas** | Claro, escuro e 13 temas especiais inspirados nos vencedores de Jogo do Ano. |
+| **Backup** | Exporte e restaure todo o backlog em um arquivo `.json`. |
+| **Comparar com um amigo** | Abra o backup de outra pessoa e veja a afinidade, os jogos em comum e o que só cada um tem. |
+| **Importar do PC** | Traga o `backlog.db` da versão desktop para o celular. |
+| **Widget** | Mostra na tela inicial o jogo que você está jogando ou o próximo da fila. |
+| **Consultar preço** | Nos jogos ainda não terminados, abre uma busca de preços no navegador. |
+
+Tudo fica salvo no próprio celular. A única conexão externa é a API da IGDB, usada para buscar jogos e gerar recomendações.
 
 ---
 
-## 🚀 Getting Started
+## Temas GOTY
 
-### Prerequisites
+Cada tema muda cores, fonte, ícones e adiciona efeitos aos cards.
 
-- **Java 21** (JDK) — [Download](https://adoptium.net/)
-- No database setup required — SQLite is auto-created on first run
+<p align="center">
+  <img src="screenshots/android/temas-especiais.jpg" alt="Escolha do tema especial" width="250">
+  <img src="screenshots/android/goty-2026.jpg" alt="Backlog no tema GOTY 2026" width="250">
+  <img src="screenshots/android/goty-2026-grade.jpg" alt="Grade no tema GOTY 2026" width="250">
+</p>
 
-### Installation
+| Ano | Inspirado em | Paleta |
+|-----|--------------|--------|
+| 2014 | Dragon Age: Inquisition | Fenda verde, carmim e ouro |
+| 2015 | The Witcher 3 | Prata, sangue e medalhão |
+| 2016 | Overwatch | Laranja heroico e céu claro |
+| 2017 | Zelda: Breath of the Wild | Campos de Hyrule e azul Sheikah |
+| 2018 | God of War | Gelo nórdico e vermelho espartano |
+| 2019 | Sekiro | Tinta sumi-e, papel e vermelho |
+| 2020 | The Last of Us Part II | Seattle tomada pelo verde |
+| 2021 | It Takes Two | Livro infantil, rosa e azul |
+| 2022 | Elden Ring | Ouro da Árvore Térrea |
+| 2023 | Baldur's Gate 3 | Ouro, roxo illithid e vinho |
+| 2024 | Astro Bot | Azul PlayStation e céu brilhante |
+| 2025 | Clair Obscur: Expedition 33 | Marfim, pétalas e ouro |
+| 2026 | GTA VI | Neon, pôr do sol e mar turquesa |
+
+Os temas são homenagens de fã. Os nomes dos jogos pertencem aos seus donos.
+
+---
+
+## Como funciona a nota
+
+**Simples:** uma nota de 0 a 10.
+
+**Detalhada:** cada critério recebe de 0 a 10 e entra com um peso.
+
+| Critério | Peso |
+|----------|------|
+| Jogabilidade | 25% |
+| Diversão | 25% |
+| História | 15% |
+| Visual | 15% |
+| Áudio | 10% |
+| Conteúdo | 10% |
+
+Um critério que não se aplica (por exemplo, História num jogo de corrida) pode ser marcado como N/A, e o peso dele é dividido entre os outros.
+
+O desempenho não soma pontos, só desconta:
+
+| Desempenho | Desconto |
+|------------|----------|
+| Sem prejuízos | 0 |
+| Pequenos bugs ou quedas de fps | -0,5 |
+| Problemas frequentes | -1,5 |
+| Grave (crash, perda de save) | -3 |
+
+A nota final é arredondada para o meio ponto mais próximo.
+
+---
+
+## Chave da IGDB
+
+A IGDB é gratuita e usa uma conta da Twitch para liberar o acesso.
+
+1. Entre em [dev.twitch.tv/console](https://dev.twitch.tv/console) com sua conta da Twitch. A Twitch exige autenticação em dois fatores ativada na conta.
+2. Clique em **Register Your Application**.
+3. Preencha:
+   - **Name:** qualquer nome único, por exemplo `games-backlog-seunome`
+   - **OAuth Redirect URLs:** `http://localhost`
+   - **Category:** Application Integration
+   - **Client Type:** Confidential
+4. Salve, abra o app criado e copie o **Client ID**.
+5. Clique em **New Secret** e copie o **Client Secret**.
+6. No Games Backlog, vá em **Ajustes** e cole os dois valores.
+
+Sem a chave, o backlog, as notas, o sorteio e o torneio continuam funcionando. Só a busca e as recomendações ficam desligadas.
+
+---
+
+## FAQ
+
+**O Android bloqueou a instalação. E agora?**
+Isso acontece com qualquer APK baixado fora da Play Store. Quando aparecer o aviso, toque em **Configurações** e ative **Permitir desta fonte** para o app que você usou para abrir o arquivo (navegador ou gerenciador de arquivos). Depois volte e instale.
+
+**O Play Protect diz que o app é desconhecido.**
+É porque o app não passou pela Play Store. Toque em **Mais detalhes** e depois em **Instalar mesmo assim**. O código está todo aqui no repositório.
+
+**Vou perder meus jogos ao atualizar?**
+Não. Instalar o APK novo por cima mantém os dados. Desinstalar o app, sim, apaga tudo, então faça um backup em `.json` antes.
+
+**Meus dados vão para algum servidor?**
+Não. Ficam só no celular. A IGDB recebe apenas os termos de busca.
+
+**Já uso a versão PC. Dá para levar meus jogos?**
+Sim. Copie o arquivo `backlog.db` (fica em `~/.games-backlog/` no Linux e macOS, ou `C:\Users\<você>\.games-backlog\` no Windows) para o celular e use **Ajustes > Importar do PC**.
+
+**O app travou.**
+Abra **Ajustes > Diagnóstico** para ver o registro do erro e mande junto ao abrir uma issue.
+
+---
+
+## Para desenvolvedores
+
+### Stack do Android
+
+| Camada | Tecnologia |
+|--------|------------|
+| Linguagem | Kotlin 2.2 |
+| Interface | Jetpack Compose, Material 3 |
+| Banco local | Room (SQLite) |
+| Preferências | DataStore |
+| Widget | Glance |
+| Rede | Cliente HTTP próprio no módulo `core`, IGDB v4 via OAuth da Twitch |
+| Build | Gradle (Kotlin DSL), R8 no release |
+| CI | GitHub Actions |
+
+### Estrutura
+
+```
+android/
+├── core/   Lógica pura em Kotlin, sem dependência de Android: filtros, recomendação,
+│           torneio, nota, consultas e parser da IGDB. Testada com JUnit.
+└── app/    Room, DataStore, ViewModels, telas em Compose, temas e widget.
+```
+
+Separar a lógica em `core` permite testar tudo na JVM, sem emulador.
+
+### Rodar localmente
+
+```bash
+git clone https://github.com/mateus250402/Java-Backlog.git
+cd Java-Backlog/android
+./gradlew :core:test            # testes da lógica
+./gradlew :app:assembleRelease  # gera o APK em app/build/outputs/apk/release/
+```
+
+Ou abra a pasta `android/` no Android Studio e rode a configuração `app`.
+
+### Como as recomendações funcionam
+
+1. O app analisa os gêneros e temas dos jogos do seu backlog.
+2. Cada gênero ou tema recebe um peso: `log2(quantidade + 1) × 3 + nota média × 1,2`.
+3. A IGDB é consultada por jogos bem avaliados com esses gêneros e temas.
+4. Saem da lista os jogos que você já tem, os que você ignorou, DLCs e coletâneas.
+5. Os candidatos são pontuados pelo seu perfil e os melhores aparecem em **Para você**.
+
+### Publicação
+
+A cada push em `android/`, o workflow [`android.yml`](.github/workflows/android.yml) roda os testes, gera o APK de release e o publica:
+
+| Branch | Release | Link |
+|--------|---------|------|
+| `main` | `android-latest` | [games-backlog.apk](https://github.com/mateus250402/Java-Backlog/releases/download/android-latest/games-backlog.apk) |
+| outras | `android-preview` (prévia) | [games-backlog.apk](https://github.com/mateus250402/Java-Backlog/releases/download/android-preview/games-backlog.apk) |
+
+O APK é sempre assinado com a mesma chave, então cada versão instala por cima da anterior.
+
+---
+
+## Versão PC (web)
+
+O projeto começou como uma aplicação web que roda no próprio computador e abre no navegador. Ela continua no repositório, na raiz.
+
+<p align="center">
+  <img src="screenshots/backlog.png" alt="Backlog no PC" width="400">
+  <img src="screenshots/recommendation.png" alt="Recomendações no PC" width="400">
+</p>
+
+<details>
+<summary>Mais telas da versão PC</summary>
+<p align="center">
+  <img src="screenshots/backlog2.png" alt="Backlog no PC" width="400">
+  <img src="screenshots/add-game.png" alt="Adicionar jogo no PC" width="400">
+  <img src="screenshots/tournament-select.png" alt="Seleção do torneio no PC" width="400">
+  <img src="screenshots/tournament.png" alt="Torneio no PC" width="400">
+</p>
+</details>
+
+**Stack:** Java 21, Spring Boot 3.2, Thymeleaf, HTMX 1.9, Bootstrap 5.3, SQLite (JdbcTemplate) e IGDB via WebClient.
+
+**Rodar** (precisa do [JDK 21](https://adoptium.net/)):
 
 ```bash
 git clone https://github.com/mateus250402/Java-Backlog.git
 cd Java-Backlog
-```
-
-### Run
-
-```bash
 ./gradlew bootRun
 ```
 
-The application opens automatically at **http://localhost:8080/**
-
-### IGDB API Setup
-
-The game search and recommendation features require an IGDB API key (free via Twitch):
-
-1. Go to [Twitch Developer Console](https://dev.twitch.tv/console/apps)
-2. Create a new application and copy the **Client ID** and **Client Secret**
-3. Navigate to **/api-config** in the app
-4. Enter your credentials — the app validates and saves automatically
-
-> 💡 Without API keys, you can still use the backlog, tournament, and manual game management features.
-
----
-
-## 📁 Project Structure
+O navegador abre sozinho em `http://localhost:8080`. O banco é criado em `~/.games-backlog/backlog.db`, e a chave da IGDB é configurada em `/api-config`.
 
 ```
 src/main/java/com/gamesbacklog/
-├── GamesBacklogApplication.java          # Entry point + auto-browser launch
-├── config/
-│   └── GlobalModelAttributes.java        # @ControllerAdvice (API status)
-├── controller/
-│   ├── IndexController.java              # GET /
-│   ├── AuthController.java               # /login, /register, /logout
-│   ├── ForgotPasswordController.java     # /forgot-password (localhost only)
-│   ├── ConfigController.java             # /api-config
-│   ├── BacklogController.java            # /backlog, /edit/{id}, /delete/{id}
-│   ├── GameController.java               # /add, /game-selection, /confirm
-│   ├── RecommendationController.java     # /recomend, /ignore-recomend
-│   └── TournamentController.java         # /tournament, /tournament/start, /tournament/vote
-├── service/
-│   ├── AuthService.java                  # SHA-256 hashing, register, authenticate
-│   ├── IgdbAuthService.java              # Twitch OAuth2, token lifecycle
-│   ├── GameService.java                  # Game CRUD + IGDB search + metadata fetch
-│   └── RecommendationService.java        # Preference analysis + recommendation algorithm
-├── repository/
-│   ├── GameRepository.java               # SQLite: games table
-│   ├── UserRepository.java               # SQLite: users table
-│   └── IgnoredRecommendationRepository.java  # SQLite: ignored_recommendations table
-├── model/
-│   ├── Game.java                         # Immutable game record
-│   ├── User.java                         # Immutable user record
-│   ├── GameResult.java                   # IGDB API response record
-│   └── RecommendationCriteria.java       # Criteria + StatEntry records
-├── dto/
-│   ├── LoginForm.java
-│   ├── RegisterForm.java
-│   └── GameForm.java
-├── client/
-│   └── IgdbClient.java                   # WebClient → IGDB v4 API
-└── util/
-    ├── FormatUtil.java                   # removeAccents, timestampToYear
-    └── GameFilterUtil.java               # filterGames, sortGames
+├── controller/   Rotas MVC (backlog, jogos, recomendações, torneio, login)
+├── service/      Regras de negócio, OAuth da Twitch e recomendação
+├── repository/   SQL direto com JdbcTemplate
+├── client/       IgdbClient (WebClient)
+└── model/, dto/, util/
 ```
 
 ---
 
-## 🏗 Architecture
+## Origem
 
-### Backend
-
-```
-Controller → Service → Repository → SQLite
-     ↑
-  WebClient → IGDB API
-```
-
-- **Controllers** handle HTTP requests and return Thymeleaf view names
-- **Services** encapsulate business logic (recommendation algorithm, auth, game search)
-- **Repositories** use `JdbcTemplate` with raw SQL (no ORM) for full SQLite control
-- **WebClient** makes reactive HTTP calls to IGDB v4 API with automatic token refresh
-
-### Frontend
-
-The UI is built with **server-side rendering** (Thymeleaf) enhanced with **HTMX** for partial page updates — no JavaScript framework, no SPA complexity.
-
-- **HTMX** powers autocomplete search, real-time backlog filtering, tournament battles, and inline edit/delete
-- **Bootstrap 5** provides responsive grid, cards, modals, and components
-- **Platform-colored cards** use CSS custom properties for visual differentiation
-
-### Database
-
-Three SQLite tables (auto-created at `~/.games-backlog/backlog.db`):
-
-```sql
-users                -- id, email, password_hash
-games                -- id, user_id, title, score, platform, cover_url,
-                       -- jogado, platinado, genres, themes
-ignored_recommendations  -- id, user_id, title
-```
+O Games Backlog nasceu em [Haskell](https://github.com/mateus250402/games-backlog) (Scotty, Lucid e sqlite-simple), foi reescrito em Java com Spring Boot e depois ganhou o app Android nativo.
 
 ---
 
-## 🧠 How the Recommendation Algorithm Works
+## Roadmap
 
-```
-Your Backlog → Analyze Genres/Themes → Rank Preferences → Query IGDB → Score & Filter → Results
-```
+Ideias para as próximas versões:
 
-**Step-by-step:**
-
-1. **Analyze** — Process all games in your backlog to compute genre/theme frequency and average scores
-2. **Rank** — Weight each genre/theme using: `log₂(count + 1) × 3 + avgScore × 1.2`
-3. **Query IGDB** — Two parallel queries:
-   - *Personalized*: Top-rated games (rating ≥ 70) matching your preferred genres/themes
-   - *Trending*: Recent popular games (last 2+ years) with 10+ ratings
-4. **Filter** — Remove games you already own, ignored recommendations, DLCs, bundles, and Android-only titles
-5. **Score** — Rate each candidate against your preference weights, take the top 30, shuffle, and display 21 personalized + 18 trending
-
----
-
-## ⚔️ Tournament Mode
-
-Can't decide what to play next? Let the tournament decide:
-
-1. **Select** — Pick unplayed games from your backlog (or use "Random Pick" with the slot machine animation)
-2. **Battle** — Head-to-head matchups: choose the winner of each pair
-3. **Progress** — Watch the bracket narrow down with an animated progress bar
-4. **Victory** — The final champion is revealed with a celebration screen: *"You should play this today!"*
-
----
-
-## 🔄 Backlog Filters
-
-| Filter | Options |
-|--------|---------|
-| **Search** | Real-time text search (HTMX-powered, 300ms debounce) |
-| **Platform** | All / PC / PlayStation / Xbox / Nintendo |
-| **Status** | Want to Play / Played / Platinumed |
-| **Sort** | Recent (newest first) / Alphabetical / Score (highest first) |
-
----
-
-## 📦 Build Commands
-
-```bash
-./gradlew build      # Build the project
-./gradlew bootRun    # Run the application
-./gradlew test       # Run tests
-```
-
----
-
-## 🐸 Haskell Origin
-
-This project is a faithful Java/Spring Boot translation of the original Haskell [games-backlog](https://github.com/mateus250402/games-backlog) project by **Mateus Cardoso Oliveira** (UFSM — Sistemas de Informação).
-
-The Java version preserves the exact same features, visual identity, and HTMX-powered frontend while adding new capabilities like runtime API configuration and tournament mode.
-
-| Feature | Haskell | Java |
-|---------|---------|------|
-| Web Framework | Scotty | Spring Boot 3.2.5 |
-| Templating | Lucid | Thymeleaf |
-| Database | sqlite-simple | JdbcTemplate |
-| HTTP Client | http-conduit | Spring WebClient |
-| Auth | SHA-256 + Base64 (crypton) | SHA-256 (java.security) |
-| Frontend | Bootstrap 5 + HTMX 1.9 | Bootstrap 5 + HTMX 1.9 |
-| Port | 3000 | 8080 |
-
----
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+- [ ] Tema especial para cada novo Jogo do Ano
+- [ ] App em inglês
+- [ ] Sincronização opcional entre o celular e o PC
 
 ---
 
 <p align="center">
-  Built with ❤️ using Java, Spring Boot, and the magic of HTMX
+  Feito por <a href="https://github.com/mateus250402">Mateus Cardoso Oliveira</a>
 </p>
