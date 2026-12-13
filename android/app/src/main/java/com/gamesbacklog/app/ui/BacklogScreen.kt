@@ -232,19 +232,22 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
             ),
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
-        FlowRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 DropdownChip(
                     selected = filter.platform,
                     options = listOf("") + PLATFORMS,
                     label = { it.ifEmpty { "Plataforma" } },
                     onSelect = { p -> update { it.copy(platform = p) } },
                     active = filter.platform.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
                 )
                 DropdownChip(
                     selected = filter.sort,
                     options = SortOrder.entries,
                     label = { it.label },
+                    chipLabel = { when (it) { SortOrder.RECENT -> "Recentes"; SortOrder.ALPHA -> "A–Z"; SortOrder.SCORE -> "Nota" } },
                     onSelect = { s -> update { it.copy(sort = s) } },
+                    modifier = Modifier.weight(1f),
                 )
                 val current = when {
                     filter.wantToPlay -> PlayStatus.WANT
@@ -268,6 +271,7 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                         }
                     },
                     active = current != null,
+                    modifier = Modifier.weight(1f),
                 )
         }
     }

@@ -217,13 +217,16 @@ fun <T> DropdownChip(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     active: Boolean = false,
+    modifier: Modifier = Modifier,
+    chipLabel: (T) -> String = label,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         FilterChip(
             selected = active,
             onClick = { expanded = true },
-            label = { Text(label(selected)) },
+            label = { Text(chipLabel(selected), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            modifier = if (modifier == Modifier) Modifier else Modifier.fillMaxWidth(),
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
