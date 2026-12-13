@@ -192,8 +192,7 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
         Column(Modifier.padding(12.dp)) {
             Text(result.name, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(result.year?.toString() ?: "Ano desconhecido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (result.criticRating != null || result.userRating != null) RatingPills(result, Modifier.padding(top = 4.dp))
-            else Text(" ", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            RatingPills(result, Modifier.padding(top = 4.dp))
         }
     }
 }

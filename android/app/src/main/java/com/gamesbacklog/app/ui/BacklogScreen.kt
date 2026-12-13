@@ -298,12 +298,13 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).height(20.dp)) {
+                Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
                 if (game.score > 0) {
                     Text(
                         formatScore(game.score),
-                        fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Palette.scoreColor(game.score),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold, color = Palette.scoreColor(game.score), maxLines = 1,
                     )
                 }
             }

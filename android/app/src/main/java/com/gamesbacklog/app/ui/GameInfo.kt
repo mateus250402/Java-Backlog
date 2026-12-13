@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +37,26 @@ fun formatReleaseDate(epochSeconds: Long): String =
 /** IGDB ratings come 0–100; shown 0–10 like the user's own scores. */
 fun formatRating(rating: Double): String = formatScore(Math.round(rating) / 10.0)
 
+/** Compact one-line ratings with a fixed height, so cards stay aligned with or without scores. */
 @Composable
 fun RatingPills(info: GameResult, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        info.criticRating?.let { Pill("Crítica ${formatRating(it)}", Palette.scoreColor(it / 10), MaterialTheme.colorScheme.surface) }
-        info.userRating?.let { Pill("Jogadores ${formatRating(it)}", Palette.scoreColor(it / 10), MaterialTheme.colorScheme.surface) }
+    Row(modifier.height(22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        info.criticRating?.let { RatingItem(Icons.Rounded.Newspaper, "Crítica", it) }
+        info.userRating?.let { RatingItem(Icons.Rounded.Groups, "Jogadores", it) }
+    }
+}
+
+@Composable
+private fun RatingItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, rating: Double) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, label, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            " " + formatRating(rating),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = Palette.scoreColor(rating / 10),
+            maxLines = 1,
+        )
     }
 }
 
