@@ -64,6 +64,7 @@ import com.gamesbacklog.app.ui.GameDetailScreen
 import com.gamesbacklog.app.ui.LocalDarkTheme
 import com.gamesbacklog.app.ui.RecommendationScreen
 import com.gamesbacklog.app.ui.ThemeMode
+import com.gamesbacklog.app.ui.SpecialTheme
 import com.gamesbacklog.app.ui.TournamentScreen
 import kotlinx.coroutines.launch
 
@@ -110,7 +111,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val modeName by repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM.name)
             val mode = runCatching { ThemeMode.valueOf(modeName) }.getOrDefault(ThemeMode.SYSTEM)
-            BacklogTheme(mode) {
+            val specialId by repository.specialTheme.collectAsState(initial = "")
+            BacklogTheme(mode, SpecialTheme.fromId(specialId)) {
                 val dark = LocalDarkTheme.current
                 DisposableEffect(dark) {
                     val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)

@@ -33,6 +33,10 @@ class BacklogRepository(
 
     suspend fun setThemeMode(mode: String) = settings.setThemeMode(mode)
 
+    val specialTheme: Flow<String> = settings.specialTheme
+
+    suspend fun setSpecialTheme(id: String) = settings.setSpecialTheme(id)
+
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()
         if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch em ⚙️ Ajustes.")

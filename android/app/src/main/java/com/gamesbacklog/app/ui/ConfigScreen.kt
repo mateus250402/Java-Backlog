@@ -86,6 +86,8 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () 
             }
         }
 
+        SectionCard("Temas especiais") { SpecialThemeSection() }
+
         SectionCard("API IGDB (Twitch)") {
             if (saved?.isComplete == true) {
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {

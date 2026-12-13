@@ -31,6 +31,14 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[themeKey] = mode }
     }
 
+    private val specialKey = stringPreferencesKey("special_theme")
+
+    val specialTheme: Flow<String> = context.dataStore.data.map { it[specialKey].orEmpty() }
+
+    suspend fun setSpecialTheme(id: String) {
+        context.dataStore.edit { it[specialKey] = id }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

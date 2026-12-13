@@ -126,15 +126,15 @@ fun platformColors(platform: String, played: Boolean, platinumed: Boolean): Plat
 }
 
 @Composable
-fun BacklogTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val dark = when (mode) {
+fun BacklogTheme(mode: ThemeMode = ThemeMode.SYSTEM, special: SpecialTheme? = null, content: @Composable () -> Unit) {
+    val dark = special?.dark ?: when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
     CompositionLocalProvider(LocalDarkTheme provides dark) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = special?.colorScheme ?: if (dark) DarkColors else LightColors,
             shapes = Shapes(
                 small = RoundedCornerShape(10.dp),
                 medium = RoundedCornerShape(16.dp),
