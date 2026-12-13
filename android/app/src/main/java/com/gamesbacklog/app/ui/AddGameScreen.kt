@@ -219,7 +219,7 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, in
                 }
             }
             info?.let { GameInfoCard(it) }
-            PriceButton(initial.title, game.platform, Modifier.fillMaxWidth())
+            if (game.status() == PlayStatus.WANT) PriceButton(initial.title, game.platform, Modifier.fillMaxWidth())
             GameEditor(game) { game = it }
             Button(onClick = { onConfirm(game) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Adicionar") }
         }

@@ -107,7 +107,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (!game.played) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
+                if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
                 GameEditor(game) { draft = it }
                 info?.let { GameInfoCard(it) }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
