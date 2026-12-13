@@ -39,27 +39,18 @@
 
 ## Telas
 
-<!--
-  Prints do celular: salve em screenshots/android/ com estes nomes e remova este comentário.
-  Tamanho sugerido: 1080x2400 (retrato), ou recortado para a mesma altura.
-
 <p align="center">
-  <img src="screenshots/android/backlog.png" alt="Backlog" width="220">
-  <img src="screenshots/android/detalhes.png" alt="Detalhes e nota" width="220">
-  <img src="screenshots/android/para-voce.png" alt="Para você" width="220">
+  <img src="screenshots/android/backlog.jpg" alt="Backlog" width="200">
+  <img src="screenshots/android/backlog-grade.jpg" alt="Grade do backlog" width="200">
+  <img src="screenshots/android/detalhes.jpg" alt="Detalhes do jogo" width="200">
+  <img src="screenshots/android/nota-detalhada.jpg" alt="Nota detalhada" width="200">
 </p>
 <p align="center">
-  <img src="screenshots/android/roleta.gif" alt="Sorteio com roleta" width="220">
-  <img src="screenshots/android/torneio.png" alt="Torneio" width="220">
-  <img src="screenshots/android/estatisticas.png" alt="Estatísticas" width="220">
+  <img src="screenshots/android/adicionar.jpg" alt="Adicionar jogo" width="200">
+  <img src="screenshots/android/para-voce.jpg" alt="Para você" width="200">
+  <img src="screenshots/android/torneio.jpg" alt="Torneio" width="200">
+  <img src="screenshots/android/sorteio.jpg" alt="Sorteio" width="200">
 </p>
-<p align="center">
-  <img src="screenshots/android/tema-goty.png" alt="Tema GOTY" width="220">
-  <img src="screenshots/android/widget.png" alt="Widget" width="220">
-</p>
--->
-
-<p align="center"><em>Prints do app Android em breve.</em></p>
 
 ---
 

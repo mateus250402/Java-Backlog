@@ -41,26 +41,18 @@
 
 ## Screenshots
 
-<!--
-  Phone screenshots: save them to screenshots/android/ with these names and remove this comment.
-
 <p align="center">
-  <img src="screenshots/android/backlog.png" alt="Backlog" width="220">
-  <img src="screenshots/android/detalhes.png" alt="Details and score" width="220">
-  <img src="screenshots/android/para-voce.png" alt="For you" width="220">
+  <img src="screenshots/android/backlog.jpg" alt="Backlog" width="200">
+  <img src="screenshots/android/backlog-grade.jpg" alt="Backlog grid" width="200">
+  <img src="screenshots/android/detalhes.jpg" alt="Game details" width="200">
+  <img src="screenshots/android/nota-detalhada.jpg" alt="Detailed score" width="200">
 </p>
 <p align="center">
-  <img src="screenshots/android/roleta.gif" alt="Random pick wheel" width="220">
-  <img src="screenshots/android/torneio.png" alt="Tournament" width="220">
-  <img src="screenshots/android/estatisticas.png" alt="Stats" width="220">
+  <img src="screenshots/android/adicionar.jpg" alt="Add game" width="200">
+  <img src="screenshots/android/para-voce.jpg" alt="For you" width="200">
+  <img src="screenshots/android/torneio.jpg" alt="Tournament" width="200">
+  <img src="screenshots/android/sorteio.jpg" alt="Random pick" width="200">
 </p>
-<p align="center">
-  <img src="screenshots/android/tema-goty.png" alt="GOTY theme" width="220">
-  <img src="screenshots/android/widget.png" alt="Widget" width="220">
-</p>
--->
-
-<p align="center"><em>Android screenshots coming soon.</em></p>
 
 ---
 
