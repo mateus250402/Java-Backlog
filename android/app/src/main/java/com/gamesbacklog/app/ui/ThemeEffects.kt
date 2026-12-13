@@ -1,6 +1,7 @@
 package com.gamesbacklog.app.ui
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -17,7 +18,7 @@ import kotlin.random.Random
 
 /** Paints a small original motif of the theme's game behind a card's text area. */
 fun Modifier.themeMotif(theme: SpecialTheme?, seed: Long): Modifier =
-    if (theme == null) this else drawBehind { drawMotif(theme, seed) }
+    if (theme == null) this else clipToBounds().drawBehind { drawMotif(theme, seed) }
 
 private fun DrawScope.drawMotif(t: SpecialTheme, seed: Long) {
     val rnd = Random(seed)
