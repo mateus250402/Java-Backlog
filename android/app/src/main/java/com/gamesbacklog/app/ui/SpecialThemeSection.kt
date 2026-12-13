@@ -84,7 +84,7 @@ fun SpecialThemeSection() {
         SpecialTheme.entries.reversed().forEach { theme ->
             ThemeTile(
                 title = "GOTY ${theme.year}",
-                subtitle = theme.game + "\n" + theme.mood,
+                subtitle = theme.game,
                 background = theme.background,
                 dots = listOf(theme.primary, theme.secondary, theme.tertiary),
                 dark = theme.dark,
@@ -128,7 +128,7 @@ private fun ThemeTile(
             Text(title, color = text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Text(
                 subtitle, color = text.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium,
-                minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }
