@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.gamesbacklog.app.ui
 
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.Add
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -60,16 +63,27 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameFilter
+import com.gamesbacklog.core.GroupBy
 import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
 
 @Composable
-fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit) {
+fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit, onOpenStats: () -> Unit) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
     val games by vm.games.collectAsState()
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Download every cover once so the backlog works offline.
+    androidx.compose.runtime.LaunchedEffect(all?.size) {
+        val loader = coil3.SingletonImageLoader.get(context)
+        all.orEmpty().mapNotNull { it.coverUrl }.forEach { url ->
+            loader.enqueue(coil3.request.ImageRequest.Builder(context).data(url).build())
+        }
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
@@ -79,7 +93,14 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
         modifier = Modifier.fillMaxSize(),
     ) {
         if (!all.isNullOrEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty()) }
+            item(span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty(), onOpenStats) }
+            val playing = all.orEmpty().filter { it.playing }
+            if (playing.isNotEmpty() && filter.isDefault) {
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Jogando agora", playing.size) }
+                items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
+                    PlayingCard(game) { onOpenGame(game.id) }
+                }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
         }
 
@@ -91,7 +112,7 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                     Button(onClick = { onAdd("") }) { Text("Adicionar jogo") }
                     OutlinedButton(onClick = onImport) {
                         Icon(Icons.Rounded.Download, null, Modifier.padding(end = 6.dp))
-                        Text("Importar do PC")
+                        Text("Importar")
                     }
                 }
             }
@@ -105,7 +126,12 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                     if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
             }
-            else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
+            else -> GameFilter.group(list, filter.group).forEach { group ->
+                if (group.title.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header-${group.title}") { SectionHeader(group.title, group.games.size) }
+                }
+                items(group.games, key = { "${group.title}-${it.id}" }) { game -> GameCard(game) { onOpenGame(game.id) } }
+            }
         }
         if (filter.search.isNotBlank() && list.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -119,23 +145,66 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
 }
 
 @Composable
-private fun StatsHeader(games: List<Game>) {
+private fun SectionHeader(title: String, count: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Pill("$count", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+@Composable
+private fun PlayingCard(game: Game, onClick: () -> Unit) {
+    val colors = platformColors(game.platform, played = true, platinumed = false)
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.background),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary),
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir ${game.title}", onClick = onClick),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cover(game.coverUrl, Modifier.width(84.dp).aspectRatio(3f / 4f))
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Pill("▶ Jogando agora", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary)
+                Text(
+                    game.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    game.platform + (game.hours?.let { " · " + formatHours(it) } ?: ""),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).background(colors.border))
+    }
+}
+
+@Composable
+private fun StatsHeader(games: List<Game>, onOpenStats: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
         shadowElevation = 2.dp,
         color = Color.Transparent,
+        onClick = onOpenStats,
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     ) {
-        Row(
-            Modifier
-                .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))
-                .padding(horizontal = 8.dp, vertical = 16.dp),
-        ) {
-            Stat("${games.size}", "jogos", Modifier.weight(1f))
-            Stat("${games.count { !it.played }}", "na fila", Modifier.weight(1f))
-            Stat("${games.count { it.played }}", "jogados", Modifier.weight(1f))
-            Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
+        Column(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))) {
+            Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp)) {
+                Stat("${games.count { !it.wishlist }}", "jogos", Modifier.weight(1f))
+                Stat("${games.count { it.inQueue }}", "na fila", Modifier.weight(1f))
+                Stat("${games.count { it.played }}", "jogados", Modifier.weight(1f))
+                Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp, top = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.BarChart, null, Modifier.size(16.dp), tint = scheme.onPrimaryContainer.copy(alpha = 0.75f))
+                Text(" Ver estatísticas", style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.75f))
+            }
         }
     }
 }
@@ -183,16 +252,27 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                     label = { it.label },
                     onSelect = { s -> update { it.copy(sort = s) } },
                 )
-                ToggleChip("Quero jogar", filter.wantToPlay) { update { it.copy(wantToPlay = !it.wantToPlay, played = false, platinumed = false) } }
-                ToggleChip("Jogado", filter.played) { update { it.copy(played = !it.played, wantToPlay = false) } }
-                ToggleChip("Platinado", filter.platinumed) { update { it.copy(platinumed = !it.platinumed, wantToPlay = false) } }
+                DropdownChip(
+                    selected = filter.group,
+                    options = GroupBy.entries,
+                    label = { it.label },
+                    onSelect = { g -> update { it.copy(group = g) } },
+                    active = filter.group != GroupBy.NONE,
+                )
+                val none = BacklogFilter(search = filter.search, platform = filter.platform, sort = filter.sort, group = filter.group)
+                ToggleChip("Quero jogar", filter.wantToPlay) { update { none.copy(wantToPlay = !it.wantToPlay) } }
+                ToggleChip("Jogando", filter.playing) { update { none.copy(playing = !it.playing) } }
+                ToggleChip("Jogado", filter.played) { update { none.copy(played = !it.played) } }
+                ToggleChip("Platinado", filter.platinumed) { update { none.copy(platinumed = !it.platinumed) } }
+                ToggleChip("Desejos", filter.wishlist) { update { none.copy(wishlist = !it.wishlist) } }
         }
     }
 }
 
 @Composable
 fun GameCard(game: Game, onClick: () -> Unit) {
-    val colors = platformColors(game.platform, game.played, game.platinumed)
+    val colored = game.played || game.playing
+    val colors = platformColors(game.platform, colored, game.platinumed)
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = colors.background),
@@ -200,12 +280,16 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (game.played) 1f else 0.8f)
+            .alpha(if (colored) 1f else 0.8f)
             .clickable(onClickLabel = "Abrir ${game.title}", onClick = onClick),
     ) {
         Box {
-            Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f), grayscale = !game.played)
+            Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f), grayscale = !colored)
             if (game.platinumed) PlatinumBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+            when {
+                game.playing -> Pill("▶ Jogando", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.padding(8.dp))
+                game.wishlist -> Pill("Desejo", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(8.dp))
+            }
         }
         Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(

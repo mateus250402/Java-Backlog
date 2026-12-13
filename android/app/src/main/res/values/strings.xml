@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Games Backlog</string>
+    <string name="widget_name">O que jogar</string>
+    <string name="widget_description">Mostra o jogo que você está jogando ou sorteia um da fila.</string>
 </resources>

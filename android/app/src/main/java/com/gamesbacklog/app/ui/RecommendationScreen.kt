@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.gamesbacklog.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -79,6 +80,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     var minYear by rememberSaveable { mutableStateOf("") }
     var maxYear by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var quickAdd by androidx.compose.runtime.remember { mutableStateOf<com.gamesbacklog.core.Game?>(null) }
 
     val min = minYear.toIntOrNull()
     val max = maxYear.toIntOrNull()
@@ -133,6 +135,12 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    "Dica: segure um card para adicionar sem sair daqui.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 Row(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
                     FilledTonalButton(onClick = { showFilters = !showFilters }) {
                         Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
@@ -181,9 +189,25 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             item { EmptyState(tabs[tab].first, "Nada nesta aba agora", "Toque em \"Novas sugestões\" ou ajuste o período.") }
         }
         itemsIndexed(tabs[tab].third, key = { index, g -> "$tab-$index-${g.name}" }) { _, game ->
-            RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game) })
+            RecommendationCard(
+                game,
+                onAdd = { onAdd(game.name) },
+                onQuickAdd = { quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onIgnore = { ignore(game) },
+            )
         }
     }
+    }
+
+    quickAdd?.let { initial ->
+        AddSheet(
+            initial = initial,
+            onDismiss = { quickAdd = null },
+            onConfirm = { final ->
+                quickAdd = null
+                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog") } }
+            },
+        )
     }
 }
 
@@ -201,12 +225,17 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
 }
 
 @Composable
-private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onIgnore: () -> Unit) {
+private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: () -> Unit, onIgnore: () -> Unit) {
     val uri = LocalUriHandler.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Adicionar ${game.name}", onClick = onAdd),
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClickLabel = "Adicionar ${game.name}",
+            onLongClickLabel = "Adicionar direto",
+            onLongClick = onQuickAdd,
+            onClick = onAdd,
+        ),
     ) {
         Row {
             Cover(game.coverUrl, Modifier.width(104.dp).aspectRatio(3f / 4f))

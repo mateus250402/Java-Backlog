@@ -57,6 +57,8 @@ import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.ui.AddGameScreen
 import com.gamesbacklog.app.ui.BacklogScreen
 import com.gamesbacklog.app.ui.BacklogTheme
+import com.gamesbacklog.app.ui.CompareScreen
+import com.gamesbacklog.app.ui.StatsScreen
 import com.gamesbacklog.app.ui.ConfigScreen
 import com.gamesbacklog.app.ui.GameDetailScreen
 import com.gamesbacklog.app.ui.LocalDarkTheme
@@ -75,6 +77,8 @@ object Routes {
     const val TOURNAMENT = "tournament"
     const val CONFIG = "config"
     const val GAME = "game/{id}"
+    const val STATS = "stats"
+    const val COMPARE = "compare"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
@@ -138,7 +142,14 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
         topBar = {
             if (!isDetail) {
                 TopAppBar(
-                    title = { Text(tab?.title ?: "Ajustes", fontWeight = FontWeight.Bold) },
+                    title = {
+                        val title = tab?.title ?: when (current) {
+                            Routes.STATS -> "Estatísticas"
+                            Routes.COMPARE -> "Comparar com amigo"
+                            else -> "Ajustes"
+                        }
+                        Text(title, fontWeight = FontWeight.Bold)
+                    },
                     navigationIcon = {
                         if (tab == null) {
                             IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
@@ -182,6 +193,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                     onAdd = { name -> if (name.isBlank()) nav.switchTab(Routes.add()) else nav.openAdd(name) },
                     onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
+                    onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -227,8 +239,14 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                 TournamentScreen(onBacklog = { nav.switchTab(Routes.BACKLOG) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
-                ConfigScreen(themeMode = themeMode, onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
+                ConfigScreen(
+                    themeMode = themeMode,
+                    onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
+                    onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
+                )
             }
+            composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.COMPARE) { CompareScreen() }
         }
     }
 }

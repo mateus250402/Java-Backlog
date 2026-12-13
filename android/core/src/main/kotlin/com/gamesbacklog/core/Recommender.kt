@@ -11,6 +11,11 @@ data class RecommendationResult(
     val isEmpty: Boolean get() = trending.isEmpty() && recommended.isEmpty() && acclaimed.isEmpty()
 
     fun without(game: GameResult) = RecommendationResult(trending - game, recommended - game, acclaimed - game)
+
+    fun withoutTitle(title: String): RecommendationResult {
+        val keep: (GameResult) -> Boolean = { !it.name.equals(title, ignoreCase = true) }
+        return RecommendationResult(trending.filter(keep), recommended.filter(keep), acclaimed.filter(keep))
+    }
 }
 
 object Recommender {

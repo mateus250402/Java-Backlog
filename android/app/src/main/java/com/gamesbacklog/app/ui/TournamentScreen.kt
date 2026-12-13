@@ -126,7 +126,7 @@ private fun Selection(
         ) {
             item {
                 Text(
-                    "Escolha os candidatos para um torneio de duelos, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a fila.",
+                    "Escolha os candidatos para um mata-mata em chaves, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a fila.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -187,7 +187,7 @@ private fun Battle(battle: TournamentState.Battle, onVote: (Game) -> Unit, onCan
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
         )
         Text(
-            "Duelo ${battle.total - battle.remaining.size - 1} de ${battle.total - 1}",
+            "${battle.roundName} · duelo ${battle.matchInRound} de ${battle.matchesInRound} · ${battle.decided} de ${battle.totalMatches} no total",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),

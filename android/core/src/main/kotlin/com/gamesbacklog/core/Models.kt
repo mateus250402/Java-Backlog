@@ -1,5 +1,8 @@
 package com.gamesbacklog.core
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Game(
     val id: Long = 0,
     val title: String,
@@ -11,7 +14,17 @@ data class Game(
     val genres: String? = null,
     val themes: String? = null,
     val scoreDetails: String? = null,
-)
+    val playing: Boolean = false,
+    /** Epoch millis of when the game was finished. */
+    val finishedAt: Long? = null,
+    val hours: Double? = null,
+    /** Epoch millis of when the game was added. */
+    val addedAt: Long? = null,
+    val wishlist: Boolean = false,
+) {
+    /** In the "to play" queue: not finished, not just wished for. */
+    val inQueue: Boolean get() = !played && !wishlist
+}
 
 data class GameResult(
     val name: String,

@@ -138,6 +138,12 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
         viewModelScope.launch { repo.ignore(game.name) }
     }
 
+    fun add(game: Game, onDone: () -> Unit) = viewModelScope.launch {
+        runCatching { repo.add(game) }
+        state.update { s -> s.copy(result = s.result?.withoutTitle(game.title)) }
+        onDone()
+    }
+
     fun unignore(game: GameResult) {
         beforeIgnore?.let { previous -> state.update { it.copy(result = previous) } }
         beforeIgnore = null
@@ -148,7 +154,7 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
 class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     val candidates: StateFlow<List<Game>?> = repo.games
-        .map { list -> list.filter { !it.played } }
+        .map { list -> list.filter { it.inQueue } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
@@ -271,4 +277,92 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
         repo.update(game)
         onDone()
     }
+}
+
+sealed interface FileOpState {
+    data object Idle : FileOpState
+    data object Working : FileOpState
+    data class Done(val message: String) : FileOpState
+    data class Error(val message: String) : FileOpState
+}
+
+class BackupViewModel(
+    private val repo: BacklogRepository,
+    private val context: android.content.Context,
+) : ViewModel() {
+
+    val state = MutableStateFlow<FileOpState>(FileOpState.Idle)
+
+    fun export(uri: android.net.Uri) = launchOp {
+        val text = repo.exportBackup()
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
+            ?: error("Não foi possível criar o arquivo.")
+        val count = com.gamesbacklog.core.Backup.decode(text).games.size
+        "Backup salvo com $count jogo(s)."
+    }
+
+    fun restore(uri: android.net.Uri) = launchOp {
+        val plan = repo.restoreBackup(readText(context, uri))
+        "${plan.toAdd.size} jogo(s) restaurado(s)" + if (plan.duplicates > 0) ", ${plan.duplicates} já estavam no app." else "."
+    }
+
+    private fun launchOp(block: suspend () -> String) {
+        state.value = FileOpState.Working
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            state.value = runCatching { block() }.fold(
+                onSuccess = { FileOpState.Done(it) },
+                onFailure = { FileOpState.Error(it.message ?: "Falha ao processar o arquivo.") },
+            )
+        }
+    }
+}
+
+fun readText(context: android.content.Context, uri: android.net.Uri): String =
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+        ?: error("Não foi possível abrir o arquivo.")
+
+sealed interface CompareUiState {
+    data object Idle : CompareUiState
+    data object Loading : CompareUiState
+    data class Ready(val comparison: com.gamesbacklog.core.Comparison) : CompareUiState
+    data class Error(val message: String) : CompareUiState
+}
+
+class CompareViewModel(
+    private val repo: BacklogRepository,
+    private val context: android.content.Context,
+) : ViewModel() {
+
+    val state = MutableStateFlow<CompareUiState>(CompareUiState.Idle)
+    val added = MutableStateFlow<Set<String>>(emptySet())
+
+    fun open(uri: android.net.Uri) {
+        state.value = CompareUiState.Loading
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            state.value = runCatching { repo.compareWith(readText(context, uri)) }.fold(
+                onSuccess = { CompareUiState.Ready(it) },
+                onFailure = { CompareUiState.Error(it.message ?: "Não foi possível ler o arquivo.") },
+            )
+        }
+    }
+
+    fun add(game: Game) {
+        added.update { it + game.title }
+        viewModelScope.launch {
+            repo.add(
+                Game(title = game.title, coverUrl = game.coverUrl, platform = game.platform, genres = game.genres, themes = game.themes),
+            )
+        }
+    }
+
+    fun reset() {
+        state.value = CompareUiState.Idle
+        added.value = emptySet()
+    }
+}
+
+class StatsViewModel(repo: BacklogRepository) : ViewModel() {
+    val stats: StateFlow<com.gamesbacklog.core.BacklogStats?> = repo.games
+        .map { com.gamesbacklog.core.Stats.compute(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

@@ -1,17 +1,53 @@
 package com.gamesbacklog.app
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.request.crossfade
 import com.gamesbacklog.app.data.AppDatabase
 import com.gamesbacklog.app.data.BacklogRepository
+import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
+import com.gamesbacklog.app.widget.BacklogWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
-class BacklogApp : Application() {
+class BacklogApp : Application(), SingletonImageLoader.Factory {
 
     lateinit var repository: BacklogRepository
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         repository = BacklogRepository(AppDatabase.create(this).gameDao(), SettingsStore(this))
+        appScope.launch {
+            repository.games.drop(1).debounce(1_000).collect {
+                runCatching { BacklogWidget.refresh(this@BacklogApp) }
+            }
+        }
     }
+
+    // Covers live in filesDir so they survive cache clears and work offline.
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(filesDir.resolve("covers").toOkioPath())
+                    .maxSizeBytes(300L * 1024 * 1024)
+                    .build()
+            }
+            .crossfade(true)
+            .build()
 }

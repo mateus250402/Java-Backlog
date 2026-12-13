@@ -194,7 +194,7 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
 }
 
 @Composable
-private fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
+fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
     var game by remember { mutableStateOf(initial) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -219,7 +219,7 @@ private fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> 
     }
 }
 
-private fun guessPlatform(result: GameResult): String {
+fun guessPlatform(result: GameResult): String {
     val names = result.platforms.joinToString(" ").lowercase()
     return when {
         "pc" in names || "windows" in names -> "PC"

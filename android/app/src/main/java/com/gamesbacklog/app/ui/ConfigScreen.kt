@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit) {
+fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit) {
     val repo = LocalRepository.current
     val vm: ConfigViewModel = viewModel { ConfigViewModel(repo) }
     val saved by vm.credentials.collectAsState()
@@ -138,6 +138,10 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit) {
             )
         }
 
+        SectionCard("Backup") { BackupSection(onCompare) }
+
         SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
+
+        SectionCard("Diagnóstico") { CrashSection() }
     }
 }
