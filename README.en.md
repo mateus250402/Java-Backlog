@@ -27,6 +27,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
+  <a href="#widgets">Widgets</a> ·
   <a href="#goty-themes">GOTY themes</a> ·
   <a href="#how-scoring-works">Scoring</a> ·
   <a href="#igdb-api-key">IGDB key</a> ·
@@ -89,10 +90,28 @@ Requires Android 8.0 or newer.
 | **Backup** | Export and restore your whole backlog as a `.json` file. |
 | **Compare with a friend** | Open someone else's backup and see your affinity, games in common and what only each of you has. |
 | **Import from PC** | Bring the desktop version's `backlog.db` to your phone. |
-| **Widget** | Shows the game you're playing, or the next one in your queue, on the home screen. |
+| **Widgets** | Four compact home screen widgets: Playing now, Random pick, Want to play and Summary. [See below](#widgets). |
 | **Check price** | For unfinished games, opens a price search in the browser. |
 
 Everything is stored on the phone. The only external connection is the IGDB API, used for game search and recommendations.
+
+---
+
+## Widgets
+
+| Widget | What it does |
+|--------|--------------|
+| **Jogando agora** (Playing now) | One line with the game you're playing. Make it taller to see the cover. |
+| **Sortear jogo** (Random pick) | Picks a game from "Want to play". Tap the result to open the game. |
+| **Quero jogar** (Want to play) | Your queue with cover and platform. Tap a game to open it. |
+| **Resumo** (Summary) | Finished, queued, games this year and hours played. |
+
+<p align="center">
+  <img src="screenshots/android/widget-jogando.png" alt="Playing now widget" width="400"><br>
+  <img src="screenshots/android/widget-sortear.png" alt="Random pick widget" width="400"><br>
+  <img src="screenshots/android/widget-resumo.png" alt="Summary widget" width="400"><br>
+  <img src="screenshots/android/widget-quero-jogar.png" alt="Want to play widget" width="400">
+</p>
 
 ---
 
