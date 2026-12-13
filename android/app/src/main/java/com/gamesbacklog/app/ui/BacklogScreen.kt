@@ -91,15 +91,15 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
         modifier = Modifier.fillMaxSize(),
     ) {
         if (!all.isNullOrEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty(), onOpenStats) }
+            item(key = "stats", span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty(), onOpenStats) }
             val playing = all.orEmpty().filter { it.playing }
             if (playing.isNotEmpty() && filter.isDefault) {
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Jogando agora", playing.size) }
+                item(key = "playing-header", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Jogando agora", playing.size) }
                 items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
                     PlayingCard(game) { onOpenGame(game.id) }
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
+            item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
         }
 
         val list = games.orEmpty()
