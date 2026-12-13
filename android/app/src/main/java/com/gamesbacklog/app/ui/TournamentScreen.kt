@@ -74,7 +74,7 @@ import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.TournamentState
 
 @Composable
-fun TournamentScreen(onBacklog: () -> Unit, onAdd: () -> Unit) {
+fun TournamentScreen(onOpenGame: (Long) -> Unit, onAdd: () -> Unit) {
     val repo = LocalRepository.current
     val vm: TournamentViewModel = viewModel { TournamentViewModel(repo) }
     val candidates by vm.candidates.collectAsState()
@@ -89,7 +89,7 @@ fun TournamentScreen(onBacklog: () -> Unit, onAdd: () -> Unit) {
         is TournamentState.Winner -> {
             var revealed by remember(s.drawId, s.game.id) { mutableStateOf(!s.drawn) }
             if (revealed) {
-                Winner(s.game, s.drawn, onBacklog, vm::reset, vm::draw)
+                Winner(s.game, s.drawn, { onOpenGame(s.game.id) }, vm::reset, vm::draw)
             } else {
                 val all = candidates.orEmpty()
                 val pool = all.filter { it.id in selected }.ifEmpty { all }
@@ -316,7 +316,7 @@ private fun Confetti(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () -> Unit, onDrawAgain: () -> Unit) {
+private fun Winner(game: Game, drawn: Boolean, onOpenGame: () -> Unit, onNew: () -> Unit, onDrawAgain: () -> Unit) {
     val pop = remember(game.id) { Animatable(0.6f) }
     LaunchedEffect(game.id) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
     Box(Modifier.fillMaxSize()) {
@@ -330,7 +330,10 @@ private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () 
             border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
-            modifier = Modifier.fillMaxWidth(0.75f).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+            modifier = Modifier
+                .fillMaxWidth(0.75f)
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+                .clickable(onClickLabel = "Ver ${game.title}", onClick = onOpenGame),
         ) {
             Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -340,11 +343,11 @@ private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () 
         }
         Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = if (drawn) onDrawAgain else onNew, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onOpenGame, modifier = Modifier.fillMaxWidth()) { Text("Ver jogo") }
+            OutlinedButton(onClick = if (drawn) onDrawAgain else onNew, modifier = Modifier.fillMaxWidth()) {
                 Text(if (drawn) "Sortear de novo" else "Novo torneio")
             }
-            if (drawn) OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("Voltar à seleção") }
-            TextButton(onClick = onBacklog, modifier = Modifier.fillMaxWidth()) { Text("Ver backlog") }
+            if (drawn) TextButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("Voltar à seleção") }
         }
     }
     key(game.id) { Confetti(Modifier.fillMaxSize()) }

@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">Games Backlog</string>
-    <string name="widget_name">O que jogar</string>
-    <string name="widget_description">Mostra o jogo que você está jogando ou sorteia um da fila.</string>
+    <string name="widget_name">Jogando agora</string>
+    <string name="widget_description">Uma linha com o jogo que você está jogando. Aumente a altura para ver a capa.</string>
+    <string name="draw_widget_name">Sortear jogo</string>
+    <string name="draw_widget_description">Sorteia um jogo de \"Quero jogar\". Toque no resultado para ver o jogo.</string>
+    <string name="queue_widget_name">Quero jogar</string>
+    <string name="queue_widget_description">Lista da fila com capa e plataforma. Toque em um jogo para abrir.</string>
+    <string name="stats_widget_name">Resumo do backlog</string>
+    <string name="stats_widget_description">Finalizados, fila, jogos do ano e horas jogadas.</string>
 </resources>

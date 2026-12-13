@@ -3,3 +3,4 @@
 -keep class com.gamesbacklog.app.data.** { *; }
 -keepattributes *Annotation*, InnerClasses, Signature
 -dontwarn org.slf4j.**
+-keep class com.gamesbacklog.app.widget.** { *; }

@@ -13,6 +13,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -30,6 +31,39 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/backlog_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.DrawWidgetReceiver"
+            android:exported="true"
+            android:label="@string/draw_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/draw_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.QueueWidgetReceiver"
+            android:exported="true"
+            android:label="@string/queue_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/queue_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.StatsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/stats_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stats_widget_info" />
         </receiver>
     </application>
 </manifest>

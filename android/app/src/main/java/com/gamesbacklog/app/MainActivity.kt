@@ -2,6 +2,7 @@
 
 package com.gamesbacklog.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,6 +37,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -66,6 +68,8 @@ import com.gamesbacklog.app.ui.RecommendationScreen
 import com.gamesbacklog.app.ui.ThemeMode
 import com.gamesbacklog.app.ui.SpecialTheme
 import com.gamesbacklog.app.ui.TournamentScreen
+import com.gamesbacklog.app.widget.WidgetLinks
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 val LocalRepository = staticCompositionLocalOf<BacklogRepository> { error("Repository not provided") }
@@ -104,8 +108,17 @@ private val tabs = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private val widgetLink = MutableStateFlow<WidgetLink?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        widgetLink.value = WidgetLink.from(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) widgetLink.value = WidgetLink.from(intent)
         enableEdgeToEdge()
         val repository = (application as BacklogApp).repository
         setContent {
@@ -122,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val snackbar = remember { SnackbarHostState() }
                 CompositionLocalProvider(LocalRepository provides repository, LocalSnackbar provides snackbar) {
-                    App(snackbar, mode)
+                    App(snackbar, mode, widgetLink)
                 }
             }
         }
@@ -130,8 +143,20 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
+private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: MutableStateFlow<WidgetLink?>) {
     val nav = rememberNavController()
+    val link by widgetLink.collectAsState()
+    LaunchedEffect(link) {
+        val l = link ?: return@LaunchedEffect
+        widgetLink.value = null
+        when {
+            l.gameId != null -> {
+                nav.switchTab(Routes.BACKLOG)
+                nav.navigate(Routes.game(l.gameId))
+            }
+            l.tab == WidgetLinks.TAB_DRAW -> nav.switchTab(Routes.TOURNAMENT)
+        }
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
     val repo = LocalRepository.current
@@ -240,7 +265,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                 )
             }
             composable(Routes.TOURNAMENT) {
-                TournamentScreen(onBacklog = { nav.switchTab(Routes.BACKLOG) }, onAdd = { nav.switchTab(Routes.add()) })
+                TournamentScreen(onOpenGame = { nav.navigate(Routes.game(it)) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
                 ConfigScreen(
@@ -251,6 +276,17 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(Routes.COMPARE) { CompareScreen() }
+        }
+    }
+}
+
+data class WidgetLink(val gameId: Long?, val tab: String?) {
+    companion object {
+        fun from(intent: Intent?): WidgetLink? {
+            val extras = intent?.extras ?: return null
+            val id = extras.getLong(WidgetLinks.GAME_ID, -1L).takeIf { it > 0 }
+            val tab = extras.getString(WidgetLinks.TAB)
+            return if (id == null && tab == null) null else WidgetLink(id, tab)
         }
     }
 }
