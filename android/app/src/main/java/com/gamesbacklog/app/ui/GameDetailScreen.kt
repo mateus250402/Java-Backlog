@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +65,6 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     val vm: GameDetailViewModel = viewModel(key = "game-$id") { GameDetailViewModel(repo, id) }
     val stored by vm.game.collectAsState()
     var draft by remember { mutableStateOf<Game?>(null) }
-    var editingTitle by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showCover by remember { mutableStateOf(false) }
 
@@ -101,27 +99,13 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             }
 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (editingTitle) {
-                    OutlinedTextField(
-                        value = game.title,
-                        onValueChange = { draft = game.copy(title = it) },
-                        label = { Text("Nome") },
-                        singleLine = true,
-                        isError = game.title.isBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            game.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = { editingTitle = true }) { Icon(Icons.Rounded.Edit, "Editar nome") }
-                    }
-                }
+                Text(
+                    game.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 GameEditor(game) { draft = it }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
@@ -143,9 +127,8 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     androidx.compose.animation.AnimatedVisibility(visible = changed) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
             Button(
-                onClick = { vm.save(game.copy(title = game.title.trim()), onSaved) },
-                enabled = game.title.isNotBlank(),
-                modifier = Modifier
+                onClick = { vm.save(game, onSaved) },
+                                modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(16.dp)
