@@ -10,11 +10,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.mateus250402.gamesbacklog"
+        applicationId = "com.gamesbacklog.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -24,16 +24,6 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        // Chave privada de release: vem de secrets do GitHub (RELEASE_KEYSTORE_*), nunca do repositório.
-        val releaseStore = System.getenv("RELEASE_KEYSTORE_FILE")
-        if (!releaseStore.isNullOrBlank()) {
-            create("release") {
-                storeFile = file(releaseStore)
-                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
-                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
-            }
-        }
     }
 
     buildTypes {
@@ -42,7 +32,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
