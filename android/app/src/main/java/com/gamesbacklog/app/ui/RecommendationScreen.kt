@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -179,7 +180,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         if (result != null && !result.isEmpty && tabs[tab].third.isEmpty() && !state.loading) {
             item { EmptyState(tabs[tab].first, "Nada nesta aba agora", "Toque em \"Novas sugestões\" ou ajuste o período.") }
         }
-        items(tabs[tab].third, key = { "$tab-" + it.name }) { game ->
+        itemsIndexed(tabs[tab].third, key = { index, g -> "$tab-$index-${g.name}" }) { _, game ->
             RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game) })
         }
     }
