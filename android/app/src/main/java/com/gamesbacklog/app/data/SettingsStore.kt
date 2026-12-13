@@ -39,6 +39,14 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[specialKey] = id }
     }
 
+    private val themedCardsKey = androidx.datastore.preferences.core.booleanPreferencesKey("themed_cards")
+
+    val themedCards: Flow<Boolean> = context.dataStore.data.map { it[themedCardsKey] ?: false }
+
+    suspend fun setThemedCards(enabled: Boolean) {
+        context.dataStore.edit { it[themedCardsKey] = enabled }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

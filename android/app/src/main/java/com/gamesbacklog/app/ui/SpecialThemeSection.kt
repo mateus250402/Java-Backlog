@@ -41,12 +41,30 @@ fun SpecialThemeSection() {
     val scope = rememberCoroutineScope()
     val currentId by repo.specialTheme.collectAsState(initial = "")
     val current = SpecialTheme.fromId(currentId)
+    val themedCards by repo.themedCards.collectAsState(initial = false)
 
     Text(
         "Paletas inspiradas nos vencedores de Jogo do Ano do The Game Awards. Substituem o tema claro/escuro enquanto estiverem ativas.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 12.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    androidx.compose.material3.ListItem(
+        headlineContent = { Text("Cards com as cores do tema") },
+        supportingContent = {
+            Text(
+                if (current == null) "Escolha um tema especial para usar." else "Desligado: cada card mantém a cor da plataforma.",
+            )
+        },
+        trailingContent = {
+            androidx.compose.material3.Switch(
+                checked = themedCards,
+                onCheckedChange = { on -> scope.launch { repo.setThemedCards(on) } },
+                enabled = current != null,
+            )
+        },
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.padding(bottom = 8.dp),
     )
     FlowRow(
         maxItemsInEachRow = 2,
@@ -66,7 +84,7 @@ fun SpecialThemeSection() {
         SpecialTheme.entries.reversed().forEach { theme ->
             ThemeTile(
                 title = "GOTY ${theme.year}",
-                subtitle = theme.game,
+                subtitle = theme.game + "\n" + theme.mood,
                 background = theme.background,
                 dots = listOf(theme.primary, theme.secondary, theme.tertiary),
                 dark = theme.dark,
@@ -110,7 +128,7 @@ private fun ThemeTile(
             Text(title, color = text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Text(
                 subtitle, color = text.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium,
-                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
         }
     }

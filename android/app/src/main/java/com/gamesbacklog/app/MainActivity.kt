@@ -112,7 +112,8 @@ class MainActivity : ComponentActivity() {
             val modeName by repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM.name)
             val mode = runCatching { ThemeMode.valueOf(modeName) }.getOrDefault(ThemeMode.SYSTEM)
             val specialId by repository.specialTheme.collectAsState(initial = "")
-            BacklogTheme(mode, SpecialTheme.fromId(specialId)) {
+            val themedCards by repository.themedCards.collectAsState(initial = false)
+            BacklogTheme(mode, SpecialTheme.fromId(specialId), themedCards) {
                 val dark = LocalDarkTheme.current
                 DisposableEffect(dark) {
                     val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
