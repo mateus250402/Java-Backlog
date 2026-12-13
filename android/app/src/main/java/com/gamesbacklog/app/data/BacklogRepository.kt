@@ -5,6 +5,8 @@ import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
 import com.gamesbacklog.core.IgdbException
 import com.gamesbacklog.core.IgdbQueries
+import com.gamesbacklog.core.ImportMerge
+import com.gamesbacklog.core.ImportPlan
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.Recommender
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +26,7 @@ class BacklogRepository(
 
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()
-        if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch na tela ⚙️ API.")
+        if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch em ⚙️ Ajustes.")
         val cached = client
         if (cached != null && cached.isConfigured) return cached
         return IgdbClient(creds.clientId, creds.clientSecret).also { client = it }
@@ -57,6 +59,14 @@ class BacklogRepository(
     suspend fun ignore(title: String) = dao.ignore(IgnoredEntity(title = title))
 
     suspend fun unignore(title: String) = dao.unignore(title)
+
+    suspend fun import(games: List<Game>, ignoredTitles: List<String>): ImportPlan = withContext(Dispatchers.IO) {
+        val plan = ImportMerge.plan(dao.all().map { it.toGame() }, games)
+        dao.insertAll(plan.toAdd.map { GameEntity.from(it) })
+        val alreadyIgnored = dao.ignoredTitles().map { it.lowercase() }.toSet()
+        ignoredTitles.distinct().filter { it.lowercase() !in alreadyIgnored }.forEach { dao.ignore(IgnoredEntity(title = it)) }
+        plan
+    }
 
     suspend fun recommendations(minYear: Int?, maxYear: Int?): RecommendationResult = withContext(Dispatchers.IO) {
         val client = igdb()

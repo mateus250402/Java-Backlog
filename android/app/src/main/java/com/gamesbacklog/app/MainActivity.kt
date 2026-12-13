@@ -96,7 +96,7 @@ private fun App(snackbar: SnackbarHostState) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Bs.Primary, titleContentColor = Color.White),
                 actions = {
                     TextButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
-                        Text("⚙️ API", color = Color.White)
+                        Text("⚙️ Ajustes", color = Color.White)
                     }
                 },
             )
@@ -118,7 +118,11 @@ private fun App(snackbar: SnackbarHostState) {
     ) { padding ->
         NavHost(nav, startDestination = Routes.BACKLOG, modifier = Modifier.padding(padding)) {
             composable(Routes.BACKLOG) {
-                BacklogScreen(onAdd = { nav.switchTab(Routes.add()) }, onTournament = { nav.switchTab(Routes.TOURNAMENT) })
+                BacklogScreen(
+                    onAdd = { nav.switchTab(Routes.add()) },
+                    onTournament = { nav.switchTab(Routes.TOURNAMENT) },
+                    onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
+                )
             }
             composable(
                 Routes.ADD,
@@ -145,7 +149,7 @@ private fun App(snackbar: SnackbarHostState) {
                 TournamentScreen(onBacklog = { nav.switchTab(Routes.BACKLOG) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
-                ConfigScreen()
+                ConfigScreen(onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
             }
         }
     }

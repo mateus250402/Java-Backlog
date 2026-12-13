@@ -62,7 +62,7 @@ import com.gamesbacklog.core.SortOrder
 import kotlinx.coroutines.launch
 
 @Composable
-fun BacklogScreen(onAdd: () -> Unit, onTournament: () -> Unit) {
+fun BacklogScreen(onAdd: () -> Unit, onTournament: () -> Unit, onImport: () -> Unit) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
     val games by vm.games.collectAsState()
@@ -138,11 +138,14 @@ fun BacklogScreen(onAdd: () -> Unit, onTournament: () -> Unit) {
         when {
             games == null -> item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(200.dp)) { Loading() } }
             all.isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(
-                    "Nenhum jogo salvo ainda.",
-                    "Busque um jogo para começar seu backlog.",
-                    "Adicionar Jogo", onAdd,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    EmptyState(
+                        "Nenhum jogo salvo ainda.",
+                        "Busque um jogo ou traga seu backlog da versão de PC.",
+                        "Adicionar Jogo", onAdd,
+                    )
+                    BsOutlineButton("📥 Importar do PC", Bs.Primary, onImport)
+                }
             }
             list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(

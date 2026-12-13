@@ -176,3 +176,64 @@ class ConfigViewModel(private val repo: BacklogRepository) : ViewModel() {
         }
     }
 }
+
+sealed interface ImportUiState {
+    data object Idle : ImportUiState
+    data object Loading : ImportUiState
+    data class ChooseUser(val users: List<com.gamesbacklog.core.LegacyUser>) : ImportUiState
+    data class Done(val added: Int, val duplicates: Int) : ImportUiState
+    data class Error(val message: String) : ImportUiState
+}
+
+class ImportViewModel(
+    private val repo: BacklogRepository,
+    private val context: android.content.Context,
+) : ViewModel() {
+
+    val state = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
+    private var source: com.gamesbacklog.app.data.LegacyBacklog? = null
+
+    fun open(uri: android.net.Uri) {
+        state.value = ImportUiState.Loading
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            source?.close()
+            val result = runCatching {
+                val backlog = com.gamesbacklog.app.data.LegacyBacklog.open(context, uri)
+                source = backlog
+                backlog.users()
+            }
+            state.value = result.fold(
+                onSuccess = { users ->
+                    if (users.size == 1) {
+                        importUser(users.single().id)
+                        state.value
+                    } else ImportUiState.ChooseUser(users)
+                },
+                onFailure = { ImportUiState.Error(it.message ?: "Não foi possível ler o arquivo.") },
+            )
+        }
+    }
+
+    fun choose(userId: Long) {
+        state.value = ImportUiState.Loading
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { importUser(userId) }
+    }
+
+    private suspend fun importUser(userId: Long) {
+        val backlog = source ?: return
+        state.value = runCatching {
+            val plan = repo.import(backlog.games(userId), backlog.ignoredTitles(userId))
+            ImportUiState.Done(plan.toAdd.size, plan.duplicates)
+        }.getOrElse { ImportUiState.Error(it.message ?: "Falha ao importar.") }
+        backlog.close()
+        source = null
+    }
+
+    fun reset() {
+        state.value = ImportUiState.Idle
+    }
+
+    override fun onCleared() {
+        source?.close()
+    }
+}

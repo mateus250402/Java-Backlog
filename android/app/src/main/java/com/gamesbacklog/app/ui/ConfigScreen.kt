@@ -31,7 +31,7 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
 
 @Composable
-fun ConfigScreen() {
+fun ConfigScreen(onOpenBacklog: () -> Unit) {
     val repo = LocalRepository.current
     val vm: ConfigViewModel = viewModel { ConfigViewModel(repo) }
     val saved by vm.credentials.collectAsState()
@@ -92,5 +92,6 @@ fun ConfigScreen() {
             "As chaves ficam salvas só neste aparelho e são usadas apenas para falar com a Twitch/IGDB.",
             fontSize = 12.sp, color = Bs.Secondary, modifier = Modifier.padding(top = 8.dp),
         )
+        ImportSection(onOpenBacklog)
     }
 }

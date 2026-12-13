@@ -50,6 +50,9 @@ interface GameDao {
     @Insert
     suspend fun insert(game: GameEntity): Long
 
+    @Insert
+    suspend fun insertAll(games: List<GameEntity>)
+
     @Update
     suspend fun update(game: GameEntity)
 

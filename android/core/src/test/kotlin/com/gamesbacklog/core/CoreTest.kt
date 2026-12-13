@@ -70,3 +70,20 @@ class CoreTest {
         assertTrue(q.contains("first_release_date >= 1261526400"))
     }
 }
+
+class ImportMergeTest {
+    @Test
+    fun skipsDuplicatesCaseInsensitive() {
+        val existing = listOf(Game(id = 1, title = "Hades"))
+        val incoming = listOf(
+            Game(id = 7, title = "hades "),
+            Game(id = 8, title = "Celeste"),
+            Game(id = 9, title = "Celeste"),
+            Game(id = 10, title = " "),
+        )
+        val plan = ImportMerge.plan(existing, incoming)
+        assertEquals(listOf("Celeste"), plan.toAdd.map { it.title })
+        assertEquals(0L, plan.toAdd.single().id)
+        assertEquals(2, plan.duplicates)
+    }
+}
