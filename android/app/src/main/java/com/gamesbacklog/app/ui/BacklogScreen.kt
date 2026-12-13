@@ -149,7 +149,7 @@ private fun SectionHeader(title: String, count: Int) {
 private fun PlayingCard(game: Game, onClick: () -> Unit) {
     val colors = platformColors(game.platform, played = true, platinumed = false)
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = colors.background),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary),
@@ -160,7 +160,8 @@ private fun PlayingCard(game: Game, onClick: () -> Unit) {
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Pill("▶ Jogando agora", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary)
                 Text(
-                    game.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    game.title, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    fontFamily = MaterialTheme.typography.titleMedium.fontFamily, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
@@ -277,7 +278,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
     val colored = game.played || game.playing
     val colors = platformColors(game.platform, colored, game.platinumed)
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = colors.background),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -296,6 +297,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         Column(Modifier.themeMotif(LocalCardTheme.current, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
+                fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).height(20.dp)) {

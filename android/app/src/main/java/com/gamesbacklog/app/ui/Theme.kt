@@ -84,6 +84,8 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 /** Set when a special theme is active and the user wants cards painted with it. */
 val LocalCardTheme = staticCompositionLocalOf<SpecialTheme?> { null }
 
+val LocalSpecialTheme = staticCompositionLocalOf<SpecialTheme?> { null }
+
 object Palette {
     val PlatinumGradient = listOf(Color(0xFFF7F9FC), Color(0xFFB9C2CF), Color(0xFFE9EDF2), Color(0xFF9EA8B6))
     val Success = Color(0xFF3F9E6E)
@@ -144,14 +146,15 @@ fun BacklogTheme(mode: ThemeMode = ThemeMode.SYSTEM, special: SpecialTheme? = nu
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalCardTheme provides special?.takeIf { themedCards }) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalCardTheme provides special?.takeIf { themedCards }, LocalSpecialTheme provides special) {
         MaterialTheme(
             colorScheme = special?.colorScheme ?: if (dark) DarkColors else LightColors,
-            shapes = Shapes(
+            shapes = special?.shapes ?: Shapes(
                 small = RoundedCornerShape(10.dp),
                 medium = RoundedCornerShape(16.dp),
                 large = RoundedCornerShape(24.dp),
             ),
+            typography = special?.typography ?: androidx.compose.material3.Typography(),
             content = content,
         )
     }

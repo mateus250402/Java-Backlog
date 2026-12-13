@@ -1,6 +1,30 @@
 package com.gamesbacklog.app.ui
 
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Brightness7
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Forest
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.LocalFlorist
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.gamesbacklog.app.R
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
@@ -57,6 +81,65 @@ enum class SpecialTheme(
     // Vice City night: neon pink, sunset orange, turquoise water.
     GOTY_2026(2026, "GTA VI", "Neon, pôr do sol e mar turquesa", true,
         Color(0xFF150D20), Color(0xFFFF5FA8), Color(0xFFFF9A3D), Color(0xFF2ECFCF), Color(0xFFF3E9F5));
+
+    /** Display font (bundled, SIL OFL), used for titles and headings only so body text stays readable. */
+    private val fontRes: Int
+        get() = when (this) {
+            GOTY_2014 -> R.font.theme_cinzel
+            GOTY_2015 -> R.font.theme_medievalsharp
+            GOTY_2016 -> R.font.theme_teko
+            GOTY_2017 -> R.font.theme_philosopher
+            GOTY_2018 -> R.font.theme_uncial
+            GOTY_2019 -> R.font.theme_caveatbrush
+            GOTY_2020 -> R.font.theme_specialelite
+            GOTY_2021 -> R.font.theme_fredoka
+            GOTY_2022 -> R.font.theme_cormorant
+            GOTY_2023 -> R.font.theme_almendra
+            GOTY_2024 -> R.font.theme_lilita
+            GOTY_2025 -> R.font.theme_playfair
+            GOTY_2026 -> R.font.theme_pacifico
+        }
+
+    val fontFamily: FontFamily by lazy { FontFamily(Font(fontRes)) }
+
+    val typography: Typography by lazy {
+        val base = Typography()
+        fun TextStyle.themed() = copy(fontFamily = fontFamily)
+        base.copy(
+            displayLarge = base.displayLarge.themed(), displayMedium = base.displayMedium.themed(), displaySmall = base.displaySmall.themed(),
+            headlineLarge = base.headlineLarge.themed(), headlineMedium = base.headlineMedium.themed(), headlineSmall = base.headlineSmall.themed(),
+            titleLarge = base.titleLarge.themed(), titleMedium = base.titleMedium.themed(), titleSmall = base.titleSmall.themed(),
+        )
+    }
+
+    /** Icon for the Backlog tab, a nod to the game. */
+    val icon: ImageVector
+        get() = when (this) {
+            GOTY_2014 -> Icons.Rounded.Shield
+            GOTY_2015 -> Icons.Rounded.Pets
+            GOTY_2016 -> Icons.Rounded.Bolt
+            GOTY_2017 -> Icons.Rounded.Landscape
+            GOTY_2018 -> Icons.Rounded.AcUnit
+            GOTY_2019 -> Icons.Rounded.WaterDrop
+            GOTY_2020 -> Icons.Rounded.Forest
+            GOTY_2021 -> Icons.Rounded.Favorite
+            GOTY_2022 -> Icons.Rounded.Brightness7
+            GOTY_2023 -> Icons.Rounded.Casino
+            GOTY_2024 -> Icons.Rounded.SmartToy
+            GOTY_2025 -> Icons.Rounded.LocalFlorist
+            GOTY_2026 -> Icons.Rounded.DirectionsCar
+        }
+
+    /** Corner style: sharp for grim worlds, cut for Overwatch, extra round for the playful ones. */
+    val shapes: Shapes
+        get() = when (this) {
+            GOTY_2016 -> Shapes(small = CutCornerShape(6.dp), medium = CutCornerShape(12.dp), large = CutCornerShape(16.dp))
+            GOTY_2014, GOTY_2015, GOTY_2018, GOTY_2019, GOTY_2022, GOTY_2023 ->
+                Shapes(small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(10.dp))
+            GOTY_2021, GOTY_2024 ->
+                Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(24.dp), large = RoundedCornerShape(32.dp))
+            else -> Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp))
+        }
 
     /** The game's signature color, used on every card when cards follow the theme. */
     val cardAccent: Color

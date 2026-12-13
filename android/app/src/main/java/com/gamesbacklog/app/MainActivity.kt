@@ -176,12 +176,13 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
         bottomBar = {
             if (!isDetail) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    val special = com.gamesbacklog.app.ui.LocalSpecialTheme.current
                     tabs.forEach { t ->
                         val selected = current == t.route
                         NavigationBarItem(
                             selected = selected,
                             onClick = { nav.switchTab(t.target) },
-                            icon = { Icon(if (selected) t.selectedIcon else t.icon, null) },
+                            icon = { Icon(if (t.route == Routes.BACKLOG && special != null) special.icon else if (selected) t.selectedIcon else t.icon, null) },
                             label = { Text(t.label) },
                         )
                     }
