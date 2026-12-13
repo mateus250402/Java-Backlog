@@ -106,7 +106,9 @@ enum class SpecialTheme(
 
     val typography: Typography by lazy {
         val base = Typography()
-        fun TextStyle.themed() = copy(fontFamily = fontFamily)
+        // Note: inside a TextStyle extension, a bare `fontFamily` would be the style's own (default) font.
+        val themeFont = this@SpecialTheme.fontFamily
+        fun TextStyle.themed() = copy(fontFamily = themeFont)
         base.copy(
             displayLarge = base.displayLarge.themed(), displayMedium = base.displayMedium.themed(), displaySmall = base.displaySmall.themed(),
             headlineLarge = base.headlineLarge.themed(), headlineMedium = base.headlineMedium.themed(), headlineSmall = base.headlineSmall.themed(),
