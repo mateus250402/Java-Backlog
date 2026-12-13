@@ -79,12 +79,17 @@ import com.gamesbacklog.core.PLATFORMS
 
 val SpacedRow = Arrangement.spacedBy(8.dp)
 
+/** IGDB serves several sizes; lists use a lighter one (528x748) instead of 720p. */
+fun coverUrl(url: String?, hiRes: Boolean): String? =
+    if (hiRes || url == null) url else url.replace("/t_720p/", "/t_cover_big_2x/")
+
 @Composable
 fun Cover(
     url: String?,
     modifier: Modifier = Modifier,
     grayscale: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
+    hiRes: Boolean = false,
 ) {
     if (url.isNullOrBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
@@ -92,7 +97,7 @@ fun Cover(
         }
     } else {
         AsyncImage(
-            model = url,
+            model = coverUrl(url, hiRes),
             contentDescription = "Capa do jogo",
             contentScale = contentScale,
             modifier = modifier,
