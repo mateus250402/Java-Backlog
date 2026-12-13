@@ -74,7 +74,8 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     val game = draft ?: return Loading()
     val changed = stored != null && game != stored
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.weight(1f)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(400.dp)) {
                 Cover(game.coverUrl, Modifier.fillMaxSize().blur(28.dp).alpha(0.55f))
@@ -122,7 +123,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     }
                 }
                 GameEditor(game) { draft = it }
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
 
@@ -138,16 +139,20 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             ) { Icon(Icons.Rounded.DeleteOutline, "Excluir jogo") }
         }
 
-        Button(
-            onClick = { vm.save(game.copy(title = game.title.trim()), onSaved) },
-            enabled = changed && game.title.isNotBlank(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(16.dp)
-                .height(52.dp),
-        ) { Text(if (changed) "Salvar alterações" else "Sem alterações") }
+    }
+    androidx.compose.animation.AnimatedVisibility(visible = changed) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            Button(
+                onClick = { vm.save(game.copy(title = game.title.trim()), onSaved) },
+                enabled = game.title.isNotBlank(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .height(52.dp),
+            ) { Text("Salvar alterações") }
+        }
+    }
     }
 
     if (confirmDelete) {

@@ -6,7 +6,12 @@ import kotlin.random.Random
 data class RecommendationResult(
     val trending: List<GameResult>,
     val recommended: List<GameResult>,
-)
+    val acclaimed: List<GameResult> = emptyList(),
+) {
+    val isEmpty: Boolean get() = trending.isEmpty() && recommended.isEmpty() && acclaimed.isEmpty()
+
+    fun without(game: GameResult) = RecommendationResult(trending - game, recommended - game, acclaimed - game)
+}
 
 object Recommender {
 
@@ -29,6 +34,7 @@ object Recommender {
         rawTrending: List<GameResult>,
         genres: List<WeightedEntry>,
         themes: List<WeightedEntry>,
+        rawAcclaimed: List<GameResult> = emptyList(),
         random: Random = Random.Default,
     ): RecommendationResult {
         val exclude = owned.map { it.title } + ignoredTitles
@@ -40,7 +46,9 @@ object Recommender {
             .shuffled(random)
             .take(21)
         val trending = rawTrending.filter(visible).shuffled(random).take(18)
-        return RecommendationResult(trending, recommended)
+        val shown = (recommended + trending).map { it.name }.toSet()
+        val acclaimed = rawAcclaimed.filter(visible).filter { it.name !in shown }.take(40).shuffled(random).take(12)
+        return RecommendationResult(trending, recommended, acclaimed)
     }
 
     fun processStats(games: List<Game>, field: (Game) -> String?): List<StatEntry> {

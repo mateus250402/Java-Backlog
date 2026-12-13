@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.foundation.background
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -87,11 +89,11 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         if (state.result == null && !state.loading) vm.load(null, null)
     }
 
-    fun ignore(game: GameResult, trending: Boolean) {
+    fun ignore(game: GameResult) {
         vm.ignore(game)
         scope.launch {
             val r = snackbar.showSnackbar("\"${game.name}\" não será mais recomendado", "Desfazer")
-            if (r == SnackbarResult.ActionPerformed) vm.unignore(game, trending)
+            if (r == SnackbarResult.ActionPerformed) vm.unignore(game)
         }
     }
 
@@ -112,9 +114,9 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                         Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
                         Text(if (min != null || max != null) "  Período: ${min ?: "…"}–${max ?: "…"}" else "  Período", maxLines = 1)
                     }
-                    OutlinedButton(onClick = { vm.refreshMetadata(min, max) }, enabled = !state.loading) {
+                    OutlinedButton(onClick = { vm.refresh(min, max) }, enabled = !state.loading) {
                         Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
-                        Text("  Atualizar gêneros")
+                        Text("  Novas sugestões")
                     }
                 }
                 if (showFilters) {
@@ -143,27 +145,36 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         }
 
         val result = state.result
-        if (result != null && result.trending.isEmpty() && result.recommended.isEmpty() && !state.loading) {
+        if (result != null && result.isEmpty && !state.loading) {
             item {
                 EmptyState(
                     Icons.Rounded.AutoAwesome,
                     "Ainda não conseguimos entender seu gosto",
-                    "Avalie alguns jogos ou toque em \"Atualizar gêneros\".",
+                    "Avalie alguns jogos e toque em \"Novas sugestões\".",
                 )
             }
         }
-        if (result != null && result.recommended.isNotEmpty()) {
-            item { SectionTitle(Icons.Rounded.AutoAwesome, "Para você") }
-            items(result.recommended, key = { "r-" + it.name }) { game ->
-                RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game, false) })
-            }
+        if (result != null) {
+            section(Icons.Rounded.LocalFireDepartment, "Em alta", "Populares dos últimos anos", "t", result.trending, onAdd, ::ignore)
+            section(Icons.Rounded.AutoAwesome, "Para você", "Combinam com o que você mais curte", "r", result.recommended, onAdd, ::ignore)
+            section(Icons.Rounded.WorkspacePremium, "Aclamados", "Os mais bem avaliados de todos os tempos", "a", result.acclaimed, onAdd, ::ignore)
         }
-        if (result != null && result.trending.isNotEmpty()) {
-            item { SectionTitle(Icons.Rounded.LocalFireDepartment, "Em alta") }
-            items(result.trending, key = { "t-" + it.name }) { game ->
-                RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game, true) })
-            }
-        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    prefix: String,
+    games: List<GameResult>,
+    onAdd: (String) -> Unit,
+    onIgnore: (GameResult) -> Unit,
+) {
+    if (games.isEmpty()) return
+    item(key = "header-$prefix") { SectionTitle(icon, title, subtitle) }
+    items(games, key = { "$prefix-" + it.name }) { game ->
+        RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { onIgnore(game) })
     }
 }
 
@@ -181,10 +192,16 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
 }
 
 @Composable
-private fun SectionTitle(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.tertiary)
-        Text("  $text", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+private fun SectionTitle(icon: ImageVector, text: String, subtitle: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp)) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer) }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -201,7 +218,7 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onIgnore: ()
             Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                        Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }

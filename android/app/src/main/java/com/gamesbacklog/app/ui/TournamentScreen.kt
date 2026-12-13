@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,9 +63,9 @@ fun TournamentScreen(onBacklog: () -> Unit, onAdd: () -> Unit) {
     BackHandler(enabled = state != null) { vm.reset() }
 
     when (val s = state) {
-        null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, onAdd)
+        null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, vm::draw, onAdd)
         is TournamentState.Battle -> Battle(s, vm::vote, vm::reset)
-        is TournamentState.Winner -> Winner(s.game, onBacklog, vm::reset)
+        is TournamentState.Winner -> Winner(s.game, s.drawn, onBacklog, vm::reset, vm::draw)
     }
 }
 
@@ -75,6 +76,7 @@ private fun Selection(
     onToggle: (Long) -> Unit,
     onSelectAll: (Boolean) -> Unit,
     onStart: () -> Unit,
+    onDraw: () -> Unit,
     onAdd: () -> Unit,
 ) {
     if (candidates == null) return Loading()
@@ -94,7 +96,7 @@ private fun Selection(
         ) {
             item {
                 Text(
-                    "Escolha os candidatos. Eles se enfrentam em duelos até sobrar um.",
+                    "Escolha os candidatos para um torneio de duelos, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a fila.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -125,11 +127,17 @@ private fun Selection(
             }
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
-            Button(
-                onClick = onStart,
-                enabled = selected.size >= 2,
-                modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
-            ) { Text(if (selected.size < 2) "Selecione pelo menos 2 jogos" else "Começar torneio (${selected.size})") }
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onDraw, modifier = Modifier.weight(1f).height(52.dp)) {
+                    Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
+                    Text("  Sortear", maxLines = 1)
+                }
+                Button(
+                    onClick = onStart,
+                    enabled = selected.size >= 2,
+                    modifier = Modifier.weight(1.6f).height(52.dp),
+                ) { Text(if (selected.size < 2) "Selecione 2+ para duelar" else "Duelar (${selected.size})", maxLines = 1) }
+            }
         }
     }
 }
@@ -182,19 +190,19 @@ private fun BattleCard(game: Game, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
         Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(game.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(game.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Pill(game.platform, colors.border, androidx.compose.ui.graphics.Color.White, Modifier.padding(top = 4.dp))
         }
     }
 }
 
 @Composable
-private fun Winner(game: Game, onBacklog: () -> Unit, onNew: () -> Unit) {
+private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () -> Unit, onDrawAgain: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("🎉 Temos um vencedor!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (drawn) "🎲 O sorteado foi..." else "🎉 Temos um vencedor!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(20.dp))
         Card(
             border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
@@ -209,9 +217,12 @@ private fun Winner(game: Game, onBacklog: () -> Unit, onNew: () -> Unit) {
             }
         }
         Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = SpacedRow) {
-            OutlinedButton(onClick = onBacklog) { Text("Ver backlog") }
-            Button(onClick = onNew) { Text("Novo torneio") }
+        Column(Modifier.fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = if (drawn) onDrawAgain else onNew, modifier = Modifier.fillMaxWidth()) {
+                Text(if (drawn) "Sortear de novo" else "Novo torneio")
+            }
+            if (drawn) OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("Voltar à seleção") }
+            TextButton(onClick = onBacklog, modifier = Modifier.fillMaxWidth()) { Text("Ver backlog") }
         }
     }
 }

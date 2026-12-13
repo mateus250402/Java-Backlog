@@ -54,20 +54,40 @@ class AddGameViewModel(private val repo: BacklogRepository) : ViewModel() {
         .map { list -> list.map { it.title.lowercase() }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    fun onQueryChange(query: String) = state.update { it.copy(query = query) }
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    fun onQueryChange(query: String) {
+        state.update { it.copy(query = query) }
+        searchJob?.cancel()
+        if (query.trim().length >= 3) {
+            searchJob = viewModelScope.launch {
+                kotlinx.coroutines.delay(450)
+                runSearch(query)
+            }
+        }
+    }
 
     fun search(query: String = state.value.query) {
         if (query.isBlank()) return
-        state.update { it.copy(query = query, loading = true, error = null) }
-        viewModelScope.launch {
-            val result = runCatching { repo.search(query) }
-            state.update {
-                it.copy(
-                    loading = false,
-                    results = result.getOrNull() ?: it.results,
-                    error = result.exceptionOrNull()?.message,
-                )
-            }
+        searchJob?.cancel()
+        state.update { it.copy(query = query) }
+        searchJob = viewModelScope.launch { runSearch(query) }
+    }
+
+    private suspend fun runSearch(query: String) {
+        state.update { it.copy(loading = true, error = null) }
+        val result = runCatching { repo.search(query) }
+        if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) return
+        if (state.value.query != query) {
+            state.update { it.copy(loading = false) }
+            return
+        }
+        state.update {
+            it.copy(
+                loading = false,
+                results = result.getOrNull() ?: it.results,
+                error = result.exceptionOrNull()?.message,
+            )
         }
     }
 
@@ -98,31 +118,25 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
         }
     }
 
-    fun refreshMetadata(minYear: Int?, maxYear: Int?) {
-        state.update { it.copy(loading = true, error = null) }
+    fun refresh(minYear: Int?, maxYear: Int?) {
+        state.update { it.copy(loading = true, error = null, info = null) }
         viewModelScope.launch {
-            val result = runCatching { repo.refreshMetadata() }
-            result.exceptionOrNull()?.let { e -> state.update { it.copy(loading = false, error = e.message) }; return@launch }
-            state.update { it.copy(info = "${result.getOrNull()} jogo(s) atualizados com gêneros e temas.") }
+            runCatching { repo.refreshMetadata() }
             load(minYear, maxYear)
         }
     }
 
+    private var beforeIgnore: RecommendationResult? = null
+
     fun ignore(game: GameResult) {
-        state.update { s ->
-            s.copy(result = s.result?.let { r -> r.copy(trending = r.trending - game, recommended = r.recommended - game) })
-        }
+        beforeIgnore = state.value.result
+        state.update { s -> s.copy(result = s.result?.without(game)) }
         viewModelScope.launch { repo.ignore(game.name) }
     }
 
-    fun unignore(game: GameResult, trending: Boolean) {
-        state.update { s ->
-            s.copy(
-                result = s.result?.let { r ->
-                    if (trending) r.copy(trending = listOf(game) + r.trending) else r.copy(recommended = listOf(game) + r.recommended)
-                },
-            )
-        }
+    fun unignore(game: GameResult) {
+        beforeIgnore?.let { previous -> state.update { it.copy(result = previous) } }
+        beforeIgnore = null
         viewModelScope.launch { repo.unignore(game.name) }
     }
 }
@@ -143,6 +157,12 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
     fun start() {
         val games = candidates.value.orEmpty().filter { it.id in selected.value }
         state.value = Tournament.start(games)
+    }
+
+    fun draw() {
+        val all = candidates.value.orEmpty()
+        val pool = all.filter { it.id in selected.value }.ifEmpty { all }
+        state.value = Tournament.draw(pool)
     }
 
     fun vote(winner: Game) {

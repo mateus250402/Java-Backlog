@@ -10,7 +10,7 @@ sealed interface TournamentState {
         val progress: Float get() = if (total > 0) (total - remaining.size - 1).toFloat() / total else 0f
     }
 
-    data class Winner(val game: Game) : TournamentState
+    data class Winner(val game: Game, val drawn: Boolean = false) : TournamentState
 }
 
 object Tournament {
@@ -20,6 +20,9 @@ object Tournament {
         val games = shuffle(selected)
         return TournamentState.Battle(games[0], games[1], games.drop(2), games.size)
     }
+
+    fun draw(pool: List<Game>, pick: (List<Game>) -> Game = { it.random() }): TournamentState.Winner? =
+        if (pool.isEmpty()) null else TournamentState.Winner(pick(pool), drawn = true)
 
     fun vote(battle: TournamentState.Battle, winner: Game): TournamentState {
         val next = battle.remaining.firstOrNull() ?: return TournamentState.Winner(winner)

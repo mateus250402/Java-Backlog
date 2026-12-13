@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 data class Criterion(val id: String, val emoji: String, val label: String, val question: String, val weight: Int)
 
 enum class Performance(val label: String, val emoji: String, val penalty: Double) {
-    SMOOTH("Redondo", "✅", 0.0),
+    SMOOTH("Sem prejuízos", "✅", 0.0),
     MINOR("Pequenos bugs ou quedas de fps", "🟡", 0.5),
     FREQUENT("Problemas frequentes", "🟠", 1.5),
     SEVERE("Grave (crash, perda de save)", "🔴", 3.0),

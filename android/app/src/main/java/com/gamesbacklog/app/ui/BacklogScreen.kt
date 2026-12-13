@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.gamesbacklog.app.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -15,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -60,7 +64,7 @@ import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
 
 @Composable
-fun BacklogScreen(onAdd: () -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit) {
+fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
     val games by vm.games.collectAsState()
@@ -84,7 +88,7 @@ fun BacklogScreen(onAdd: () -> Unit, onImport: () -> Unit, onOpenGame: (Long) ->
             games == null -> item(span = { GridItemSpan(maxLineSpan) }) { Loading(Modifier.fillMaxWidth().height(240.dp)) }
             all.isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(Icons.Rounded.SportsEsports, "Seu backlog está vazio", "Busque um jogo ou traga sua lista da versão de PC.") {
-                    Button(onClick = onAdd) { Text("Adicionar jogo") }
+                    Button(onClick = { onAdd("") }) { Text("Adicionar jogo") }
                     OutlinedButton(onClick = onImport) {
                         Icon(Icons.Rounded.Download, null, Modifier.padding(end = 6.dp))
                         Text("Importar do PC")
@@ -92,11 +96,24 @@ fun BacklogScreen(onAdd: () -> Unit, onImport: () -> Unit, onOpenGame: (Long) ->
                 }
             }
             list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.Rounded.SearchOff, "Nenhum jogo com esses filtros", null) {
+                EmptyState(
+                    Icons.Rounded.SearchOff,
+                    if (filter.search.isNotBlank()) "\"${filter.search.trim()}\" não está no seu backlog" else "Nenhum jogo com esses filtros",
+                    null,
+                ) {
                     TextButton(onClick = { vm.updateFilter { BacklogFilter() } }) { Text("Limpar filtros") }
+                    if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
             }
             else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
+        }
+        if (filter.search.isNotBlank() && list.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                OutlinedButton(onClick = { onAdd(filter.search.trim()) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Icon(Icons.Rounded.Add, null, Modifier.padding(end = 6.dp))
+                    Text("Adicionar \"${filter.search.trim()}\" ao backlog", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
@@ -152,8 +169,7 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
             ),
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
-        LazyRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
-            item {
+        FlowRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
                 DropdownChip(
                     selected = filter.platform,
                     options = listOf("") + PLATFORMS,
@@ -161,18 +177,15 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                     onSelect = { p -> update { it.copy(platform = p) } },
                     active = filter.platform.isNotEmpty(),
                 )
-            }
-            item {
                 DropdownChip(
                     selected = filter.sort,
                     options = SortOrder.entries,
                     label = { it.label },
                     onSelect = { s -> update { it.copy(sort = s) } },
                 )
-            }
-            item { ToggleChip("Quero jogar", filter.wantToPlay) { update { it.copy(wantToPlay = !it.wantToPlay, played = false, platinumed = false) } } }
-            item { ToggleChip("Jogado", filter.played) { update { it.copy(played = !it.played, wantToPlay = false) } } }
-            item { ToggleChip("Platinado", filter.platinumed) { update { it.copy(platinumed = !it.platinumed, wantToPlay = false) } } }
+                ToggleChip("Quero jogar", filter.wantToPlay) { update { it.copy(wantToPlay = !it.wantToPlay, played = false, platinumed = false) } }
+                ToggleChip("Jogado", filter.played) { update { it.copy(played = !it.played, wantToPlay = false) } }
+                ToggleChip("Platinado", filter.platinumed) { update { it.copy(platinumed = !it.platinumed, wantToPlay = false) } }
         }
     }
 }
@@ -197,7 +210,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

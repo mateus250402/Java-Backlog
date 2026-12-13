@@ -80,7 +80,8 @@ class BacklogRepository(
         val (genres, themes) = Recommender.preferences(owned)
         val preferred = client.query(IgdbQueries.preferred(genres, themes, minYear, maxYear))
         val trending = client.query(IgdbQueries.trending(minYear, maxYear))
-        Recommender.buildResult(owned, dao.ignoredTitles(), preferred, trending, genres, themes)
+        val acclaimed = runCatching { client.query(IgdbQueries.acclaimed(minYear, maxYear)) }.getOrDefault(emptyList())
+        Recommender.buildResult(owned, dao.ignoredTitles(), preferred, trending, genres, themes, acclaimed)
     }
 
     suspend fun refreshMetadata(): Int = withContext(Dispatchers.IO) {

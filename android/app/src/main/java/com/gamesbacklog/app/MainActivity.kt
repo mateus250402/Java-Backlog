@@ -179,7 +179,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
         NavHost(nav, startDestination = Routes.BACKLOG, modifier = Modifier.padding(padding)) {
             composable(Routes.BACKLOG) {
                 BacklogScreen(
-                    onAdd = { nav.switchTab(Routes.add()) },
+                    onAdd = { name -> if (name.isBlank()) nav.switchTab(Routes.add()) else nav.openAdd(name) },
                     onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
                 )
@@ -230,6 +230,13 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                 ConfigScreen(themeMode = themeMode, onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
             }
         }
+    }
+}
+
+private fun NavHostController.openAdd(name: String) {
+    navigate(Routes.add(name)) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
     }
 }
 

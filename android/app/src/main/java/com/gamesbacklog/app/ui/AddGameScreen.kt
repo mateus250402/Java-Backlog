@@ -141,7 +141,7 @@ fun AddGameScreen(
                     }
                 }
                 if (results == null && !state.loading && state.error == null) {
-                    EmptyState(Icons.Rounded.TravelExplore, "Encontre seu próximo jogo", "Digite o nome e toque em buscar no teclado.")
+                    EmptyState(Icons.Rounded.TravelExplore, "Encontre seu próximo jogo", "Digite o nome: a busca começa sozinha a partir de 3 letras.")
                 }
             }
         }
@@ -186,8 +186,8 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
             }
         }
         Column(Modifier.padding(12.dp)) {
-            Text(result.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            result.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(result.name, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(result.year?.toString() ?: "Ano desconhecido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

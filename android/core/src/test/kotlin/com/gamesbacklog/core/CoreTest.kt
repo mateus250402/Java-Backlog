@@ -115,3 +115,14 @@ class DetailedScoreTest {
         assertEquals(null, DetailedScore.parse(""))
     }
 }
+
+class DrawTest {
+    @Test
+    fun drawPicksFromPool() {
+        val pool = listOf(Game(id = 1, title = "A"), Game(id = 2, title = "B"))
+        val winner = assertNotNull(Tournament.draw(pool) { it.last() })
+        assertEquals("B", winner.game.title)
+        assertTrue(winner.drawn)
+        assertEquals(null, Tournament.draw(emptyList()))
+    }
+}
