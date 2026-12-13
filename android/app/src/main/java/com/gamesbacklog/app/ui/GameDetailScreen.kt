@@ -2,6 +2,9 @@
 
 package com.gamesbacklog.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -69,13 +74,16 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     var confirmDelete by remember { mutableStateOf(false) }
     var showCover by remember { mutableStateOf(false) }
 
+    val scroll = rememberScrollState()
+    // A barra superior ganha fundo e título quando a capa sai de vista, para não cobrir o conteúdo.
+    val barSolid by remember { derivedStateOf { scroll.value > 700 } }
     LaunchedEffect(stored) { if (draft == null) draft = stored }
     val game = draft ?: return Loading()
     val changed = stored != null && game != stored
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Box(Modifier.weight(1f)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().height(400.dp)) {
                 Cover(game.coverUrl, Modifier.fillMaxSize().blur(28.dp).alpha(0.55f))
                 Box(
@@ -114,9 +122,25 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             }
         }
 
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp)) {
+        val barColor by animateColorAsState(
+            if (barSolid) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent, label = "detailBar",
+        )
+        Row(
+            Modifier.fillMaxWidth().background(barColor).statusBarsPadding().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                androidx.compose.animation.AnimatedVisibility(visible = barSolid, enter = fadeIn(), exit = fadeOut()) {
+                    Text(
+                        game.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             FilledTonalIconButton(
                 onClick = { confirmDelete = true },
                 colors = IconButtonDefaults.filledTonalIconButtonColors(

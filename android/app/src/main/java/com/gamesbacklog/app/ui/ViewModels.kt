@@ -155,7 +155,7 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
 class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     val candidates: StateFlow<List<Game>?> = repo.games
-        .map { list -> list.filter { it.inQueue } }
+        .map { list -> list.filter { it.inQueue && !it.playing } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
