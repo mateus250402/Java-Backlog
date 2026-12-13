@@ -83,12 +83,6 @@ fun GameInfoCard(info: GameResult) {
                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
             }
         }
-        Text(
-            "Notas e descrição da IGDB (crítica = média da imprensa, jogadores = usuários da IGDB).",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
-        )
     }
 }
 
