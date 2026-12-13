@@ -93,7 +93,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         .clickable(onClickLabel = "Ver capa em tela cheia") { showCover = true },
                 ) {
                     Box {
-                        Cover(game.coverUrl, Modifier.fillMaxSize())
+                        Cover(game.coverUrl, Modifier.fillMaxSize(), hiRes = true)
                         if (game.platinumed) PlatinumBadge(Modifier.align(Alignment.TopEnd).padding(8.dp), size = 36.dp)
                     }
                 }
@@ -162,7 +162,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable { showCover = false },
                 contentAlignment = Alignment.Center,
             ) {
-                Cover(game.coverUrl, Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
+                Cover(game.coverUrl, Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit, hiRes = true)
                 IconButton(onClick = { showCover = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
                     Icon(Icons.Rounded.Close, "Fechar", tint = Color.White)
                 }

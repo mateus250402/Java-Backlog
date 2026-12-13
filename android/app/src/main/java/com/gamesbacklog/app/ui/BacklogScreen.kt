@@ -78,7 +78,7 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
     // Download every cover once so the backlog works offline.
     androidx.compose.runtime.LaunchedEffect(all?.size) {
         val loader = coil3.SingletonImageLoader.get(context)
-        all.orEmpty().mapNotNull { it.coverUrl }.forEach { url ->
+        all.orEmpty().mapNotNull { coverUrl(it.coverUrl, hiRes = false) }.forEach { url ->
             loader.enqueue(coil3.request.ImageRequest.Builder(context).data(url).build())
         }
     }

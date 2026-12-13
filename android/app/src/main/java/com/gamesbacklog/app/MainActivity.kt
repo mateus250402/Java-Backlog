@@ -262,7 +262,18 @@ private fun NavHostController.openAdd(name: String, fromRecommendation: Boolean 
     }
 }
 
+private val tabRoutes = setOf(Routes.BACKLOG, Routes.ADD, Routes.RECOMMEND, Routes.TOURNAMENT)
+
 private fun NavHostController.switchTab(route: String) {
+    // Telas fora das abas (Ajustes, Estatísticas, Comparar, detalhes) não entram no estado salvo da aba:
+    // senão, ao restaurar a aba, a tela de Ajustes volta junto e a navbar parece não responder.
+    while (currentDestination?.route !in tabRoutes && previousBackStackEntry != null) {
+        if (!popBackStack()) break
+    }
+    if (route == Routes.BACKLOG) {
+        popBackStack(graph.findStartDestination().id, inclusive = false)
+        return
+    }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
