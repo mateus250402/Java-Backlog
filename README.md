@@ -68,6 +68,10 @@ O app é distribuído como APK direto pelo GitHub (não está na Play Store).
 
 Para atualizar, não precisa voltar aqui: ao abrir, o app avisa quando há versão nova, baixa e abre o instalador do Android (confirme "Instalar"). Também dá para conferir em Ajustes > Atualizações. Seus jogos continuam lá.
 
+<p align="center">
+  <img src="screenshots/android/atualizacao.jpg" alt="Aviso de atualização disponível" width="250">
+</p>
+
 Requer Android 8.0 ou superior.
 
 ---
