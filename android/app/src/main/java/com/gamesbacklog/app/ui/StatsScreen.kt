@@ -65,7 +65,8 @@ fun StatsScreen() {
         }
         if (s.byPlatform.isNotEmpty()) {
             SectionCard("Jogos por plataforma") {
-                HorizontalBars(s.byPlatform) { platformColors(it, played = true, platinumed = false).border }
+                val colors = s.byPlatform.associate { it.label to platformColors(it.label, played = true, platinumed = false).border }
+                HorizontalBars(s.byPlatform) { colors.getValue(it) }
             }
         }
         if (s.topGenres.isNotEmpty()) {
