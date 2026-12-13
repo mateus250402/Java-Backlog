@@ -27,6 +27,7 @@
 <p align="center">
   <a href="#instalar">Instalar</a> ·
   <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#widgets">Widgets</a> ·
   <a href="#temas-goty">Temas GOTY</a> ·
   <a href="#como-funciona-a-nota">Nota</a> ·
   <a href="#chave-da-igdb">Chave da IGDB</a> ·
@@ -87,10 +88,28 @@ Requer Android 8.0 ou superior.
 | **Backup** | Exporte e restaure todo o backlog em um arquivo `.json`. |
 | **Comparar com um amigo** | Abra o backup de outra pessoa e veja a afinidade, os jogos em comum e o que só cada um tem. |
 | **Importar do PC** | Traga o `backlog.db` da versão desktop para o celular. |
-| **Widget** | Mostra na tela inicial o jogo que você está jogando ou o próximo da fila. |
+| **Widgets** | Quatro widgets compactos para a tela inicial: Jogando agora, Sortear jogo, Quero jogar e Resumo. [Veja abaixo](#widgets). |
 | **Consultar preço** | Nos jogos ainda não terminados, abre uma busca de preços no navegador. |
 
 Tudo fica salvo no próprio celular. A única conexão externa é a API da IGDB, usada para buscar jogos e gerar recomendações.
+
+---
+
+## Widgets
+
+| Widget | O que faz |
+|--------|-----------|
+| **Jogando agora** | Uma linha com o jogo que você está jogando. Aumente a altura para ver a capa. |
+| **Sortear jogo** | Sorteia um jogo de "Quero jogar". Toque no resultado para abrir o jogo. |
+| **Quero jogar** | Lista da fila com capa e plataforma. Toque em um jogo para abrir. |
+| **Resumo** | Finalizados, fila, jogos do ano e horas jogadas. |
+
+<p align="center">
+  <img src="screenshots/android/widget-jogando.png" alt="Widget Jogando agora" width="400"><br>
+  <img src="screenshots/android/widget-sortear.png" alt="Widget Sortear jogo" width="400"><br>
+  <img src="screenshots/android/widget-resumo.png" alt="Widget Resumo" width="400"><br>
+  <img src="screenshots/android/widget-quero-jogar.png" alt="Widget Quero jogar" width="400">
+</p>
 
 ---
 
