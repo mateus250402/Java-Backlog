@@ -1,0 +1,34 @@
+package com.gamesbacklog.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+data class IgdbCredentials(val clientId: String = "", val clientSecret: String = "") {
+    val isComplete: Boolean get() = clientId.isNotBlank() && clientSecret.isNotBlank()
+}
+
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+class SettingsStore(private val context: Context) {
+
+    private val clientIdKey = stringPreferencesKey("igdb_client_id")
+    private val clientSecretKey = stringPreferencesKey("igdb_client_secret")
+
+    val credentials: Flow<IgdbCredentials> = context.dataStore.data.map {
+        IgdbCredentials(it[clientIdKey].orEmpty(), it[clientSecretKey].orEmpty())
+    }
+
+    suspend fun current(): IgdbCredentials = credentials.first()
+
+    suspend fun save(credentials: IgdbCredentials) {
+        context.dataStore.edit {
+            it[clientIdKey] = credentials.clientId
+            it[clientSecretKey] = credentials.clientSecret
+        }
+    }
+}

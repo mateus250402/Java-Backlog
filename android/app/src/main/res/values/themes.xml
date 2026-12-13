@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.GamesBacklog" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0D6EFD</item>
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+    <color name="background">#F8F9FA</color>
+    <color name="primary">#0D6EFD</color>
+</resources>

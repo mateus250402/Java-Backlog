@@ -1,0 +1,87 @@
+package com.gamesbacklog.app.data
+
+import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameResult
+import com.gamesbacklog.core.IgdbClient
+import com.gamesbacklog.core.IgdbException
+import com.gamesbacklog.core.IgdbQueries
+import com.gamesbacklog.core.RecommendationResult
+import com.gamesbacklog.core.Recommender
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+class BacklogRepository(
+    private val dao: GameDao,
+    private val settings: SettingsStore,
+) {
+    private var client: IgdbClient? = null
+
+    val games: Flow<List<Game>> = dao.observeAll().map { list -> list.map { it.toGame() } }
+
+    val credentials: Flow<IgdbCredentials> = settings.credentials
+
+    private suspend fun igdb(): IgdbClient {
+        val creds = settings.current()
+        if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch na tela ⚙️ API.")
+        val cached = client
+        if (cached != null && cached.isConfigured) return cached
+        return IgdbClient(creds.clientId, creds.clientSecret).also { client = it }
+    }
+
+    suspend fun saveCredentials(creds: IgdbCredentials) = withContext(Dispatchers.IO) {
+        val candidate = IgdbClient(creds.clientId.trim(), creds.clientSecret.trim())
+        candidate.authenticate()
+        settings.save(IgdbCredentials(creds.clientId.trim(), creds.clientSecret.trim()))
+        client = candidate
+    }
+
+    suspend fun search(name: String): List<GameResult> = withContext(Dispatchers.IO) { igdb().search(name) }
+
+    suspend fun add(game: Game) = withContext(Dispatchers.IO) {
+        val match = runCatching { IgdbQueries.bestMatch(igdb().search(game.title), game.title) }.getOrNull()
+        val enriched = game.copy(
+            genres = match?.genres?.joinToString(",")?.ifEmpty { null },
+            themes = match?.themes?.joinToString(",")?.ifEmpty { null },
+        )
+        dao.insert(GameEntity.from(enriched))
+    }
+
+    suspend fun update(game: Game) = dao.update(GameEntity.from(game))
+
+    suspend fun delete(id: Long) = dao.delete(id)
+
+    suspend fun restore(game: Game) = dao.insert(GameEntity.from(game))
+
+    suspend fun ignore(title: String) = dao.ignore(IgnoredEntity(title = title))
+
+    suspend fun unignore(title: String) = dao.unignore(title)
+
+    suspend fun recommendations(minYear: Int?, maxYear: Int?): RecommendationResult = withContext(Dispatchers.IO) {
+        val client = igdb()
+        val owned = dao.all().map { it.toGame() }
+        val (genres, themes) = Recommender.preferences(owned)
+        val preferred = client.query(IgdbQueries.preferred(genres, themes, minYear, maxYear))
+        val trending = client.query(IgdbQueries.trending(minYear, maxYear))
+        Recommender.buildResult(owned, dao.ignoredTitles(), preferred, trending, genres, themes)
+    }
+
+    suspend fun refreshMetadata(): Int = withContext(Dispatchers.IO) {
+        val client = igdb()
+        var updated = 0
+        for (game in dao.all().map { it.toGame() }.filter { it.genres == null || it.themes == null }) {
+            val match = runCatching { IgdbQueries.bestMatch(client.search(game.title), game.title) }.getOrNull() ?: continue
+            dao.update(
+                GameEntity.from(
+                    game.copy(
+                        genres = match.genres.joinToString(",").ifEmpty { null },
+                        themes = match.themes.joinToString(",").ifEmpty { null },
+                    ),
+                ),
+            )
+            updated++
+        }
+        updated
+    }
+}
