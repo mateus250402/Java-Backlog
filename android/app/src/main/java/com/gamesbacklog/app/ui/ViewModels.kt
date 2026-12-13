@@ -57,8 +57,12 @@ class AddGameViewModel(private val repo: BacklogRepository) : ViewModel() {
     private var searchJob: kotlinx.coroutines.Job? = null
 
     fun onQueryChange(query: String) {
-        state.update { it.copy(query = query) }
         searchJob?.cancel()
+        if (query.isBlank()) {
+            state.value = SearchUiState()
+            return
+        }
+        state.update { it.copy(query = query) }
         if (query.trim().length >= 3) {
             searchJob = viewModelScope.launch {
                 kotlinx.coroutines.delay(450)
