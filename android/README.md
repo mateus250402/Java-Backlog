@@ -18,7 +18,7 @@ Tudo fica no aparelho (Room/SQLite). A única conexão externa é a API IGDB (vi
 
 ## Importar do PC
 
-Em **⚙️ Ajustes → Importar do PC**, escolha o `backlog.db` da versão desktop (fica em `~/.games-backlog/backlog.db`, ou `C:\\Users\\<você>\\.games-backlog\\backlog.db` no Windows).
+Em **⚙️ Ajustes → Importar do PC**, escolha o `backlog.db` da versão desktop (fica em `~/.games-backlog/backlog.db`, ou `C:\Users\<você>\.games-backlog\backlog.db` no Windows).
 Se o banco tiver mais de uma conta, o app pergunta de qual importar. Jogos já existentes (mesmo título) são ignorados, e as recomendações ignoradas também vêm junto.
 
 Linha de comando:
