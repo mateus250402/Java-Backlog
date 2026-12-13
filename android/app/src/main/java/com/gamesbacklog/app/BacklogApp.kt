@@ -10,6 +10,7 @@ import com.gamesbacklog.app.data.AppDatabase
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
+import com.gamesbacklog.app.data.Updater
 import com.gamesbacklog.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,8 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
 
     lateinit var repository: BacklogRepository
         private set
+
+    val updater by lazy { Updater(this) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

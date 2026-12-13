@@ -68,7 +68,7 @@ The app ships as an APK straight from GitHub (it is not on the Play Store).
 2. Open the file. If Android asks, allow **install unknown apps** for your browser or file manager.
 3. Open the app, go to **Ajustes** (Settings) and paste your IGDB Client ID and Client Secret ([how to get them](#igdb-api-key)).
 
-To update, download the APK again from the same link and install it over the current one. Your games stay.
+To update, you do not need to come back here: on launch the app tells you when a new version is out, downloads it and opens the Android installer (confirm "Install"). You can also check in Settings > Updates. Your games stay.
 
 Requires Android 8.0 or newer.
 

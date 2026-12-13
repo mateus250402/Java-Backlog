@@ -68,12 +68,14 @@ import com.gamesbacklog.app.ui.RecommendationScreen
 import com.gamesbacklog.app.ui.ThemeMode
 import com.gamesbacklog.app.ui.SpecialTheme
 import com.gamesbacklog.app.ui.TournamentScreen
+import com.gamesbacklog.app.ui.UpdateDialog
 import com.gamesbacklog.app.widget.WidgetLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 val LocalRepository = staticCompositionLocalOf<BacklogRepository> { error("Repository not provided") }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar not provided") }
+val LocalUpdater = staticCompositionLocalOf<com.gamesbacklog.app.data.Updater> { error("Updater not provided") }
 
 object Routes {
     const val BACKLOG = "backlog"
@@ -121,6 +123,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) widgetLink.value = WidgetLink.from(intent)
         enableEdgeToEdge()
         val repository = (application as BacklogApp).repository
+        val updater = (application as BacklogApp).updater
+        updater.checkOnStart()
         setContent {
             val modeName by repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM.name)
             val mode = runCatching { ThemeMode.valueOf(modeName) }.getOrDefault(ThemeMode.SYSTEM)
@@ -134,8 +138,9 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
                 val snackbar = remember { SnackbarHostState() }
-                CompositionLocalProvider(LocalRepository provides repository, LocalSnackbar provides snackbar) {
+                CompositionLocalProvider(LocalRepository provides repository, LocalSnackbar provides snackbar, LocalUpdater provides updater) {
                     App(snackbar, mode, widgetLink)
+                    UpdateDialog()
                 }
             }
         }
