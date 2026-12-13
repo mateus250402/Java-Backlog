@@ -70,6 +70,10 @@ The app ships as an APK straight from GitHub (it is not on the Play Store).
 
 To update, you do not need to come back here: on launch the app tells you when a new version is out, downloads it and opens the Android installer (confirm "Install"). You can also check in Settings > Updates. Your games stay.
 
+<p align="center">
+  <img src="screenshots/android/atualizacao.jpg" alt="Update available prompt" width="250">
+</p>
+
 Requires Android 8.0 or newer.
 
 ---
