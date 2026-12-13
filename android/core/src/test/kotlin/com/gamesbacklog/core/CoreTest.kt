@@ -51,18 +51,23 @@ class CoreTest {
     fun parsesIgdbResponse() {
         val body = """[{"id":1,"name":"Hades","first_release_date":1600300800,
             "cover":{"id":2,"url":"//images.igdb.com/igdb/image/upload/t_thumb/co1.jpg"},
-            "platforms":[{"id":6,"name":"PC"}],"genres":[{"id":32,"name":"Indie"}]}]"""
+            "platforms":[{"id":6,"name":"PC"}],"genres":[{"id":32,"name":"Indie"}],
+            "summary":"Roguelike.","aggregated_rating":93.4,"aggregated_rating_count":40,"rating":91.2,"rating_count":1200}]"""
         val result = IgdbQueries.parse(body).single()
         assertEquals("Hades", result.name)
         assertEquals(2020, result.year)
         assertEquals("https://images.igdb.com/igdb/image/upload/t_720p/co1.jpg", result.coverUrl)
         assertEquals(listOf("Indie"), result.genres)
+        assertEquals("Roguelike.", result.summary)
+        assertEquals(93.4, result.criticRating)
+        assertEquals(1200, result.userCount)
+        assertEquals(1600300800L, result.releaseDate)
     }
 
     @Test
     fun buildsQueries() {
         assertEquals(
-            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name; search \"Pokemon\"; limit 20;",
+            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count; search \"Pokemon\"; limit 20;",
             IgdbQueries.search("Pokémon"),
         )
         val q = IgdbQueries.preferred(listOf(WeightedEntry("Indie", 1.0)), emptyList(), 2010, null)
@@ -124,5 +129,69 @@ class DrawTest {
         assertEquals("B", winner.game.title)
         assertTrue(winner.drawn)
         assertEquals(null, Tournament.draw(emptyList()))
+    }
+}
+
+class ExpansionTest {
+    private fun g(id: Long, title: String = "G$id") = Game(id = id, title = title)
+
+    @Test
+    fun bracketPlaysNMinusOneMatchesWithByes() {
+        val five = (1L..5L).map { g(it) }
+        var state: TournamentState = assertNotNull(Tournament.start(five) { it })
+        var matches = 0
+        val rounds = mutableListOf<String>()
+        while (state is TournamentState.Battle) {
+            rounds += state.roundName
+            matches++
+            state = Tournament.vote(state, state.right)
+        }
+        assertEquals(4, matches)
+        assertEquals("Final", rounds.last())
+        assertIs<TournamentState.Winner>(state)
+    }
+
+    @Test
+    fun queueExcludesWishlistAndGroupsByStatus() {
+        val list = listOf(
+            g(1).copy(wishlist = true),
+            g(2).copy(playing = true),
+            g(3).copy(played = true, finishedAt = 1_700_000_000_000),
+            g(4),
+        )
+        assertEquals(listOf(4L, 1L), GameFilter.apply(list, BacklogFilter(wantToPlay = true)).map { it.id })
+        val groups = GameFilter.group(list, GroupBy.STATUS)
+        assertEquals(listOf("Jogando agora", "Quero jogar", "Finalizado", "Lista de desejos"), groups.map { it.title })
+        val years = GameFilter.group(list, GroupBy.YEAR, java.time.ZoneOffset.UTC)
+        assertEquals("2023", years.first().title)
+    }
+
+    @Test
+    fun backupRoundTripsAndCompares() {
+        val mine = listOf(g(1, "Halo").copy(score = 8.0, played = true), g(2, "Zelda"))
+        val text = Backup.encode(Backup(exportedAt = 1, games = mine, ignored = listOf("X")))
+        val back = Backup.decode(text)
+        assertEquals(mine, back.games)
+        val friend = listOf(g(9, "halo").copy(score = 6.0, played = true), g(10, "Celeste"))
+        val c = Compare.of(mine, friend)
+        assertEquals(1, c.common.size)
+        assertEquals(listOf("Celeste"), c.onlyFriend.map { it.title })
+        assertEquals(1, c.onlyMine)
+        assertEquals(80, c.affinity)
+    }
+
+    @Test
+    fun statsCountHoursAndScores() {
+        val list = listOf(
+            g(1).copy(played = true, score = 9.5, hours = 10.0, genres = "RPG", platform = "PC"),
+            g(2).copy(played = true, score = 7.0, hours = 2.5, genres = "RPG,Indie", platform = "Xbox"),
+            g(3).copy(wishlist = true),
+        )
+        val s = Stats.compute(list)
+        assertEquals(12.5, s.totalHours)
+        assertEquals(8.25, s.averageScore)
+        assertEquals("RPG", s.topGenres.first().label)
+        assertEquals(100, s.completionRate)
+        assertEquals(1.0, s.scoreDistribution[9].value)
     }
 }

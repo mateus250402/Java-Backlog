@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ImageNotSupported
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -215,13 +217,16 @@ fun <T> DropdownChip(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     active: Boolean = false,
+    modifier: Modifier = Modifier,
+    chipLabel: (T) -> String = label,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         FilterChip(
             selected = active,
             onClick = { expanded = true },
-            label = { Text(label(selected)) },
+            label = { Text(chipLabel(selected), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            modifier = if (modifier == Modifier) Modifier else Modifier.fillMaxWidth(),
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -345,30 +350,90 @@ fun PlatformPicker(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-enum class PlayStatus(val label: String) { WANT("Quero jogar"), PLAYED("Jogado"), PLATINUM("Platinado") }
+enum class PlayStatus(val label: String) {
+    WANT("Quero jogar"),
+    PLAYING("Jogando"),
+    PLAYED("Finalizado"),
+    PLATINUM("Platinado"),
+}
 
 fun Game.status(): PlayStatus = when {
     platinumed -> PlayStatus.PLATINUM
     played -> PlayStatus.PLAYED
+    playing -> PlayStatus.PLAYING
     else -> PlayStatus.WANT
 }
 
-fun Game.withStatus(status: PlayStatus): Game = when (status) {
-    PlayStatus.WANT -> copy(played = false, platinumed = false, score = 0.0, scoreDetails = null)
-    PlayStatus.PLAYED -> copy(played = true, platinumed = false)
-    PlayStatus.PLATINUM -> copy(played = true, platinumed = true)
+fun Game.withStatus(status: PlayStatus): Game {
+    val finished = finishedAt ?: java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    return when (status) {
+        PlayStatus.WANT -> copy(wishlist = false, playing = false, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
+        PlayStatus.PLAYING -> copy(wishlist = false, playing = true, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
+        PlayStatus.PLAYED -> copy(wishlist = false, playing = false, played = true, platinumed = false, finishedAt = finished)
+        PlayStatus.PLATINUM -> copy(wishlist = false, playing = false, played = true, platinumed = true, finishedAt = finished)
+    }
 }
 
 @Composable
 fun StatusPicker(status: PlayStatus, onSelect: (PlayStatus) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        PlayStatus.entries.forEachIndexed { index, s ->
-            SegmentedButton(
+    FlowRow(horizontalArrangement = SpacedRow) {
+        PlayStatus.entries.forEach { s ->
+            FilterChip(
                 selected = status == s,
                 onClick = { onSelect(s) },
-                shape = SegmentedButtonDefaults.itemShape(index, PlayStatus.entries.size),
-            ) { Text(s.label, maxLines = 1, fontSize = 13.sp) }
+                label = { Text(s.label) },
+                leadingIcon = if (status == s) { { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+            )
         }
+    }
+}
+
+private val dateFormat = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+fun formatDate(millis: Long): String =
+    java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate().format(dateFormat)
+
+fun formatHours(hours: Double): String = formatScore(hours) + " h"
+
+@Composable
+private fun ProgressFields(game: Game, onChange: (Game) -> Unit) {
+    var pickingDate by remember { mutableStateOf(false) }
+    var hoursText by remember(game.id) { mutableStateOf(game.hours?.let { formatScore(it) }.orEmpty()) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (game.played) {
+            androidx.compose.material3.OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Event, null, Modifier.size(18.dp))
+                Text("  Terminei em: " + (game.finishedAt?.let(::formatDate) ?: "escolher data"))
+            }
+        }
+        androidx.compose.material3.OutlinedTextField(
+            value = hoursText,
+            onValueChange = { v ->
+                val clean = v.filter { it.isDigit() || it == ',' || it == '.' }.take(6)
+                hoursText = clean
+                onChange(game.copy(hours = clean.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 99_999.0)))
+            },
+            label = { Text("Horas jogadas") },
+            suffix = { Text("h") },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (pickingDate) {
+        val state = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = game.finishedAt ?: System.currentTimeMillis(),
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickingDate = false
+                    state.selectedDateMillis?.let { onChange(game.copy(finishedAt = it)) }
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
+        ) { androidx.compose.material3.DatePicker(state) }
     }
 }
 
@@ -377,6 +442,9 @@ fun GameEditor(game: Game, onChange: (Game) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard("Status") { StatusPicker(game.status()) { onChange(game.withStatus(it)) } }
         SectionCard("Plataforma") { PlatformPicker(game.platform) { onChange(game.copy(platform = it)) } }
+        if (game.played || game.playing) {
+            SectionCard("Progresso") { ProgressFields(game, onChange) }
+        }
         if (game.played) {
             SectionCard("Sua nota") { ScoreSection(game, onChange) }
         }

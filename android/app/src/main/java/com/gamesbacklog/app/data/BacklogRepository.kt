@@ -1,5 +1,8 @@
 package com.gamesbacklog.app.data
 
+import com.gamesbacklog.core.Backup
+import com.gamesbacklog.core.Compare
+import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
@@ -30,6 +33,14 @@ class BacklogRepository(
 
     suspend fun setThemeMode(mode: String) = settings.setThemeMode(mode)
 
+    val specialTheme: Flow<String> = settings.specialTheme
+
+    suspend fun setSpecialTheme(id: String) = settings.setSpecialTheme(id)
+
+    val themedCards: Flow<Boolean> = settings.themedCards
+
+    suspend fun setThemedCards(enabled: Boolean) = settings.setThemedCards(enabled)
+
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()
         if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch em ⚙️ Ajustes.")
@@ -47,9 +58,14 @@ class BacklogRepository(
 
     suspend fun search(name: String): List<GameResult> = withContext(Dispatchers.IO) { igdb().search(name) }
 
+    suspend fun info(title: String): GameResult? = withContext(Dispatchers.IO) {
+        IgdbQueries.bestMatch(igdb().search(title), title)
+    }
+
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
+        val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
         val match = runCatching { IgdbQueries.bestMatch(igdb().search(game.title), game.title) }.getOrNull()
-        val enriched = game.copy(
+        val enriched = stamped.copy(
             genres = match?.genres?.joinToString(",")?.ifEmpty { null },
             themes = match?.themes?.joinToString(",")?.ifEmpty { null },
         )
@@ -72,6 +88,20 @@ class BacklogRepository(
         val alreadyIgnored = dao.ignoredTitles().map { it.lowercase() }.toSet()
         ignoredTitles.distinct().filter { it.lowercase() !in alreadyIgnored }.forEach { dao.ignore(IgnoredEntity(title = it)) }
         plan
+    }
+
+    suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
+        Backup.encode(Backup(exportedAt = System.currentTimeMillis(), games = dao.all().map { it.toGame() }, ignored = dao.ignoredTitles()))
+    }
+
+    suspend fun restoreBackup(text: String): ImportPlan {
+        val backup = withContext(Dispatchers.Default) { Backup.decode(text) }
+        return import(backup.games, backup.ignored)
+    }
+
+    suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {
+        val friend = Backup.decode(text).games.filter { !it.wishlist }
+        Compare.of(dao.all().map { it.toGame() }.filter { !it.wishlist }, friend)
     }
 
     suspend fun recommendations(minYear: Int?, maxYear: Int?): RecommendationResult = withContext(Dispatchers.IO) {

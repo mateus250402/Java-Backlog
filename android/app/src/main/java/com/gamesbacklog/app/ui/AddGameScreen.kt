@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -85,6 +86,7 @@ fun AddGameScreen(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var confirming by remember { mutableStateOf<Game?>(null) }
+    var confirmingInfo by remember { mutableStateOf<GameResult?>(null) }
 
     LaunchedEffect(initialName) {
         if (initialName.isNotBlank() && state.results == null) vm.search(initialName)
@@ -136,7 +138,7 @@ fun AddGameScreen(
                     )
                 }
                 if (state.query.isNotBlank() && (results?.isEmpty() == true || state.error != null)) {
-                    TextButton(onClick = { confirming = Game(title = state.query.trim()) }) {
+                    TextButton(onClick = { confirmingInfo = null; confirming = Game(title = state.query.trim()) }) {
                         Text("Adicionar \"${state.query.trim()}\" sem capa")
                     }
                 }
@@ -145,9 +147,10 @@ fun AddGameScreen(
                 }
             }
         }
-        items(state.results.orEmpty(), key = { it.name + it.year }) { result ->
+        itemsIndexed(state.results.orEmpty(), key = { index, r -> "$index-${r.name}" }) { _, result ->
             val alreadyOwned = result.name.lowercase() in owned
             ResultCard(result, alreadyOwned) {
+                confirmingInfo = result
                 confirming = Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result))
             }
         }
@@ -156,6 +159,7 @@ fun AddGameScreen(
     confirming?.let { game ->
         AddSheet(
             initial = game,
+            info = confirmingInfo,
             onDismiss = { confirming = null },
             onConfirm = { final ->
                 confirming = null
@@ -188,12 +192,13 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
         Column(Modifier.padding(12.dp)) {
             Text(result.name, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(result.year?.toString() ?: "Ano desconhecido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RatingPills(result, Modifier.padding(top = 4.dp))
         }
     }
 }
 
 @Composable
-private fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
+fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, info: GameResult? = null) {
     var game by remember { mutableStateOf(initial) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -212,13 +217,15 @@ private fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> 
                     Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            info?.let { GameInfoCard(it) }
+            if (game.status() == PlayStatus.WANT) PriceButton(initial.title, game.platform, Modifier.fillMaxWidth())
             GameEditor(game) { game = it }
             Button(onClick = { onConfirm(game) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Adicionar") }
         }
     }
 }
 
-private fun guessPlatform(result: GameResult): String {
+fun guessPlatform(result: GameResult): String {
     val names = result.platforms.joinToString(" ").lowercase()
     return when {
         "pc" in names || "windows" in names -> "PC"

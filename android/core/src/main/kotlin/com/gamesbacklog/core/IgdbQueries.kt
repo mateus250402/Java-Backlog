@@ -7,11 +7,13 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 object IgdbQueries {
 
-    private const val FIELDS = "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name; "
+    private const val FIELDS = "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count; "
 
     private val GENRE_MAP = mapOf(
         "Point-and-click" to "2", "Fighting" to "4", "Shooter" to "5", "Music" to "7",
@@ -87,6 +89,12 @@ object IgdbQueries {
             coverUrl = cover?.let { "https:" + it.replace("t_thumb", "t_720p") },
             genres = names("genres"),
             themes = names("themes"),
+            summary = node["summary"]?.jsonPrimitive?.contentOrNull,
+            releaseDate = node["first_release_date"]?.jsonPrimitive?.longOrNull,
+            criticRating = node["aggregated_rating"]?.jsonPrimitive?.doubleOrNull,
+            criticCount = node["aggregated_rating_count"]?.jsonPrimitive?.intOrNull,
+            userRating = node["rating"]?.jsonPrimitive?.doubleOrNull,
+            userCount = node["rating_count"]?.jsonPrimitive?.intOrNull,
         )
     }
 

@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.gamesbacklog.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -78,6 +80,8 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     var minYear by rememberSaveable { mutableStateOf("") }
     var maxYear by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var quickAdd by androidx.compose.runtime.remember { mutableStateOf<com.gamesbacklog.core.Game?>(null) }
+    var quickInfo by androidx.compose.runtime.remember { mutableStateOf<GameResult?>(null) }
 
     val min = minYear.toIntOrNull()
     val max = maxYear.toIntOrNull()
@@ -132,6 +136,12 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    "Dica: segure um card para adicionar sem sair daqui.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 Row(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
                     FilledTonalButton(onClick = { showFilters = !showFilters }) {
                         Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
@@ -179,10 +189,27 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         if (result != null && !result.isEmpty && tabs[tab].third.isEmpty() && !state.loading) {
             item { EmptyState(tabs[tab].first, "Nada nesta aba agora", "Toque em \"Novas sugestões\" ou ajuste o período.") }
         }
-        items(tabs[tab].third, key = { "$tab-" + it.name }) { game ->
-            RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game) })
+        itemsIndexed(tabs[tab].third, key = { index, g -> "$tab-$index-${g.name}" }) { _, game ->
+            RecommendationCard(
+                game,
+                onAdd = { onAdd(game.name) },
+                onQuickAdd = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onIgnore = { ignore(game) },
+            )
         }
     }
+    }
+
+    quickAdd?.let { initial ->
+        AddSheet(
+            initial = initial,
+            info = quickInfo,
+            onDismiss = { quickAdd = null },
+            onConfirm = { final ->
+                quickAdd = null
+                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog") } }
+            },
+        )
     }
 }
 
@@ -200,12 +227,17 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
 }
 
 @Composable
-private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onIgnore: () -> Unit) {
+private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: () -> Unit, onIgnore: () -> Unit) {
     val uri = LocalUriHandler.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Adicionar ${game.name}", onClick = onAdd),
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClickLabel = "Adicionar ${game.name}",
+            onLongClickLabel = "Adicionar direto",
+            onLongClick = onQuickAdd,
+            onClick = onAdd,
+        ),
     ) {
         Row {
             Cover(game.coverUrl, Modifier.width(104.dp).aspectRatio(3f / 4f))
@@ -214,6 +246,7 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onIgnore: ()
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
                         Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        RatingPills(game, Modifier.padding(top = 4.dp))
                     }
                     IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }

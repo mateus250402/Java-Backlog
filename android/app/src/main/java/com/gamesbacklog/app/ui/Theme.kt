@@ -81,6 +81,11 @@ data class PlatformColors(val background: Color, val border: Color)
 
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
+/** Set when a special theme is active and the user wants cards painted with it. */
+val LocalCardTheme = staticCompositionLocalOf<SpecialTheme?> { null }
+
+val LocalSpecialTheme = staticCompositionLocalOf<SpecialTheme?> { null }
+
 object Palette {
     val PlatinumGradient = listOf(Color(0xFFF7F9FC), Color(0xFFB9C2CF), Color(0xFFE9EDF2), Color(0xFF9EA8B6))
     val Success = Color(0xFF3F9E6E)
@@ -103,6 +108,15 @@ object Palette {
 @ReadOnlyComposable
 fun platformColors(platform: String, played: Boolean, platinumed: Boolean): PlatformColors {
     val dark = LocalDarkTheme.current
+    LocalCardTheme.current?.let { t ->
+        val accent = t.cardAccent
+        if (!played) {
+            return PlatformColors(androidx.compose.ui.graphics.lerp(t.background, t.text, if (dark) 0.08f else 0.06f), androidx.compose.ui.graphics.lerp(t.background, t.text, 0.35f))
+        }
+        val bg = androidx.compose.ui.graphics.lerp(t.background, accent, if (dark) 0.16f else 0.14f)
+        val platinumBg = androidx.compose.ui.graphics.lerp(t.background, t.text, if (dark) 0.1f else 0.07f)
+        return PlatformColors(if (platinumed) platinumBg else bg, accent)
+    }
     if (!played) return if (dark) PlatformColors(Color(0xFF1D2231), Color(0xFF5B6278)) else PlatformColors(Color(0xFFF0F0F0), Color(0xFF999999))
     val (bg, border) = if (dark) {
         when (platform) {
@@ -126,20 +140,21 @@ fun platformColors(platform: String, played: Boolean, platinumed: Boolean): Plat
 }
 
 @Composable
-fun BacklogTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val dark = when (mode) {
+fun BacklogTheme(mode: ThemeMode = ThemeMode.SYSTEM, special: SpecialTheme? = null, themedCards: Boolean = false, content: @Composable () -> Unit) {
+    val dark = special?.dark ?: when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    CompositionLocalProvider(LocalDarkTheme provides dark) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalCardTheme provides special?.takeIf { themedCards }, LocalSpecialTheme provides special) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
-            shapes = Shapes(
+            colorScheme = special?.colorScheme ?: if (dark) DarkColors else LightColors,
+            shapes = special?.shapes ?: Shapes(
                 small = RoundedCornerShape(10.dp),
                 medium = RoundedCornerShape(16.dp),
                 large = RoundedCornerShape(24.dp),
             ),
+            typography = special?.typography ?: androidx.compose.material3.Typography(),
             content = content,
         )
     }

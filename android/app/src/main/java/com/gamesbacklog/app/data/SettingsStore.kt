@@ -31,6 +31,22 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[themeKey] = mode }
     }
 
+    private val specialKey = stringPreferencesKey("special_theme")
+
+    val specialTheme: Flow<String> = context.dataStore.data.map { it[specialKey].orEmpty() }
+
+    suspend fun setSpecialTheme(id: String) {
+        context.dataStore.edit { it[specialKey] = id }
+    }
+
+    private val themedCardsKey = androidx.datastore.preferences.core.booleanPreferencesKey("themed_cards")
+
+    val themedCards: Flow<Boolean> = context.dataStore.data.map { it[themedCardsKey] ?: false }
+
+    suspend fun setThemedCards(enabled: Boolean) {
+        context.dataStore.edit { it[themedCardsKey] = enabled }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

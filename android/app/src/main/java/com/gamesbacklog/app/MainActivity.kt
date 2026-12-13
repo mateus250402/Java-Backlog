@@ -57,11 +57,14 @@ import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.ui.AddGameScreen
 import com.gamesbacklog.app.ui.BacklogScreen
 import com.gamesbacklog.app.ui.BacklogTheme
+import com.gamesbacklog.app.ui.CompareScreen
+import com.gamesbacklog.app.ui.StatsScreen
 import com.gamesbacklog.app.ui.ConfigScreen
 import com.gamesbacklog.app.ui.GameDetailScreen
 import com.gamesbacklog.app.ui.LocalDarkTheme
 import com.gamesbacklog.app.ui.RecommendationScreen
 import com.gamesbacklog.app.ui.ThemeMode
+import com.gamesbacklog.app.ui.SpecialTheme
 import com.gamesbacklog.app.ui.TournamentScreen
 import kotlinx.coroutines.launch
 
@@ -75,6 +78,8 @@ object Routes {
     const val TOURNAMENT = "tournament"
     const val CONFIG = "config"
     const val GAME = "game/{id}"
+    const val STATS = "stats"
+    const val COMPARE = "compare"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
@@ -106,7 +111,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val modeName by repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM.name)
             val mode = runCatching { ThemeMode.valueOf(modeName) }.getOrDefault(ThemeMode.SYSTEM)
-            BacklogTheme(mode) {
+            val specialId by repository.specialTheme.collectAsState(initial = "")
+            val themedCards by repository.themedCards.collectAsState(initial = false)
+            BacklogTheme(mode, SpecialTheme.fromId(specialId), themedCards) {
                 val dark = LocalDarkTheme.current
                 DisposableEffect(dark) {
                     val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -138,7 +145,14 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
         topBar = {
             if (!isDetail) {
                 TopAppBar(
-                    title = { Text(tab?.title ?: "Ajustes", fontWeight = FontWeight.Bold) },
+                    title = {
+                        val title = tab?.title ?: when (current) {
+                            Routes.STATS -> "Estatísticas"
+                            Routes.COMPARE -> "Comparar com amigo"
+                            else -> "Ajustes"
+                        }
+                        Text(title, fontWeight = FontWeight.Bold)
+                    },
                     navigationIcon = {
                         if (tab == null) {
                             IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
@@ -162,12 +176,13 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
         bottomBar = {
             if (!isDetail) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    val special = com.gamesbacklog.app.ui.LocalSpecialTheme.current
                     tabs.forEach { t ->
                         val selected = current == t.route
                         NavigationBarItem(
                             selected = selected,
                             onClick = { nav.switchTab(t.target) },
-                            icon = { Icon(if (selected) t.selectedIcon else t.icon, null) },
+                            icon = { Icon(if (t.route == Routes.BACKLOG && special != null) special.icon else if (selected) t.selectedIcon else t.icon, null) },
                             label = { Text(t.label) },
                         )
                     }
@@ -182,6 +197,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                     onAdd = { name -> if (name.isBlank()) nav.switchTab(Routes.add()) else nav.openAdd(name) },
                     onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
+                    onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -227,8 +243,14 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                 TournamentScreen(onBacklog = { nav.switchTab(Routes.BACKLOG) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
-                ConfigScreen(themeMode = themeMode, onOpenBacklog = { nav.switchTab(Routes.BACKLOG) })
+                ConfigScreen(
+                    themeMode = themeMode,
+                    onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
+                    onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
+                )
             }
+            composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.COMPARE) { CompareScreen() }
         }
     }
 }

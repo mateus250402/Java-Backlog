@@ -28,11 +28,22 @@ data class GameEntity(
     val genres: String?,
     val themes: String?,
     @ColumnInfo(name = "score_details") val scoreDetails: String? = null,
+    @ColumnInfo(defaultValue = "0") val playing: Boolean = false,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
+    val hours: Double? = null,
+    @ColumnInfo(name = "added_at") val addedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val wishlist: Boolean = false,
 ) {
-    fun toGame() = Game(id, title, coverUrl, score, platform, played, platinumed, genres, themes, scoreDetails)
+    fun toGame() = Game(
+        id, title, coverUrl, score, platform, played, platinumed, genres, themes, scoreDetails,
+        playing, finishedAt, hours, addedAt, wishlist,
+    )
 
     companion object {
-        fun from(g: Game) = GameEntity(g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes, g.scoreDetails)
+        fun from(g: Game) = GameEntity(
+            g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes, g.scoreDetails,
+            g.playing, g.finishedAt, g.hours, g.addedAt, g.wishlist,
+        )
     }
 }
 
@@ -75,19 +86,29 @@ interface GameDao {
     suspend fun ignoredTitles(): List<String>
 }
 
-@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 2)
+@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 3)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN score_details TEXT")
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN playing INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE games ADD COLUMN finished_at INTEGER")
+                db.execSQL("ALTER TABLE games ADD COLUMN hours REAL")
+                db.execSQL("ALTER TABLE games ADD COLUMN added_at INTEGER")
+                db.execSQL("ALTER TABLE games ADD COLUMN wishlist INTEGER NOT NULL DEFAULT 0")
             }
         }
     }
