@@ -23,7 +23,7 @@ data class Game(
     val wishlist: Boolean = false,
 ) {
     /** In the "to play" queue: not finished, not just wished for. */
-    val inQueue: Boolean get() = !played && !wishlist
+    val inQueue: Boolean get() = !played
 }
 
 data class GameResult(
@@ -33,6 +33,15 @@ data class GameResult(
     val coverUrl: String? = null,
     val genres: List<String> = emptyList(),
     val themes: List<String> = emptyList(),
+    val summary: String? = null,
+    /** Epoch seconds. */
+    val releaseDate: Long? = null,
+    /** IGDB critics score, 0–100. */
+    val criticRating: Double? = null,
+    val criticCount: Int? = null,
+    /** IGDB players score, 0–100. */
+    val userRating: Double? = null,
+    val userCount: Int? = null,
 )
 
 data class StatEntry(val name: String, val count: Int, val scoreSum: Double)

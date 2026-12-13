@@ -348,10 +348,9 @@ fun PlatformPicker(selected: String, onSelect: (String) -> Unit) {
 }
 
 enum class PlayStatus(val label: String) {
-    WISHLIST("Desejo"),
     WANT("Quero jogar"),
     PLAYING("Jogando"),
-    PLAYED("Jogado"),
+    PLAYED("Finalizado"),
     PLATINUM("Platinado"),
 }
 
@@ -359,14 +358,12 @@ fun Game.status(): PlayStatus = when {
     platinumed -> PlayStatus.PLATINUM
     played -> PlayStatus.PLAYED
     playing -> PlayStatus.PLAYING
-    wishlist -> PlayStatus.WISHLIST
     else -> PlayStatus.WANT
 }
 
 fun Game.withStatus(status: PlayStatus): Game {
     val finished = finishedAt ?: java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
     return when (status) {
-        PlayStatus.WISHLIST -> copy(wishlist = true, playing = false, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
         PlayStatus.WANT -> copy(wishlist = false, playing = false, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
         PlayStatus.PLAYING -> copy(wishlist = false, playing = true, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
         PlayStatus.PLAYED -> copy(wishlist = false, playing = false, played = true, platinumed = false, finishedAt = finished)
@@ -439,23 +436,8 @@ private fun ProgressFields(game: Game, onChange: (Game) -> Unit) {
 
 @Composable
 fun GameEditor(game: Game, onChange: (Game) -> Unit) {
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionCard("Status") {
-            StatusPicker(game.status()) { onChange(game.withStatus(it)) }
-            if (game.wishlist) {
-                Text(
-                    "Na lista de desejos o jogo fica fora da fila e do torneio.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                TextButton(onClick = { uri.openUri("https://www.google.com/search?tbm=shop&q=" + android.net.Uri.encode(game.title + " jogo " + game.platform)) }) {
-                    Icon(Icons.Rounded.Sell, null, Modifier.size(18.dp))
-                    Text("  Ver preços")
-                }
-            }
-        }
+        SectionCard("Status") { StatusPicker(game.status()) { onChange(game.withStatus(it)) } }
         SectionCard("Plataforma") { PlatformPicker(game.platform) { onChange(game.copy(platform = it)) } }
         if (game.played || game.playing) {
             SectionCard("Progresso") { ProgressFields(game, onChange) }

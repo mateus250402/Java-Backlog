@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -272,6 +273,15 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
 
     val game: StateFlow<Game?> = repo.game(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val info = MutableStateFlow<GameResult?>(null)
+
+    init {
+        viewModelScope.launch {
+            val title = repo.game(id).first()?.title ?: return@launch
+            info.value = runCatching { repo.info(title) }.getOrNull()
+        }
+    }
 
     fun save(game: Game, onDone: () -> Unit) = viewModelScope.launch {
         repo.update(game)

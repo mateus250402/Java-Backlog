@@ -50,6 +50,10 @@ class BacklogRepository(
 
     suspend fun search(name: String): List<GameResult> = withContext(Dispatchers.IO) { igdb().search(name) }
 
+    suspend fun info(title: String): GameResult? = withContext(Dispatchers.IO) {
+        IgdbQueries.bestMatch(igdb().search(title), title)
+    }
+
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
         val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
         val match = runCatching { IgdbQueries.bestMatch(igdb().search(game.title), game.title) }.getOrNull()

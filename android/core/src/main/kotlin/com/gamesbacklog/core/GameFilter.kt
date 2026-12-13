@@ -57,13 +57,13 @@ object GameFilter {
 
     fun statusLabel(game: Game): String = when {
         game.platinumed -> "Platinado"
-        game.played -> "Jogado"
+        game.played -> "Finalizado"
         game.playing -> "Jogando agora"
         game.wishlist -> "Lista de desejos"
         else -> "Quero jogar"
     }
 
-    private val statusOrder = listOf("Jogando agora", "Quero jogar", "Jogado", "Platinado", "Lista de desejos")
+    private val statusOrder = listOf("Jogando agora", "Quero jogar", "Finalizado", "Platinado", "Lista de desejos")
 
     fun group(games: List<Game>, by: GroupBy, zone: ZoneId = java.time.ZoneOffset.UTC): List<GameGroup> = when (by) {
         GroupBy.NONE -> listOf(GameGroup("", games))

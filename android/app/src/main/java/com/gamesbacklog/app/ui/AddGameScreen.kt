@@ -86,6 +86,7 @@ fun AddGameScreen(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var confirming by remember { mutableStateOf<Game?>(null) }
+    var confirmingInfo by remember { mutableStateOf<GameResult?>(null) }
 
     LaunchedEffect(initialName) {
         if (initialName.isNotBlank() && state.results == null) vm.search(initialName)
@@ -137,7 +138,7 @@ fun AddGameScreen(
                     )
                 }
                 if (state.query.isNotBlank() && (results?.isEmpty() == true || state.error != null)) {
-                    TextButton(onClick = { confirming = Game(title = state.query.trim()) }) {
+                    TextButton(onClick = { confirmingInfo = null; confirming = Game(title = state.query.trim()) }) {
                         Text("Adicionar \"${state.query.trim()}\" sem capa")
                     }
                 }
@@ -149,6 +150,7 @@ fun AddGameScreen(
         itemsIndexed(state.results.orEmpty(), key = { index, r -> "$index-${r.name}" }) { _, result ->
             val alreadyOwned = result.name.lowercase() in owned
             ResultCard(result, alreadyOwned) {
+                confirmingInfo = result
                 confirming = Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result))
             }
         }
@@ -157,6 +159,7 @@ fun AddGameScreen(
     confirming?.let { game ->
         AddSheet(
             initial = game,
+            info = confirmingInfo,
             onDismiss = { confirming = null },
             onConfirm = { final ->
                 confirming = null
@@ -189,12 +192,14 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
         Column(Modifier.padding(12.dp)) {
             Text(result.name, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(result.year?.toString() ?: "Ano desconhecido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (result.criticRating != null || result.userRating != null) RatingPills(result, Modifier.padding(top = 4.dp))
+            else Text(" ", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
 @Composable
-fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
+fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, info: GameResult? = null) {
     var game by remember { mutableStateOf(initial) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -213,6 +218,8 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
                     Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            info?.let { GameInfoCard(it) }
+            PriceButton(initial.title, game.platform, Modifier.fillMaxWidth())
             GameEditor(game) { game = it }
             Button(onClick = { onConfirm(game) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Adicionar") }
         }

@@ -81,6 +81,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     var maxYear by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var quickAdd by androidx.compose.runtime.remember { mutableStateOf<com.gamesbacklog.core.Game?>(null) }
+    var quickInfo by androidx.compose.runtime.remember { mutableStateOf<GameResult?>(null) }
 
     val min = minYear.toIntOrNull()
     val max = maxYear.toIntOrNull()
@@ -192,7 +193,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             RecommendationCard(
                 game,
                 onAdd = { onAdd(game.name) },
-                onQuickAdd = { quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onQuickAdd = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
                 onIgnore = { ignore(game) },
             )
         }
@@ -202,6 +203,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     quickAdd?.let { initial ->
         AddSheet(
             initial = initial,
+            info = quickInfo,
             onDismiss = { quickAdd = null },
             onConfirm = { final ->
                 quickAdd = null
@@ -244,6 +246,7 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: 
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
                         Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        RatingPills(game, Modifier.padding(top = 4.dp))
                     }
                     IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }

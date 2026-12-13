@@ -1,0 +1,119 @@
+package com.gamesbacklog.app.ui
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.gamesbacklog.core.GameResult
+
+fun formatReleaseDate(epochSeconds: Long): String =
+    java.time.Instant.ofEpochSecond(epochSeconds).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+
+/** IGDB ratings come 0–100; shown 0–10 like the user's own scores. */
+fun formatRating(rating: Double): String = formatScore(Math.round(rating) / 10.0)
+
+@Composable
+fun RatingPills(info: GameResult, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        info.criticRating?.let { Pill("Crítica ${formatRating(it)}", Palette.scoreColor(it / 10), MaterialTheme.colorScheme.surface) }
+        info.userRating?.let { Pill("Jogadores ${formatRating(it)}", Palette.scoreColor(it / 10), MaterialTheme.colorScheme.surface) }
+    }
+}
+
+@Composable
+fun GameInfoCard(info: GameResult) {
+    var expanded by remember(info.name) { mutableStateOf(false) }
+    SectionCard("Sobre o jogo") {
+        Row(Modifier.fillMaxWidth()) {
+            InfoValue("Lançamento", info.releaseDate?.let(::formatReleaseDate) ?: "–", Modifier.weight(1.2f))
+            InfoValue(
+                "Crítica",
+                info.criticRating?.let(::formatRating) ?: "–",
+                Modifier.weight(1f),
+                info.criticCount?.let { "$it análises" },
+                info.criticRating,
+            )
+            InfoValue(
+                "Jogadores",
+                info.userRating?.let(::formatRating) ?: "–",
+                Modifier.weight(1f),
+                info.userCount?.let { "$it votos" },
+                info.userRating,
+            )
+        }
+        if (info.genres.isNotEmpty()) {
+            Text(
+                (info.genres + info.themes).take(5).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        info.summary?.takeIf { it.isNotBlank() }?.let { summary ->
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 10.dp).animateContentSize(),
+            )
+            if (summary.length > 180) {
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
+            }
+        }
+        Text(
+            "Notas e descrição da IGDB (crítica = média da imprensa, jogadores = usuários da IGDB).",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun InfoValue(label: String, value: String, modifier: Modifier, caption: String? = null, rating: Double? = null) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = rating?.let { Palette.scoreColor(it / 10) } ?: MaterialTheme.colorScheme.onSurface,
+        )
+        caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+fun PriceButton(title: String, platform: String, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    FilledTonalButton(
+        onClick = { uri.openUri("https://www.google.com/search?tbm=shop&q=" + android.net.Uri.encode("$title $platform jogo")) },
+        modifier = modifier,
+    ) {
+        Icon(Icons.Rounded.Sell, null, Modifier.size(18.dp))
+        Text("  Consultar preço")
+    }
+}

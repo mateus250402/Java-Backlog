@@ -63,8 +63,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
-import com.gamesbacklog.core.GameFilter
-import com.gamesbacklog.core.GroupBy
 import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
 
@@ -126,12 +124,7 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                     if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
             }
-            else -> GameFilter.group(list, filter.group).forEach { group ->
-                if (group.title.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "header-${group.title}") { SectionHeader(group.title, group.games.size) }
-                }
-                items(group.games, key = { "${group.title}-${it.id}" }) { game -> GameCard(game) { onOpenGame(game.id) } }
-            }
+            else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
         }
         if (filter.search.isNotBlank() && list.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -192,9 +185,9 @@ private fun StatsHeader(games: List<Game>, onOpenStats: () -> Unit) {
     ) {
         Column(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))) {
             Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp)) {
-                Stat("${games.count { !it.wishlist }}", "jogos", Modifier.weight(1f))
+                Stat("${games.size}", "jogos", Modifier.weight(1f))
                 Stat("${games.count { it.inQueue }}", "na fila", Modifier.weight(1f))
-                Stat("${games.count { it.played }}", "jogados", Modifier.weight(1f))
+                Stat("${games.count { it.played }}", "finalizados", Modifier.weight(1f))
                 Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
             }
             Row(
@@ -252,19 +245,11 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                     label = { it.label },
                     onSelect = { s -> update { it.copy(sort = s) } },
                 )
-                DropdownChip(
-                    selected = filter.group,
-                    options = GroupBy.entries,
-                    label = { it.label },
-                    onSelect = { g -> update { it.copy(group = g) } },
-                    active = filter.group != GroupBy.NONE,
-                )
-                val none = BacklogFilter(search = filter.search, platform = filter.platform, sort = filter.sort, group = filter.group)
+                val none = BacklogFilter(search = filter.search, platform = filter.platform, sort = filter.sort)
                 ToggleChip("Quero jogar", filter.wantToPlay) { update { none.copy(wantToPlay = !it.wantToPlay) } }
                 ToggleChip("Jogando", filter.playing) { update { none.copy(playing = !it.playing) } }
-                ToggleChip("Jogado", filter.played) { update { none.copy(played = !it.played) } }
+                ToggleChip("Finalizado", filter.played) { update { none.copy(played = !it.played) } }
                 ToggleChip("Platinado", filter.platinumed) { update { none.copy(platinumed = !it.platinumed) } }
-                ToggleChip("Desejos", filter.wishlist) { update { none.copy(wishlist = !it.wishlist) } }
         }
     }
 }
@@ -288,7 +273,6 @@ fun GameCard(game: Game, onClick: () -> Unit) {
             if (game.platinumed) PlatinumBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
             when {
                 game.playing -> Pill("▶ Jogando", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.padding(8.dp))
-                game.wishlist -> Pill("Desejo", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(8.dp))
             }
         }
         Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {

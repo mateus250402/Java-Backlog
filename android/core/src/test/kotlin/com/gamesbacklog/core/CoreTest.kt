@@ -51,18 +51,23 @@ class CoreTest {
     fun parsesIgdbResponse() {
         val body = """[{"id":1,"name":"Hades","first_release_date":1600300800,
             "cover":{"id":2,"url":"//images.igdb.com/igdb/image/upload/t_thumb/co1.jpg"},
-            "platforms":[{"id":6,"name":"PC"}],"genres":[{"id":32,"name":"Indie"}]}]"""
+            "platforms":[{"id":6,"name":"PC"}],"genres":[{"id":32,"name":"Indie"}],
+            "summary":"Roguelike.","aggregated_rating":93.4,"aggregated_rating_count":40,"rating":91.2,"rating_count":1200}]"""
         val result = IgdbQueries.parse(body).single()
         assertEquals("Hades", result.name)
         assertEquals(2020, result.year)
         assertEquals("https://images.igdb.com/igdb/image/upload/t_720p/co1.jpg", result.coverUrl)
         assertEquals(listOf("Indie"), result.genres)
+        assertEquals("Roguelike.", result.summary)
+        assertEquals(93.4, result.criticRating)
+        assertEquals(1200, result.userCount)
+        assertEquals(1600300800L, result.releaseDate)
     }
 
     @Test
     fun buildsQueries() {
         assertEquals(
-            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name; search \"Pokemon\"; limit 20;",
+            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count; search \"Pokemon\"; limit 20;",
             IgdbQueries.search("Pokémon"),
         )
         val q = IgdbQueries.preferred(listOf(WeightedEntry("Indie", 1.0)), emptyList(), 2010, null)
@@ -154,9 +159,9 @@ class ExpansionTest {
             g(3).copy(played = true, finishedAt = 1_700_000_000_000),
             g(4),
         )
-        assertEquals(listOf(4L, 2L), GameFilter.apply(list, BacklogFilter(wantToPlay = true)).map { it.id })
+        assertEquals(listOf(4L, 2L, 1L), GameFilter.apply(list, BacklogFilter(wantToPlay = true)).map { it.id })
         val groups = GameFilter.group(list, GroupBy.STATUS)
-        assertEquals(listOf("Jogando agora", "Quero jogar", "Jogado", "Lista de desejos"), groups.map { it.title })
+        assertEquals(listOf("Jogando agora", "Quero jogar", "Finalizado", "Lista de desejos"), groups.map { it.title })
         val years = GameFilter.group(list, GroupBy.YEAR, java.time.ZoneOffset.UTC)
         assertEquals("2023", years.first().title)
     }

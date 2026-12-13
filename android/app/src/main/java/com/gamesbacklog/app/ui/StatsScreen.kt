@@ -60,7 +60,6 @@ fun StatsScreen() {
                 BigNumber("${s.playing}", "jogando", Modifier.weight(1f), small = true)
                 BigNumber("${s.queue}", "na fila", Modifier.weight(1f), small = true)
                 BigNumber("${s.platinumed}", "platinas", Modifier.weight(1f), small = true)
-                BigNumber("${s.wishlist}", "desejos", Modifier.weight(1f), small = true)
             }
         }
         if (s.byPlatform.isNotEmpty()) {
