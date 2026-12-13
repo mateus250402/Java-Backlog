@@ -245,11 +245,29 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                     label = { it.label },
                     onSelect = { s -> update { it.copy(sort = s) } },
                 )
-                val none = BacklogFilter(search = filter.search, platform = filter.platform, sort = filter.sort)
-                ToggleChip("Quero jogar", filter.wantToPlay) { update { none.copy(wantToPlay = !it.wantToPlay) } }
-                ToggleChip("Jogando", filter.playing) { update { none.copy(playing = !it.playing) } }
-                ToggleChip("Finalizado", filter.played) { update { none.copy(played = !it.played) } }
-                ToggleChip("Platinado", filter.platinumed) { update { none.copy(platinumed = !it.platinumed) } }
+                val current = when {
+                    filter.wantToPlay -> PlayStatus.WANT
+                    filter.playing -> PlayStatus.PLAYING
+                    filter.platinumed -> PlayStatus.PLATINUM
+                    filter.played -> PlayStatus.PLAYED
+                    else -> null
+                }
+                DropdownChip(
+                    selected = current,
+                    options = listOf(null) + PlayStatus.entries,
+                    label = { it?.label ?: "Status" },
+                    onSelect = { s ->
+                        update {
+                            it.copy(
+                                wantToPlay = s == PlayStatus.WANT,
+                                playing = s == PlayStatus.PLAYING,
+                                played = s == PlayStatus.PLAYED,
+                                platinumed = s == PlayStatus.PLATINUM,
+                            )
+                        }
+                    },
+                    active = current != null,
+                )
         }
     }
 }

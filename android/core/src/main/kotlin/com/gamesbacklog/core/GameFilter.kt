@@ -41,7 +41,7 @@ object GameFilter {
             val lower = filter.search.lowercase()
             result = result.filter { it.title.lowercase().contains(lower) }
         }
-        if (filter.wantToPlay) result = result.filter { it.inQueue }
+        if (filter.wantToPlay) result = result.filter { it.inQueue && !it.playing }
         if (filter.playing) result = result.filter { it.playing }
         if (filter.played) result = result.filter { it.played }
         if (filter.platinumed) result = result.filter { it.platinumed }

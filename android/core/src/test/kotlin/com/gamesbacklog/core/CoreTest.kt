@@ -159,7 +159,7 @@ class ExpansionTest {
             g(3).copy(played = true, finishedAt = 1_700_000_000_000),
             g(4),
         )
-        assertEquals(listOf(4L, 2L, 1L), GameFilter.apply(list, BacklogFilter(wantToPlay = true)).map { it.id })
+        assertEquals(listOf(4L, 1L), GameFilter.apply(list, BacklogFilter(wantToPlay = true)).map { it.id })
         val groups = GameFilter.group(list, GroupBy.STATUS)
         assertEquals(listOf("Jogando agora", "Quero jogar", "Finalizado", "Lista de desejos"), groups.map { it.title })
         val years = GameFilter.group(list, GroupBy.YEAR, java.time.ZoneOffset.UTC)
