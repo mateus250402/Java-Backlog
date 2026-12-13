@@ -187,7 +187,7 @@ private fun StatsHeader(games: List<Game>, onOpenStats: () -> Unit) {
         Column(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))) {
             Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp)) {
                 Stat("${games.size}", "jogos", Modifier.weight(1f))
-                Stat("${games.count { it.inQueue }}", "na fila", Modifier.weight(1f))
+                Stat("${games.count { it.inQueue && !it.playing }}", "na fila", Modifier.weight(1f))
                 Stat("${games.count { it.played }}", "finalizados", Modifier.weight(1f))
                 Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
             }

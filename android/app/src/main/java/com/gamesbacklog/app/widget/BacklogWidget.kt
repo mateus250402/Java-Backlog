@@ -91,7 +91,7 @@ private fun Content(games: List<Game>?, pickedId: Long?) {
     val (label, game) = when {
         picked != null -> "🎲 Sorteado da fila" to picked
         playing != null -> "▶ Jogando agora" to playing
-        else -> "Próximo da fila" to all.filter { it.inQueue }.maxByOrNull { it.id }
+        else -> "Próximo da fila" to all.filter { it.inQueue && !it.playing }.maxByOrNull { it.id }
     }
     val context = LocalContext.current
     val cover by produceState<Bitmap?>(null, game?.coverUrl) { value = loadCover(context, game?.coverUrl) }
