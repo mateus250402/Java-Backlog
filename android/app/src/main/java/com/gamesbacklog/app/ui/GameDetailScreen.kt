@@ -1,0 +1,186 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.gamesbacklog.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gamesbacklog.app.LocalRepository
+import com.gamesbacklog.core.Game
+
+@Composable
+fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit) {
+    val repo = LocalRepository.current
+    val vm: GameDetailViewModel = viewModel(key = "game-$id") { GameDetailViewModel(repo, id) }
+    val stored by vm.game.collectAsState()
+    var draft by remember { mutableStateOf<Game?>(null) }
+    var editingTitle by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var showCover by remember { mutableStateOf(false) }
+
+    LaunchedEffect(stored) { if (draft == null) draft = stored }
+    val game = draft ?: return Loading()
+    val changed = stored != null && game != stored
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(400.dp)) {
+                Cover(game.coverUrl, Modifier.fillMaxSize().blur(28.dp).alpha(0.55f))
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background)),
+                    ),
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .width(210.dp)
+                        .aspectRatio(3f / 4f)
+                        .clickable(onClickLabel = "Ver capa em tela cheia") { showCover = true },
+                ) {
+                    Box {
+                        Cover(game.coverUrl, Modifier.fillMaxSize())
+                        if (game.platinumed) PlatinumBadge(Modifier.align(Alignment.TopEnd).padding(8.dp), size = 36.dp)
+                    }
+                }
+            }
+
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (editingTitle) {
+                    OutlinedTextField(
+                        value = game.title,
+                        onValueChange = { draft = game.copy(title = it) },
+                        label = { Text("Nome") },
+                        singleLine = true,
+                        isError = game.title.isBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            game.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { editingTitle = true }) { Icon(Icons.Rounded.Edit, "Editar nome") }
+                    }
+                }
+                GameEditor(game) { draft = it }
+                Spacer(Modifier.navigationBarsPadding().height(8.dp))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp)) {
+            FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
+            Spacer(Modifier.weight(1f))
+            FilledTonalIconButton(
+                onClick = { confirmDelete = true },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) { Icon(Icons.Rounded.DeleteOutline, "Excluir jogo") }
+        }
+
+    }
+    androidx.compose.animation.AnimatedVisibility(visible = changed) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            Button(
+                onClick = { vm.save(game.copy(title = game.title.trim()), onSaved) },
+                enabled = game.title.isNotBlank(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .height(52.dp),
+            ) { Text("Salvar alterações") }
+        }
+    }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            icon = { Icon(Icons.Rounded.DeleteOutline, null) },
+            title = { Text("Excluir jogo?") },
+            text = { Text("\"${stored?.title ?: game.title}\" sai do seu backlog. Você pode desfazer logo em seguida.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; stored?.let(onDelete) }) {
+                    Text("Excluir", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (showCover && !game.coverUrl.isNullOrBlank()) {
+        Dialog(onDismissRequest = { showCover = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable { showCover = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Cover(game.coverUrl, Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
+                IconButton(onClick = { showCover = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
+                    Icon(Icons.Rounded.Close, "Fechar", tint = Color.White)
+                }
+            }
+        }
+    }
+}

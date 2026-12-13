@@ -10,6 +10,7 @@ data class Game(
     val platinumed: Boolean = false,
     val genres: String? = null,
     val themes: String? = null,
+    val scoreDetails: String? = null,
 )
 
 data class GameResult(

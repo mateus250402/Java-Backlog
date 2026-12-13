@@ -54,20 +54,40 @@ class AddGameViewModel(private val repo: BacklogRepository) : ViewModel() {
         .map { list -> list.map { it.title.lowercase() }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    fun onQueryChange(query: String) = state.update { it.copy(query = query) }
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    fun onQueryChange(query: String) {
+        state.update { it.copy(query = query) }
+        searchJob?.cancel()
+        if (query.trim().length >= 3) {
+            searchJob = viewModelScope.launch {
+                kotlinx.coroutines.delay(450)
+                runSearch(query)
+            }
+        }
+    }
 
     fun search(query: String = state.value.query) {
         if (query.isBlank()) return
-        state.update { it.copy(query = query, loading = true, error = null) }
-        viewModelScope.launch {
-            val result = runCatching { repo.search(query) }
-            state.update {
-                it.copy(
-                    loading = false,
-                    results = result.getOrNull() ?: it.results,
-                    error = result.exceptionOrNull()?.message,
-                )
-            }
+        searchJob?.cancel()
+        state.update { it.copy(query = query) }
+        searchJob = viewModelScope.launch { runSearch(query) }
+    }
+
+    private suspend fun runSearch(query: String) {
+        state.update { it.copy(loading = true, error = null) }
+        val result = runCatching { repo.search(query) }
+        if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) return
+        if (state.value.query != query) {
+            state.update { it.copy(loading = false) }
+            return
+        }
+        state.update {
+            it.copy(
+                loading = false,
+                results = result.getOrNull() ?: it.results,
+                error = result.exceptionOrNull()?.message,
+            )
         }
     }
 
@@ -98,31 +118,25 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
         }
     }
 
-    fun refreshMetadata(minYear: Int?, maxYear: Int?) {
-        state.update { it.copy(loading = true, error = null) }
+    fun refresh(minYear: Int?, maxYear: Int?) {
+        state.update { it.copy(loading = true, error = null, info = null) }
         viewModelScope.launch {
-            val result = runCatching { repo.refreshMetadata() }
-            result.exceptionOrNull()?.let { e -> state.update { it.copy(loading = false, error = e.message) }; return@launch }
-            state.update { it.copy(info = "${result.getOrNull()} jogo(s) atualizados com gêneros e temas.") }
+            runCatching { repo.refreshMetadata() }
             load(minYear, maxYear)
         }
     }
 
+    private var beforeIgnore: RecommendationResult? = null
+
     fun ignore(game: GameResult) {
-        state.update { s ->
-            s.copy(result = s.result?.let { r -> r.copy(trending = r.trending - game, recommended = r.recommended - game) })
-        }
+        beforeIgnore = state.value.result
+        state.update { s -> s.copy(result = s.result?.without(game)) }
         viewModelScope.launch { repo.ignore(game.name) }
     }
 
-    fun unignore(game: GameResult, trending: Boolean) {
-        state.update { s ->
-            s.copy(
-                result = s.result?.let { r ->
-                    if (trending) r.copy(trending = listOf(game) + r.trending) else r.copy(recommended = listOf(game) + r.recommended)
-                },
-            )
-        }
+    fun unignore(game: GameResult) {
+        beforeIgnore?.let { previous -> state.update { it.copy(result = previous) } }
+        beforeIgnore = null
         viewModelScope.launch { repo.unignore(game.name) }
     }
 }
@@ -143,6 +157,12 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
     fun start() {
         val games = candidates.value.orEmpty().filter { it.id in selected.value }
         state.value = Tournament.start(games)
+    }
+
+    fun draw() {
+        val all = candidates.value.orEmpty()
+        val pool = all.filter { it.id in selected.value }.ifEmpty { all }
+        state.value = Tournament.draw(pool)?.copy(drawId = System.nanoTime())
     }
 
     fun vote(winner: Game) {
@@ -174,5 +194,77 @@ class ConfigViewModel(private val repo: BacklogRepository) : ViewModel() {
             val result = runCatching { repo.saveCredentials(IgdbCredentials(clientId, clientSecret)) }
             state.value = ConfigUiState(error = result.exceptionOrNull()?.message, success = result.isSuccess)
         }
+    }
+}
+
+sealed interface ImportUiState {
+    data object Idle : ImportUiState
+    data object Loading : ImportUiState
+    data class ChooseUser(val users: List<com.gamesbacklog.core.LegacyUser>) : ImportUiState
+    data class Done(val added: Int, val duplicates: Int) : ImportUiState
+    data class Error(val message: String) : ImportUiState
+}
+
+class ImportViewModel(
+    private val repo: BacklogRepository,
+    private val context: android.content.Context,
+) : ViewModel() {
+
+    val state = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
+    private var source: com.gamesbacklog.app.data.LegacyBacklog? = null
+
+    fun open(uri: android.net.Uri) {
+        state.value = ImportUiState.Loading
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            source?.close()
+            val result = runCatching {
+                val backlog = com.gamesbacklog.app.data.LegacyBacklog.open(context, uri)
+                source = backlog
+                backlog.users()
+            }
+            state.value = result.fold(
+                onSuccess = { users ->
+                    if (users.size == 1) {
+                        importUser(users.single().id)
+                        state.value
+                    } else ImportUiState.ChooseUser(users)
+                },
+                onFailure = { ImportUiState.Error(it.message ?: "Não foi possível ler o arquivo.") },
+            )
+        }
+    }
+
+    fun choose(userId: Long) {
+        state.value = ImportUiState.Loading
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { importUser(userId) }
+    }
+
+    private suspend fun importUser(userId: Long) {
+        val backlog = source ?: return
+        state.value = runCatching {
+            val plan = repo.import(backlog.games(userId), backlog.ignoredTitles(userId))
+            ImportUiState.Done(plan.toAdd.size, plan.duplicates)
+        }.getOrElse { ImportUiState.Error(it.message ?: "Falha ao importar.") }
+        backlog.close()
+        source = null
+    }
+
+    fun reset() {
+        state.value = ImportUiState.Idle
+    }
+
+    override fun onCleared() {
+        source?.close()
+    }
+}
+
+class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewModel() {
+
+    val game: StateFlow<Game?> = repo.game(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun save(game: Game, onDone: () -> Unit) = viewModelScope.launch {
+        repo.update(game)
+        onDone()
     }
 }

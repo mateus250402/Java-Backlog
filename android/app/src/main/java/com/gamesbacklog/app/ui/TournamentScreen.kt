@@ -1,5 +1,28 @@
 package com.gamesbacklog.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.random.Random
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,21 +32,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,13 +63,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.Game
@@ -54,9 +84,18 @@ fun TournamentScreen(onBacklog: () -> Unit, onAdd: () -> Unit) {
     BackHandler(enabled = state != null) { vm.reset() }
 
     when (val s = state) {
-        null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, onAdd)
+        null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, vm::draw, onAdd)
         is TournamentState.Battle -> Battle(s, vm::vote, vm::reset)
-        is TournamentState.Winner -> Winner(s.game, onBacklog, vm::reset)
+        is TournamentState.Winner -> {
+            var revealed by remember(s.drawId, s.game.id) { mutableStateOf(!s.drawn) }
+            if (revealed) {
+                Winner(s.game, s.drawn, onBacklog, vm::reset, vm::draw)
+            } else {
+                val all = candidates.orEmpty()
+                val pool = all.filter { it.id in selected }.ifEmpty { all }
+                DrawSpin(pool, s.game) { revealed = true }
+            }
+        }
     }
 }
 
@@ -67,24 +106,32 @@ private fun Selection(
     onToggle: (Long) -> Unit,
     onSelectAll: (Boolean) -> Unit,
     onStart: () -> Unit,
+    onDraw: () -> Unit,
     onAdd: () -> Unit,
 ) {
     if (candidates == null) return Loading()
     if (candidates.size < 2) {
         EmptyState(
-            "Você precisa de pelo menos 2 jogos não jogados para um torneio.",
-            "Adicione jogos marcados como \"Quero jogar\".",
-            "Adicionar Jogo", onAdd,
-        )
+            Icons.Rounded.EmojiEvents,
+            "Precisa de pelo menos 2 jogos na fila",
+            "O torneio usa os jogos marcados como \"Quero jogar\".",
+        ) { Button(onClick = onAdd) { Text("Adicionar jogo") } }
         return
     }
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             item {
-                Text("🏆 O que jogar?", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Bs.Dark)
-                Text("Escolha os candidatos. Eles se enfrentam em duelos até sobrar um.", color = Bs.Secondary)
+                Text(
+                    "Escolha os candidatos para um torneio de duelos, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a fila.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${selected.size} de ${candidates.size} selecionados", color = Bs.Secondary, modifier = Modifier.weight(1f))
+                    Text("${selected.size} de ${candidates.size} selecionados", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     val allSelected = selected.size == candidates.size
                     TextButton(onClick = { onSelectAll(!allSelected) }) { Text(if (allSelected) "Limpar" else "Selecionar todos") }
                 }
@@ -92,27 +139,35 @@ private fun Selection(
             items(candidates, key = { it.id }) { game ->
                 val checked = game.id in selected
                 Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (checked) Color(0xFFE7F1FF) else Color.White),
-                    border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) Bs.Primary else Bs.Border),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = if (checked) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                     modifier = Modifier.fillMaxWidth().clickable { onToggle(game.id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Cover(game.coverUrl, Modifier.size(56.dp, 72.dp))
+                        Cover(game.coverUrl, Modifier.width(54.dp).aspectRatio(3f / 4f))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(game.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(game.platform, fontSize = 12.sp, color = Bs.Secondary)
+                            Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Checkbox(checked = checked, onCheckedChange = { onToggle(game.id) })
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(12.dp)) {
-            BsButton(
-                if (selected.size < 2) "Selecione pelo menos 2 jogos" else "Começar torneio (${selected.size})",
-                Bs.Warning, onStart, Modifier.fillMaxWidth(), contentColor = Bs.Dark, bold = true, enabled = selected.size >= 2,
-            )
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onDraw, modifier = Modifier.weight(1f).height(52.dp)) {
+                    Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
+                    Text("  Sortear", maxLines = 1)
+                }
+                Button(
+                    onClick = onStart,
+                    enabled = selected.size >= 2,
+                    modifier = Modifier.weight(1.6f).height(52.dp),
+                ) { Text(if (selected.size < 2) "Selecione 2+ para duelar" else "Duelar (${selected.size})", maxLines = 1) }
+            }
         }
     }
 }
@@ -120,76 +175,178 @@ private fun Selection(
 @Composable
 private fun Battle(battle: TournamentState.Battle, onVote: (Game) -> Unit, onCancel: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Qual você prefere jogar?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Bs.Dark)
+        Text("Qual você prefere jogar?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         LinearProgressIndicator(
             progress = { battle.progress },
-            color = Bs.Warning,
-            trackColor = Color(0xFFE9ECEF),
-            modifier = Modifier.fillMaxWidth().height(10.dp),
+            color = MaterialTheme.colorScheme.tertiary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
         )
         Text(
             "Duelo ${battle.total - battle.remaining.size - 1} de ${battle.total - 1}",
-            color = Bs.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
         )
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BattleCard(battle.left, Modifier.weight(1f)) { onVote(battle.left) }
-            Box(
-                Modifier.size(44.dp).background(Bs.Primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Text("VS", color = Color.White, fontWeight = FontWeight.Bold) }
-            BattleCard(battle.right, Modifier.weight(1f)) { onVote(battle.right) }
+        Spacer(Modifier.height(20.dp))
+        AnimatedContent(battle, label = "battle", modifier = Modifier.fillMaxWidth()) { b ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BattleCard(b.left, Modifier.weight(1f)) { onVote(b.left) }
+                    BattleCard(b.right, Modifier.weight(1f)) { onVote(b.right) }
+                }
+                Box(
+                    Modifier.size(48.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text("VS", color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Black) }
+            }
         }
-        Text("Toque no jogo que você prefere.", color = Bs.Secondary, modifier = Modifier.padding(top = 12.dp))
-        TextButton(onClick = onCancel) { Text("Cancelar torneio", color = Bs.Secondary) }
+        Text("Toque no jogo que você prefere.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+        TextButton(onClick = onCancel) { Text("Cancelar torneio") }
     }
 }
 
 @Composable
 private fun BattleCard(game: Game, modifier: Modifier, onClick: () -> Unit) {
+    val colors = platformColors(game.platform, played = true, platinumed = false)
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = modifier.clickable(onClickLabel = "Escolher ${game.title}", onClick = onClick),
     ) {
-        Cover(game.coverUrl, Modifier.fillMaxWidth().height(220.dp))
-        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(game.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Pill(game.platform, Bs.Primary, Color.White)
+        Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+        Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(game.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Pill(game.platform, colors.border, androidx.compose.ui.graphics.Color.White, Modifier.padding(top = 4.dp))
         }
     }
 }
 
 @Composable
-private fun Winner(game: Game, onBacklog: () -> Unit, onNew: () -> Unit) {
+private fun DrawSpin(pool: List<Game>, winner: Game, onDone: () -> Unit) {
+    var shown by remember(winner) { mutableStateOf(pool.randomOrNull() ?: winner) }
+    LaunchedEffect(winner) {
+        val steps = 26
+        for (i in 0 until steps) {
+            val t = i / steps.toFloat()
+            delay((45 + 420 * t * t * t).toLong())
+            val options = pool.filter { it.id != shown.id }
+            shown = if (i == steps - 1 || options.isEmpty()) winner else options.random()
+        }
+        delay(450)
+        onDone()
+    }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text("🎉 Temos um vencedor!", fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
+        Text("🎲 Sorteando...", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(20.dp))
         Card(
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(4.dp, Bs.Warning),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-            modifier = Modifier.fillMaxWidth(0.8f),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+            border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
+            modifier = Modifier.fillMaxWidth(0.62f),
         ) {
-            Cover(game.coverUrl, Modifier.fillMaxWidth().height(320.dp))
-            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(game.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text("Você deve começar a jogar este hoje!", textAlign = TextAlign.Center)
+            AnimatedContent(
+                targetState = shown,
+                transitionSpec = {
+                    (slideInVertically { -it / 2 } + fadeIn(tween(90))) togetherWith (slideOutVertically { it / 2 } + fadeOut(tween(90)))
+                },
+                label = "spin",
+            ) { game ->
+                Column {
+                    Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+                    Text(
+                        game.title,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = SpacedRow) {
-            BsOutlineButton("Voltar ao Backlog", Bs.Primary, onBacklog)
-            BsButton("Novo Torneio", Bs.Primary, onNew)
+    }
+}
+
+@Composable
+private fun Confetti(modifier: Modifier = Modifier) {
+    val colors = listOf(
+        MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.secondary, Palette.PlatinumGradient[1], androidx.compose.ui.graphics.Color(0xFFF28B82),
+    )
+    val particles = remember {
+        List(70) {
+            val angle = Random.nextDouble(-Math.PI * 0.95, -Math.PI * 0.05)
+            val speed = Random.nextDouble(0.55, 1.25)
+            floatArrayOf(
+                (kotlin.math.cos(angle) * speed).toFloat(),
+                (kotlin.math.sin(angle) * speed).toFloat(),
+                Random.nextFloat() * 360f,
+                Random.nextInt(5).toFloat(),
+                Random.nextFloat() * 0.5f + 0.5f,
+            )
         }
+    }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(2200, easing = LinearEasing)) }
+    Canvas(modifier) {
+        val t = progress.value
+        if (t >= 1f) return@Canvas
+        val origin = Offset(size.width / 2, size.height * 0.35f)
+        val scale = size.minDimension * 0.9f
+        particles.forEach { p ->
+            val x = origin.x + p[0] * scale * t
+            val y = origin.y + p[1] * scale * t + 1.4f * scale * t * t
+            rotate(p[2] + 720f * t * p[4], Offset(x, y)) {
+                drawRect(
+                    colors[p[3].toInt()].copy(alpha = 1f - t),
+                    topLeft = Offset(x - 6f, y - 3f),
+                    size = Size(12f * p[4] + 6f, 6f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () -> Unit, onDrawAgain: () -> Unit) {
+    val pop = remember(game.id) { Animatable(0.6f) }
+    LaunchedEffect(game.id) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(if (drawn) "🎲 O sorteado foi..." else "🎉 Temos um vencedor!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Card(
+            border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+            modifier = Modifier.fillMaxWidth(0.75f).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+        ) {
+            Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(game.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("Comece a jogar este hoje!", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Column(Modifier.fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = if (drawn) onDrawAgain else onNew, modifier = Modifier.fillMaxWidth()) {
+                Text(if (drawn) "Sortear de novo" else "Novo torneio")
+            }
+            if (drawn) OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("Voltar à seleção") }
+            TextButton(onClick = onBacklog, modifier = Modifier.fillMaxWidth()) { Text("Ver backlog") }
+        }
+    }
+    key(game.id) { Confetti(Modifier.fillMaxSize()) }
     }
 }

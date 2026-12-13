@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.gamesbacklog.app.ui
 
@@ -8,186 +8,185 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
-import com.gamesbacklog.app.LocalSnackbar
+import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
-import kotlinx.coroutines.launch
 
 @Composable
-fun BacklogScreen(onAdd: () -> Unit, onTournament: () -> Unit) {
+fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
     val games by vm.games.collectAsState()
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
-    val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf<Game?>(null) }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Meu Backlog", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Bs.Dark)
-                all?.let { list ->
-                    Text(
-                        "${list.size} jogos · ${list.count { it.played }} jogados · ${list.count { it.platinumed }} platinados",
-                        color = Bs.Secondary, fontSize = 13.sp,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = filter.search,
-                    onValueChange = { v -> vm.updateFilter { it.copy(search = v) } },
-                    placeholder = { Text("Pesquisar jogos...") },
-                    singleLine = true,
-                    trailingIcon = if (filter.search.isNotEmpty()) {
-                        { TextButton(onClick = { vm.updateFilter { it.copy(search = "") } }) { Text("✕") } }
-                    } else null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = SpacedRow, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SelectField(
-                        selected = filter.platform,
-                        options = listOf("") + PLATFORMS,
-                        label = { it.ifEmpty { "Todas as plataformas" } },
-                        onSelect = { p -> vm.updateFilter { it.copy(platform = p) } },
-                    )
-                    SelectField(
-                        selected = filter.sort,
-                        options = SortOrder.entries,
-                        label = { it.label },
-                        onSelect = { s -> vm.updateFilter { it.copy(sort = s) } },
-                    )
-                }
-                FlowRow(horizontalArrangement = SpacedRow) {
-                    FilterChip(
-                        selected = filter.wantToPlay,
-                        onClick = { vm.updateFilter { it.copy(wantToPlay = !it.wantToPlay, played = false, platinumed = false) } },
-                        label = { Text("Quero Jogar") },
-                    )
-                    FilterChip(
-                        selected = filter.played,
-                        onClick = { vm.updateFilter { it.copy(played = !it.played, wantToPlay = false) } },
-                        label = { Text("Jogado") },
-                    )
-                    FilterChip(
-                        selected = filter.platinumed,
-                        onClick = { vm.updateFilter { it.copy(platinumed = !it.platinumed, wantToPlay = false) } },
-                        label = { Text("🏆 Platinado") },
-                    )
-                }
-            }
+        if (!all.isNullOrEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty()) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
         }
 
         val list = games.orEmpty()
         when {
-            games == null -> item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(200.dp)) { Loading() } }
+            games == null -> item(span = { GridItemSpan(maxLineSpan) }) { Loading(Modifier.fillMaxWidth().height(240.dp)) }
             all.isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(
-                    "Nenhum jogo salvo ainda.",
-                    "Busque um jogo para começar seu backlog.",
-                    "Adicionar Jogo", onAdd,
-                )
+                EmptyState(Icons.Rounded.SportsEsports, "Seu backlog está vazio", "Busque um jogo ou traga sua lista da versão de PC.") {
+                    Button(onClick = { onAdd("") }) { Text("Adicionar jogo") }
+                    OutlinedButton(onClick = onImport) {
+                        Icon(Icons.Rounded.Download, null, Modifier.padding(end = 6.dp))
+                        Text("Importar do PC")
+                    }
+                }
             }
             list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
-                    "Nenhum jogo encontrado com esses filtros.", null,
-                    "Limpar filtros", { vm.updateFilter { com.gamesbacklog.core.BacklogFilter() } },
-                )
-            }
-            else -> {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Jogos Salvos (${list.size})", fontSize = 20.sp, color = Bs.Secondary, modifier = Modifier.weight(1f))
-                        if (list.count { !it.played } >= 2) {
-                            TextButton(onClick = onTournament) { Text("🏆 O que jogar?") }
-                        }
-                    }
+                    Icons.Rounded.SearchOff,
+                    if (filter.search.isNotBlank()) "\"${filter.search.trim()}\" não está no seu backlog" else "Nenhum jogo com esses filtros",
+                    null,
+                ) {
+                    TextButton(onClick = { vm.updateFilter { BacklogFilter() } }) { Text("Limpar filtros") }
+                    if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
-                items(list, key = { it.id }) { game -> GameCard(game) { editing = game } }
+            }
+            else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
+        }
+        if (filter.search.isNotBlank() && list.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                OutlinedButton(onClick = { onAdd(filter.search.trim()) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Icon(Icons.Rounded.Add, null, Modifier.padding(end = 6.dp))
+                    Text("Adicionar \"${filter.search.trim()}\" ao backlog", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-    }
-
-    editing?.let { game ->
-        EditGameDialog(
-            game = game,
-            onDismiss = { editing = null },
-            onSave = { vm.save(it); editing = null; scope.launch { snackbar.showSnackbar("Alterações salvas") } },
-            onDelete = {
-                vm.delete(game)
-                editing = null
-                scope.launch {
-                    val result = snackbar.showSnackbar("\"${game.title}\" removido", "Desfazer", duration = SnackbarDuration.Long)
-                    if (result == SnackbarResult.ActionPerformed) vm.restore(game)
-                }
-            },
-        )
     }
 }
 
 @Composable
-fun EmptyState(title: String, subtitle: String?, action: String, onAction: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 20.sp, color = Bs.Secondary, textAlign = TextAlign.Center)
-        subtitle?.let { Text(it, color = Bs.Secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
-        Spacer(Modifier.height(16.dp))
-        BsButton(action, Bs.Success, onAction)
+private fun StatsHeader(games: List<Game>) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 2.dp,
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    ) {
+        Row(
+            Modifier
+                .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))
+                .padding(horizontal = 8.dp, vertical = 16.dp),
+        ) {
+            Stat("${games.size}", "jogos", Modifier.weight(1f))
+            Stat("${games.count { !it.played }}", "na fila", Modifier.weight(1f))
+            Stat("${games.count { it.played }}", "jogados", Modifier.weight(1f))
+            Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
+    }
+}
+
+@Composable
+private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFilter) -> Unit) {
+    Column {
+        TextField(
+            value = filter.search,
+            onValueChange = { v -> update { it.copy(search = v) } },
+            placeholder = { Text("Pesquisar no backlog") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = if (filter.search.isNotEmpty()) {
+                { IconButton(onClick = { update { it.copy(search = "") } }) { Icon(Icons.Rounded.Clear, "Limpar busca") } }
+            } else null,
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        )
+        FlowRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
+                DropdownChip(
+                    selected = filter.platform,
+                    options = listOf("") + PLATFORMS,
+                    label = { it.ifEmpty { "Plataforma" } },
+                    onSelect = { p -> update { it.copy(platform = p) } },
+                    active = filter.platform.isNotEmpty(),
+                )
+                DropdownChip(
+                    selected = filter.sort,
+                    options = SortOrder.entries,
+                    label = { it.label },
+                    onSelect = { s -> update { it.copy(sort = s) } },
+                )
+                ToggleChip("Quero jogar", filter.wantToPlay) { update { it.copy(wantToPlay = !it.wantToPlay, played = false, platinumed = false) } }
+                ToggleChip("Jogado", filter.played) { update { it.copy(played = !it.played, wantToPlay = false) } }
+                ToggleChip("Platinado", filter.platinumed) { update { it.copy(platinumed = !it.platinumed, wantToPlay = false) } }
+        }
     }
 }
 
@@ -197,101 +196,32 @@ fun GameCard(game: Game, onClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = colors.background),
-        border = BorderStroke(1.dp, Bs.Border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 260.dp)
-            .alpha(if (game.played) 1f else 0.75f)
-            .clickable(onClickLabel = "Editar ${game.title}", onClick = onClick),
+            .alpha(if (game.played) 1f else 0.8f)
+            .clickable(onClickLabel = "Abrir ${game.title}", onClick = onClick),
     ) {
         Box {
-            Cover(game.coverUrl, Modifier.fillMaxWidth().height(190.dp), grayscale = !game.played)
-            if (game.platinumed) {
-                Text(
-                    "🏆", fontSize = 16.sp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .background(Color(0x4D000000), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
+            Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f), grayscale = !game.played)
+            if (game.platinumed) PlatinumBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+        }
+        Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
-                if (game.played) "Jogado" else "Quero jogar",
-                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                    .background(if (game.played) Bs.Success else Bs.Secondary, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
-        }
-        Column(Modifier.weight(1f).padding(10.dp)) {
-            Text(game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color(0xFF222222))
-            Text(game.platform, fontSize = 12.sp, color = Bs.Secondary)
-            if (game.score > 0) Text("⭐ Nota: ${formatScore(game.score)}", fontSize = 13.sp, color = Color(0xFF222222))
-        }
-        Box(Modifier.fillMaxWidth().height(8.dp).background(colors.border))
-    }
-}
-
-fun formatScore(score: Double): String = if (score % 1.0 == 0.0) score.toInt().toString() else score.toString()
-
-@Composable
-fun EditGameDialog(game: Game, onDismiss: () -> Unit, onSave: (Game) -> Unit, onDelete: () -> Unit) {
-    var title by rememberSaveable { mutableStateOf(game.title) }
-    var draft by remember { mutableStateOf(game) }
-    var confirmDelete by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Editar Jogo") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Cover(game.coverUrl, Modifier.fillMaxWidth().height(160.dp).padding(bottom = 12.dp))
-                OutlinedTextField(
-                    value = title, onValueChange = { title = it },
-                    label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    isError = title.isBlank(),
-                    supportingText = if (title.isBlank()) { { Text("Informe o nome do jogo") } } else null,
-                )
-                GameStatusFields(draft) { draft = it }
-                if (confirmDelete) {
-                    ErrorBox("Remover \"${game.title}\" do backlog?", Modifier.padding(top = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                if (game.score > 0) {
+                    Text(
+                        formatScore(game.score),
+                        fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Palette.scoreColor(game.score),
+                    )
                 }
             }
-        },
-        confirmButton = {
-            BsButton("Salvar", Bs.Primary, { onSave(draft.copy(title = title.trim())) }, enabled = title.isNotBlank())
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
-                    Text(if (confirmDelete) "Confirmar exclusão" else "Excluir", color = Bs.Danger)
-                }
-                TextButton(onClick = onDismiss) { Text("Cancelar", color = Bs.Secondary) }
-            }
-        },
-    )
-}
-
-@Composable
-fun GameStatusFields(game: Game, onChange: (Game) -> Unit) {
-    Text("Plataforma", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-    FlowRow(horizontalArrangement = SpacedRow) {
-        PLATFORMS.forEach { p ->
-            FilterChip(selected = game.platform == p, onClick = { onChange(game.copy(platform = p)) }, label = { Text(p) })
         }
-    }
-    LabeledCheckbox("Já joguei", game.played, { played ->
-        onChange(game.copy(played = played, platinumed = game.platinumed && played, score = if (played) game.score else 0.0))
-    })
-    if (game.played) {
-        Text("Nota: ${if (game.score > 0) formatScore(game.score) else "sem nota"}", fontSize = 13.sp)
-        androidx.compose.material3.Slider(
-            value = game.score.toFloat(),
-            onValueChange = { onChange(game.copy(score = (Math.round(it * 2) / 2.0))) },
-            valueRange = 0f..10f,
-            steps = 19,
-        )
-        LabeledCheckbox("🏆 Platinado (100%)", game.platinumed, { onChange(game.copy(platinumed = it)) })
-    } else {
-        Text("Marque \"Já joguei\" para dar nota ou marcar platina.", fontSize = 12.sp, color = Bs.Secondary)
+        Box(Modifier.fillMaxWidth().height(6.dp).background(colors.border))
     }
 }

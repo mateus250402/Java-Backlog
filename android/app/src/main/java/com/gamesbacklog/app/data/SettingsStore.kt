@@ -23,6 +23,14 @@ class SettingsStore(private val context: Context) {
         IgdbCredentials(it[clientIdKey].orEmpty(), it[clientSecretKey].orEmpty())
     }
 
+    private val themeKey = stringPreferencesKey("theme_mode")
+
+    val themeMode: Flow<String> = context.dataStore.data.map { it[themeKey] ?: "SYSTEM" }
+
+    suspend fun setThemeMode(mode: String) {
+        context.dataStore.edit { it[themeKey] = mode }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

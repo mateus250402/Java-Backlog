@@ -5,6 +5,8 @@ import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
 import com.gamesbacklog.core.IgdbException
 import com.gamesbacklog.core.IgdbQueries
+import com.gamesbacklog.core.ImportMerge
+import com.gamesbacklog.core.ImportPlan
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.Recommender
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +22,17 @@ class BacklogRepository(
 
     val games: Flow<List<Game>> = dao.observeAll().map { list -> list.map { it.toGame() } }
 
+    fun game(id: Long): Flow<Game?> = dao.observe(id).map { it?.toGame() }
+
     val credentials: Flow<IgdbCredentials> = settings.credentials
+
+    val themeMode: Flow<String> = settings.themeMode
+
+    suspend fun setThemeMode(mode: String) = settings.setThemeMode(mode)
 
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()
-        if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch na tela ⚙️ API.")
+        if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch em ⚙️ Ajustes.")
         val cached = client
         if (cached != null && cached.isConfigured) return cached
         return IgdbClient(creds.clientId, creds.clientSecret).also { client = it }
@@ -58,13 +66,22 @@ class BacklogRepository(
 
     suspend fun unignore(title: String) = dao.unignore(title)
 
+    suspend fun import(games: List<Game>, ignoredTitles: List<String>): ImportPlan = withContext(Dispatchers.IO) {
+        val plan = ImportMerge.plan(dao.all().map { it.toGame() }, games)
+        dao.insertAll(plan.toAdd.map { GameEntity.from(it) })
+        val alreadyIgnored = dao.ignoredTitles().map { it.lowercase() }.toSet()
+        ignoredTitles.distinct().filter { it.lowercase() !in alreadyIgnored }.forEach { dao.ignore(IgnoredEntity(title = it)) }
+        plan
+    }
+
     suspend fun recommendations(minYear: Int?, maxYear: Int?): RecommendationResult = withContext(Dispatchers.IO) {
         val client = igdb()
         val owned = dao.all().map { it.toGame() }
         val (genres, themes) = Recommender.preferences(owned)
         val preferred = client.query(IgdbQueries.preferred(genres, themes, minYear, maxYear))
         val trending = client.query(IgdbQueries.trending(minYear, maxYear))
-        Recommender.buildResult(owned, dao.ignoredTitles(), preferred, trending, genres, themes)
+        val acclaimed = runCatching { client.query(IgdbQueries.acclaimed(minYear, maxYear)) }.getOrDefault(emptyList())
+        Recommender.buildResult(owned, dao.ignoredTitles(), preferred, trending, genres, themes, acclaimed)
     }
 
     suspend fun refreshMetadata(): Int = withContext(Dispatchers.IO) {

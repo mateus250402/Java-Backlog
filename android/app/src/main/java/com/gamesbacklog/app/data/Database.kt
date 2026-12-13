@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gamesbacklog.core.Game
 import kotlinx.coroutines.flow.Flow
 
@@ -25,11 +27,12 @@ data class GameEntity(
     @ColumnInfo(name = "platinado") val platinumed: Boolean,
     val genres: String?,
     val themes: String?,
+    @ColumnInfo(name = "score_details") val scoreDetails: String? = null,
 ) {
-    fun toGame() = Game(id, title, coverUrl, score, platform, played, platinumed, genres, themes)
+    fun toGame() = Game(id, title, coverUrl, score, platform, played, platinumed, genres, themes, scoreDetails)
 
     companion object {
-        fun from(g: Game) = GameEntity(g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes)
+        fun from(g: Game) = GameEntity(g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes, g.scoreDetails)
     }
 }
 
@@ -44,11 +47,17 @@ interface GameDao {
     @Query("SELECT * FROM games ORDER BY id ASC")
     fun observeAll(): Flow<List<GameEntity>>
 
+    @Query("SELECT * FROM games WHERE id = :id")
+    fun observe(id: Long): Flow<GameEntity?>
+
     @Query("SELECT * FROM games ORDER BY id ASC")
     suspend fun all(): List<GameEntity>
 
     @Insert
     suspend fun insert(game: GameEntity): Long
+
+    @Insert
+    suspend fun insertAll(games: List<GameEntity>)
 
     @Update
     suspend fun update(game: GameEntity)
@@ -66,12 +75,20 @@ interface GameDao {
     suspend fun ignoredTitles(): List<String>
 }
 
-@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 1)
+@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 2)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN score_details TEXT")
+            }
+        }
     }
 }

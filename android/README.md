@@ -14,7 +14,12 @@ Tudo fica no aparelho (Room/SQLite). A única conexão externa é a API IGDB (vi
 
 1. Abra a pasta `android/` no Android Studio.
 2. Rode a configuração `app` num emulador ou celular.
-3. No app, toque em **⚙️ API** e informe o Client ID e o Client Secret da Twitch.
+3. No app, toque em **⚙️ Ajustes** e informe o Client ID e o Client Secret da Twitch.
+
+## Importar do PC
+
+Em **⚙️ Ajustes → Importar do PC**, escolha o `backlog.db` da versão desktop (fica em `~/.games-backlog/backlog.db`, ou `C:\Users\<você>\.games-backlog\backlog.db` no Windows).
+Se o banco tiver mais de uma conta, o app pergunta de qual importar. Jogos já existentes (mesmo título) são ignorados, e as recomendações ignoradas também vêm junto.
 
 Linha de comando:
 

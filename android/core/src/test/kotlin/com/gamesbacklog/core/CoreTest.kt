@@ -70,3 +70,59 @@ class CoreTest {
         assertTrue(q.contains("first_release_date >= 1261526400"))
     }
 }
+
+class ImportMergeTest {
+    @Test
+    fun skipsDuplicatesCaseInsensitive() {
+        val existing = listOf(Game(id = 1, title = "Hades"))
+        val incoming = listOf(
+            Game(id = 7, title = "hades "),
+            Game(id = 8, title = "Celeste"),
+            Game(id = 9, title = "Celeste"),
+            Game(id = 10, title = " "),
+        )
+        val plan = ImportMerge.plan(existing, incoming)
+        assertEquals(listOf("Celeste"), plan.toAdd.map { it.title })
+        assertEquals(0L, plan.toAdd.single().id)
+        assertEquals(2, plan.duplicates)
+    }
+}
+
+class DetailedScoreTest {
+    @Test
+    fun weightedAverageWithPenalty() {
+        var s = DetailedScore()
+        DetailedScore.CRITERIA.forEach { s = s.answer(it.id, 9.0) }
+        assertEquals(9.0, s.final)
+        assertEquals(6.0, s.copy(performance = Performance.SEVERE).final)
+        assertEquals(8.5, s.copy(performance = Performance.MINOR).final)
+    }
+
+    @Test
+    fun notApplicableRedistributesWeight() {
+        val s = DetailedScore()
+            .answer("gameplay", 10.0)
+            .answer("fun", 6.0)
+            .answer("story", null)
+        assertEquals(8.0, s.final)
+        assertTrue(!s.isComplete)
+    }
+
+    @Test
+    fun roundTripsSerialization() {
+        val s = DetailedScore().answer("gameplay", 7.5).answer("story", null).copy(performance = Performance.FREQUENT)
+        assertEquals(s, DetailedScore.parse(s.serialize()))
+        assertEquals(null, DetailedScore.parse(""))
+    }
+}
+
+class DrawTest {
+    @Test
+    fun drawPicksFromPool() {
+        val pool = listOf(Game(id = 1, title = "A"), Game(id = 2, title = "B"))
+        val winner = assertNotNull(Tournament.draw(pool) { it.last() })
+        assertEquals("B", winner.game.title)
+        assertTrue(winner.drawn)
+        assertEquals(null, Tournament.draw(emptyList()))
+    }
+}

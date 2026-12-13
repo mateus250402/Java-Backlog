@@ -1,51 +1,67 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.gamesbacklog.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.foundation.background
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
@@ -61,6 +77,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     val scope = rememberCoroutineScope()
     var minYear by rememberSaveable { mutableStateOf("") }
     var maxYear by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     val min = minYear.toIntOrNull()
     val max = maxYear.toIntOrNull()
@@ -75,45 +92,74 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         if (state.result == null && !state.loading) vm.load(null, null)
     }
 
-    fun ignore(game: GameResult, trending: Boolean) {
+    fun ignore(game: GameResult) {
         vm.ignore(game)
         scope.launch {
             val r = snackbar.showSnackbar("\"${game.name}\" não será mais recomendado", "Desfazer")
-            if (r == SnackbarResult.ActionPerformed) vm.unignore(game, trending)
+            if (r == SnackbarResult.ActionPerformed) vm.unignore(game)
         }
     }
 
+    val result = state.result
+    val tabs = listOf(
+        Triple(Icons.Rounded.LocalFireDepartment, "Em alta", result?.trending.orEmpty()),
+        Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
+        Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
+    )
+    val subtitles = listOf("Populares dos últimos anos", "Combinam com o que você mais curte", "Os mais bem avaliados de todos os tempos")
+    var tab by rememberSaveable { mutableIntStateOf(1) }
+
+    Column(Modifier.fillMaxSize()) {
+    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+        tabs.forEachIndexed { index, (icon, label, games) ->
+            Tab(
+                selected = tab == index,
+                onClick = { tab = index },
+                icon = { Icon(icon, null) },
+                text = { Text(if (result != null) "$label (${games.size})" else label, maxLines = 1) },
+            )
+        }
+    }
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f),
     ) {
         item {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Recomendações Personalizadas", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Bs.Dark, textAlign = TextAlign.Center)
+            Column {
                 Text(
-                    "Baseado nos gêneros e temas que você mais gosta e bem avalia no seu backlog.",
-                    color = Bs.Secondary, textAlign = TextAlign.Center,
+                    subtitles[tab] + if (tab == 1) ", com base nos gêneros e temas que você mais joga e melhor avalia." else ".",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(horizontalArrangement = SpacedRow) {
-                            YearField("Ano Mínimo", minYear, "Ex: 2010", { minYear = it }, Modifier.weight(1f))
-                            YearField("Ano Máximo", maxYear, "Ex: 2024", { maxYear = it }, Modifier.weight(1f))
-                        }
-                        yearError?.let { Text(it, color = Bs.Danger, fontSize = 12.sp) }
-                        FlowRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
-                            BsButton("🔍 Filtrar e Gerar", Bs.Primary, { vm.load(min, max) }, enabled = yearError == null && !state.loading)
-                            BsOutlineButton("Atualizar gêneros", Color(0xFFB8860B), { vm.refreshMetadata(min, max) })
-                        }
+                Row(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
+                    FilledTonalButton(onClick = { showFilters = !showFilters }) {
+                        Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                        Text(if (min != null || max != null) "  Período: ${min ?: "…"}–${max ?: "…"}" else "  Período", maxLines = 1)
+                    }
+                    OutlinedButton(onClick = { vm.refresh(min, max) }, enabled = !state.loading) {
+                        Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                        Text("  Novas sugestões")
                     }
                 }
-                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-                state.info?.let { Text(it, color = Bs.Success, modifier = Modifier.padding(top = 8.dp)) }
+                if (showFilters) {
+                    SectionCard(null, Modifier.padding(top = 8.dp)) {
+                        Row(horizontalArrangement = SpacedRow) {
+                            YearField("Ano mínimo", minYear, "2010", { minYear = it }, Modifier.weight(1f))
+                            YearField("Ano máximo", maxYear, "2024", { maxYear = it }, Modifier.weight(1f))
+                        }
+                        yearError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
+                        Button(
+                            onClick = { showFilters = false; vm.load(min, max) },
+                            enabled = yearError == null && !state.loading,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        ) { Text("Gerar recomendações") }
+                    }
+                }
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp).clip(CircleShape))
+                state.info?.let { Text(it, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp)) }
                 state.error?.let { error ->
-                    ErrorBox(error, Modifier.fillMaxWidth().padding(top = 12.dp))
-                    Row {
+                    MessageCard(error, Modifier.fillMaxWidth().padding(top = 12.dp)) {
                         if (error.contains("API")) TextButton(onClick = onOpenConfig) { Text("Configurar API") }
                         TextButton(onClick = { vm.load(min, max) }) { Text("Tentar novamente") }
                     }
@@ -121,30 +167,22 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             }
         }
 
-        val result = state.result
-        if (result != null && result.trending.isEmpty() && result.recommended.isEmpty() && !state.loading) {
+        if (result != null && result.isEmpty && !state.loading) {
             item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-                    Text("Ops! Não conseguimos gerar recomendações agora.", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(
-                        "Avalie alguns jogos no seu backlog ou toque em \"Atualizar gêneros\" para entendermos seu gosto.",
-                        color = Bs.Secondary, textAlign = TextAlign.Center,
-                    )
-                }
+                EmptyState(
+                    Icons.Rounded.AutoAwesome,
+                    "Ainda não conseguimos entender seu gosto",
+                    "Avalie alguns jogos e toque em \"Novas sugestões\".",
+                )
             }
         }
-        if (result != null && result.trending.isNotEmpty()) {
-            item { SectionTitle("🔥 Em Alta (Populares)", Bs.Danger) }
-            items(result.trending, key = { "t-" + it.name }) { game ->
-                RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game, true) })
-            }
+        if (result != null && !result.isEmpty && tabs[tab].third.isEmpty() && !state.loading) {
+            item { EmptyState(tabs[tab].first, "Nada nesta aba agora", "Toque em \"Novas sugestões\" ou ajuste o período.") }
         }
-        if (result != null && result.recommended.isNotEmpty()) {
-            item { SectionTitle("🎯 Recomendações para Você", Bs.Primary) }
-            items(result.recommended, key = { "r-" + it.name }) { game ->
-                RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game, false) })
-            }
+        items(tabs[tab].third, key = { "$tab-" + it.name }) { game ->
+            RecommendationCard(game, onAdd = { onAdd(game.name) }, onIgnore = { ignore(game) })
         }
+    }
     }
 }
 
@@ -162,44 +200,40 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
 }
 
 @Composable
-private fun SectionTitle(text: String, color: Color) {
-    Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.padding(top = 12.dp))
-}
-
-@Composable
 private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onIgnore: () -> Unit) {
     val uri = LocalUriHandler.current
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Adicionar ${game.name}", onClick = onAdd),
     ) {
         Row {
-            Cover(game.coverUrl, Modifier.width(110.dp).height(150.dp))
-            Column(Modifier.weight(1f).padding(12.dp)) {
+            Cover(game.coverUrl, Modifier.width(104.dp).aspectRatio(3f / 4f))
+            Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(game.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        game.year?.let { Text(it.toString(), fontSize = 12.sp, color = Bs.Secondary) }
+                    Column(Modifier.weight(1f).padding(top = 4.dp)) {
+                        Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    Box(
-                        Modifier.size(32.dp).clickable(onClickLabel = "Não recomendar", onClick = onIgnore),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", color = Bs.Secondary) }
+                    IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    game.genres.take(2).forEach { Pill(it, Bs.GenreBg, Bs.GenreFg) }
-                    game.themes.take(1).forEach { Pill(it, Bs.ThemeBg, Bs.ThemeFg) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                    game.genres.take(2).forEach { Pill(it, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) }
+                    game.themes.take(1).forEach { Pill(it, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) }
                 }
-                Row(horizontalArrangement = SpacedRow) {
-                    BsButton("➕ Adicionar", Bs.Success, onAdd)
-                    BsOutlineButton("▶ Review", Bs.Danger, {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onAdd) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                        Text(" Adicionar")
+                    }
+                    TextButton(onClick = {
                         uri.openUri("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(game.name + " game review"))
-                    })
+                    }) {
+                        Icon(Icons.Rounded.PlayCircleOutline, null, Modifier.size(18.dp))
+                        Text(" Review")
+                    }
                 }
             }
         }
     }
 }
-

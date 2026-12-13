@@ -49,6 +49,10 @@ object IgdbQueries {
         FIELDS + "where first_release_date > 1640995200 & total_rating_count > 10" +
             minDate(minYear) + maxDate(maxYear) + "; limit 100; sort total_rating_count desc;"
 
+    fun acclaimed(minYear: Int?, maxYear: Int?): String =
+        FIELDS + "where total_rating >= 85 & total_rating_count > 300" +
+            minDate(minYear) + maxDate(maxYear) + "; limit 100; sort total_rating desc;"
+
     private fun prefFilter(genreIds: List<String>, themeIds: List<String>): String = when {
         genreIds.isNotEmpty() && themeIds.isNotEmpty() ->
             " & (genres = (${genreIds.joinToString(",")}) | themes = (${themeIds.joinToString(",")}))"

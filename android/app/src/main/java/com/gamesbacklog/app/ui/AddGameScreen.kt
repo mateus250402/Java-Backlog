@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.gamesbacklog.app.ui
 
@@ -7,32 +7,43 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,12 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
@@ -80,32 +92,36 @@ fun AddGameScreen(
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Adicionar Jogo", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Bs.Dark)
-                Text("Busque pelo nome e toque no jogo certo.", color = Bs.Secondary)
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = SpacedRow) {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = vm::onQueryChange,
-                        placeholder = { Text("Ex: Hollow Knight") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); vm.search() }),
-                        modifier = Modifier.weight(1f),
-                    )
-                    BsButton("🔍", Bs.Primary, { focus.clearFocus(); vm.search() }, enabled = state.query.isNotBlank() && !state.loading)
-                }
-                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+            Column(Modifier.padding(top = 4.dp)) {
+                TextField(
+                    value = state.query,
+                    onValueChange = vm::onQueryChange,
+                    placeholder = { Text("Buscar na IGDB, ex: Hollow Knight") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = if (state.query.isNotEmpty()) {
+                        { IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Clear, "Limpar") } }
+                    } else null,
+                    singleLine = true,
+                    shape = CircleShape,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); vm.search() }),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp).clip(CircleShape))
                 state.error?.let { error ->
-                    ErrorBox(error, Modifier.fillMaxWidth().padding(top = 8.dp))
-                    FlowRow(horizontalArrangement = SpacedRow) {
+                    MessageCard(error, Modifier.fillMaxWidth().padding(top = 12.dp)) {
                         if (error.contains("API")) TextButton(onClick = onOpenConfig) { Text("Configurar API") }
                         TextButton(onClick = { vm.search() }) { Text("Tentar novamente") }
                     }
@@ -113,14 +129,19 @@ fun AddGameScreen(
                 val results = state.results
                 if (results != null && !state.loading) {
                     Text(
-                        if (results.isEmpty()) "Nenhum resultado para \"${state.query}\"." else "${results.size} resultado(s)",
-                        color = Bs.Secondary, modifier = Modifier.padding(top = 8.dp),
+                        if (results.isEmpty()) "Nenhum resultado para \"${state.query}\"." else "${results.size} resultado(s). Toque para adicionar.",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
                 if (state.query.isNotBlank() && (results?.isEmpty() == true || state.error != null)) {
                     TextButton(onClick = { confirming = Game(title = state.query.trim()) }) {
                         Text("Adicionar \"${state.query.trim()}\" sem capa")
                     }
+                }
+                if (results == null && !state.loading && state.error == null) {
+                    EmptyState(Icons.Rounded.TravelExplore, "Encontre seu próximo jogo", "Digite o nome: a busca começa sozinha a partir de 3 letras.")
                 }
             }
         }
@@ -133,7 +154,7 @@ fun AddGameScreen(
     }
 
     confirming?.let { game ->
-        ConfirmDialog(
+        AddSheet(
             initial = game,
             onDismiss = { confirming = null },
             onConfirm = { final ->
@@ -153,43 +174,48 @@ fun AddGameScreen(
 @Composable
 private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White),
-        border = BorderStroke(1.dp, Bs.Border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().alpha(if (alreadyOwned) 0.6f else 1f).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        modifier = Modifier.fillMaxWidth().alpha(if (alreadyOwned) 0.55f else 1f).clickable(onClick = onClick),
     ) {
         Box {
-            Cover(result.coverUrl, Modifier.fillMaxWidth().height(190.dp))
+            Cover(result.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             if (alreadyOwned) {
-                Pill("✓ No backlog", Bs.Success, androidx.compose.ui.graphics.Color.White)
+                Pill("No backlog", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(8.dp))
             }
         }
-        Column(Modifier.padding(10.dp)) {
-            Text(result.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            result.year?.let { Text(it.toString(), fontSize = 12.sp, color = Bs.Secondary) }
-            if (result.platforms.isNotEmpty()) {
-                Text(result.platforms.joinToString(", "), fontSize = 11.sp, color = Bs.Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        Column(Modifier.padding(12.dp)) {
+            Text(result.name, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(result.year?.toString() ?: "Ano desconhecido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun ConfirmDialog(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
+private fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit) {
     var game by remember { mutableStateOf(initial) }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(initial.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (!initial.coverUrl.isNullOrBlank()) Cover(initial.coverUrl, Modifier.fillMaxWidth().height(160.dp))
-                GameStatusFields(game) { game = it }
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(initial.coverUrl, Modifier.width(72.dp).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small))
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("Adicionar ao backlog", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
-        },
-        confirmButton = { BsButton("Adicionar ao Backlog", Bs.Success, { onConfirm(game) }) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Bs.Secondary) } },
-    )
+            GameEditor(game) { game = it }
+            Button(onClick = { onConfirm(game) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Adicionar") }
+        }
+    }
 }
 
 private fun guessPlatform(result: GameResult): String {
