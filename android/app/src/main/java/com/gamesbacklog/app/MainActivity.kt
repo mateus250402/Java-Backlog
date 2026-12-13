@@ -212,14 +212,14 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
                 AddGameScreen(
                     initialName = entry.arguments?.getString("name").orEmpty(),
                     fromRecommendation = entry.arguments?.getBoolean("fromRecommendation") ?: false,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.switchTab(Routes.RECOMMEND) },
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
                     onOpenConfig = { nav.navigate(Routes.CONFIG) },
                 )
             }
             composable(Routes.RECOMMEND) {
                 RecommendationScreen(
-                    onAdd = { name -> nav.navigate(Routes.add(name, fromRecommendation = true)) },
+                    onAdd = { name -> nav.openAdd(name, fromRecommendation = true) },
                     onOpenConfig = { nav.navigate(Routes.CONFIG) },
                 )
             }
@@ -233,8 +233,8 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode) {
     }
 }
 
-private fun NavHostController.openAdd(name: String) {
-    navigate(Routes.add(name)) {
+private fun NavHostController.openAdd(name: String, fromRecommendation: Boolean = false) {
+    navigate(Routes.add(name, fromRecommendation)) {
         popUpTo(graph.findStartDestination().id)
         launchSingleTop = true
     }
