@@ -2,6 +2,27 @@ package com.gamesbacklog.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.random.Random
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +86,16 @@ fun TournamentScreen(onBacklog: () -> Unit, onAdd: () -> Unit) {
     when (val s = state) {
         null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, vm::draw, onAdd)
         is TournamentState.Battle -> Battle(s, vm::vote, vm::reset)
-        is TournamentState.Winner -> Winner(s.game, s.drawn, onBacklog, vm::reset, vm::draw)
+        is TournamentState.Winner -> {
+            var revealed by remember(s.drawId, s.game.id) { mutableStateOf(!s.drawn) }
+            if (revealed) {
+                Winner(s.game, s.drawn, onBacklog, vm::reset, vm::draw)
+            } else {
+                val all = candidates.orEmpty()
+                val pool = all.filter { it.id in selected }.ifEmpty { all }
+                DrawSpin(pool, s.game) { revealed = true }
+            }
+        }
     }
 }
 
@@ -197,7 +227,99 @@ private fun BattleCard(game: Game, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
+private fun DrawSpin(pool: List<Game>, winner: Game, onDone: () -> Unit) {
+    var shown by remember(winner) { mutableStateOf(pool.randomOrNull() ?: winner) }
+    LaunchedEffect(winner) {
+        val steps = 26
+        for (i in 0 until steps) {
+            val t = i / steps.toFloat()
+            delay((45 + 420 * t * t * t).toLong())
+            val options = pool.filter { it.id != shown.id }
+            shown = if (i == steps - 1 || options.isEmpty()) winner else options.random()
+        }
+        delay(450)
+        onDone()
+    }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("🎲 Sorteando...", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(20.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+            border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
+            modifier = Modifier.fillMaxWidth(0.62f),
+        ) {
+            AnimatedContent(
+                targetState = shown,
+                transitionSpec = {
+                    (slideInVertically { -it / 2 } + fadeIn(tween(90))) togetherWith (slideOutVertically { it / 2 } + fadeOut(tween(90)))
+                },
+                label = "spin",
+            ) { game ->
+                Column {
+                    Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+                    Text(
+                        game.title,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Confetti(modifier: Modifier = Modifier) {
+    val colors = listOf(
+        MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.secondary, Palette.PlatinumGradient[1], androidx.compose.ui.graphics.Color(0xFFF28B82),
+    )
+    val particles = remember {
+        List(70) {
+            val angle = Random.nextDouble(-Math.PI * 0.95, -Math.PI * 0.05)
+            val speed = Random.nextDouble(0.55, 1.25)
+            floatArrayOf(
+                (kotlin.math.cos(angle) * speed).toFloat(),
+                (kotlin.math.sin(angle) * speed).toFloat(),
+                Random.nextFloat() * 360f,
+                Random.nextInt(5).toFloat(),
+                Random.nextFloat() * 0.5f + 0.5f,
+            )
+        }
+    }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(2200, easing = LinearEasing)) }
+    Canvas(modifier) {
+        val t = progress.value
+        if (t >= 1f) return@Canvas
+        val origin = Offset(size.width / 2, size.height * 0.35f)
+        val scale = size.minDimension * 0.9f
+        particles.forEach { p ->
+            val x = origin.x + p[0] * scale * t
+            val y = origin.y + p[1] * scale * t + 1.4f * scale * t * t
+            rotate(p[2] + 720f * t * p[4], Offset(x, y)) {
+                drawRect(
+                    colors[p[3].toInt()].copy(alpha = 1f - t),
+                    topLeft = Offset(x - 6f, y - 3f),
+                    size = Size(12f * p[4] + 6f, 6f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () -> Unit, onDrawAgain: () -> Unit) {
+    val pop = remember(game.id) { Animatable(0.6f) }
+    LaunchedEffect(game.id) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -208,7 +330,7 @@ private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () 
             border = BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
-            modifier = Modifier.fillMaxWidth(0.75f),
+            modifier = Modifier.fillMaxWidth(0.75f).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         ) {
             Cover(game.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -224,5 +346,7 @@ private fun Winner(game: Game, drawn: Boolean, onBacklog: () -> Unit, onNew: () 
             if (drawn) OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("Voltar à seleção") }
             TextButton(onClick = onBacklog, modifier = Modifier.fillMaxWidth()) { Text("Ver backlog") }
         }
+    }
+    key(game.id) { Confetti(Modifier.fillMaxSize()) }
     }
 }

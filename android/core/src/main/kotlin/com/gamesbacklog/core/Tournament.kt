@@ -10,7 +10,7 @@ sealed interface TournamentState {
         val progress: Float get() = if (total > 0) (total - remaining.size - 1).toFloat() / total else 0f
     }
 
-    data class Winner(val game: Game, val drawn: Boolean = false) : TournamentState
+    data class Winner(val game: Game, val drawn: Boolean = false, val drawId: Long = 0) : TournamentState
 }
 
 object Tournament {

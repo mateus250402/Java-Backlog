@@ -162,7 +162,7 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
     fun draw() {
         val all = candidates.value.orEmpty()
         val pool = all.filter { it.id in selected.value }.ifEmpty { all }
-        state.value = Tournament.draw(pool)
+        state.value = Tournament.draw(pool)?.copy(drawId = System.nanoTime())
     }
 
     fun vote(winner: Game) {

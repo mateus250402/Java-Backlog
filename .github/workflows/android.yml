@@ -7,6 +7,9 @@ on:
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +27,24 @@ jobs:
         run: ./gradlew :core:test --no-daemon
       - name: Build APK
         run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk games-backlog.apk
       - uses: actions/upload-artifact@v4
         with:
           name: games-backlog-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/games-backlog.apk
+      - name: Publish APK release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name == 'main' && 'android-latest' || 'android-preview' }}
+          TITLE: ${{ github.ref_name == 'main' && 'App Android (main)' || 'App Android (prévia)' }}
+          PRERELEASE: ${{ github.ref_name == 'main' && 'false' || 'true' }}
+        run: |
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          flags=""
+          if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; else flags="--latest"; fi
+          gh release create "$TAG" games-backlog.apk $flags \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes "Build de ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Baixe o games-backlog.apk e instale por cima da versão atual."
