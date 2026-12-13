@@ -10,7 +10,7 @@ import com.gamesbacklog.app.data.AppDatabase
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
-import com.gamesbacklog.app.widget.BacklogWidget
+import com.gamesbacklog.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -34,7 +34,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         repository = BacklogRepository(AppDatabase.create(this).gameDao(), SettingsStore(this))
         appScope.launch {
             repository.games.drop(1).debounce(1_000).collect {
-                runCatching { BacklogWidget.refresh(this@BacklogApp) }
+                runCatching { Widgets.refreshAll(this@BacklogApp) }
             }
         }
     }
