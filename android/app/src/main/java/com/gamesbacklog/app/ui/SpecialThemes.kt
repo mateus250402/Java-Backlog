@@ -28,8 +28,8 @@ enum class SpecialTheme(
     GOTY_2016(2016, "Overwatch", "Laranja heroico e céu claro", false,
         Color(0xFFF3F4F6), Color(0xFFE5850A), Color(0xFF4D4E53), Color(0xFF2F80D1), Color(0xFF26272B)),
     // Sheikah blue tech, Hyrule field greens, Guardian orange, old parchment maps.
-    GOTY_2017(2017, "Zelda: Breath of the Wild", "Pergaminho, azul Sheikah e campos", false,
-        Color(0xFFF1EAD7), Color(0xFF1E8FB0), Color(0xFF5B7F3A), Color(0xFFD9731F), Color(0xFF2D2A22)),
+    GOTY_2017(2017, "Zelda: Breath of the Wild", "Campos de Hyrule e azul Sheikah", false,
+        Color(0xFFEAF0DA), Color(0xFF4A8A34), Color(0xFF1E8FB0), Color(0xFFD9731F), Color(0xFF233021)),
     // Logo frost grey (#CCCFD8) and blood red (#981B19), Leviathan ice blue.
     GOTY_2018(2018, "God of War", "Gelo nórdico e vermelho espartano", true,
         Color(0xFF0F1418), Color(0xFFD0D6E0), Color(0xFFC2312E), Color(0xFF7FB6D9), Color(0xFFE3E6EB)),
@@ -58,13 +58,23 @@ enum class SpecialTheme(
     GOTY_2026(2026, "GTA VI", "Neon, pôr do sol e mar turquesa", true,
         Color(0xFF150D20), Color(0xFFFF5FA8), Color(0xFFFF9A3D), Color(0xFF2ECFCF), Color(0xFFF3E9F5));
 
-    /** Platform accents inside the theme, so cards keep telling platforms apart. */
-    fun platformAccent(platform: String): Color = when (platform) {
-        "PlayStation" -> primary
-        "Xbox" -> secondary
-        "Nintendo" -> tertiary
-        else -> lerp(text, background, 0.35f)
-    }
+    /** The game's signature color, used on every card when cards follow the theme. */
+    val cardAccent: Color
+        get() = when (this) {
+            GOTY_2014 -> primary // Breach green
+            GOTY_2015 -> secondary // Witcher red
+            GOTY_2016 -> primary // Overwatch orange
+            GOTY_2017 -> primary // Hyrule green
+            GOTY_2018 -> secondary // Spartan red
+            GOTY_2019 -> primary // shinobi red
+            GOTY_2020 -> primary // overgrown green
+            GOTY_2021 -> primary // romance pink
+            GOTY_2022 -> primary // Erdtree gold
+            GOTY_2023 -> secondary // illithid purple
+            GOTY_2024 -> primary // PlayStation blue
+            GOTY_2025 -> secondary // petal red
+            GOTY_2026 -> primary // neon pink
+        }
 
     val colorScheme: ColorScheme by lazy { if (dark) darkScheme() else lightScheme() }
 

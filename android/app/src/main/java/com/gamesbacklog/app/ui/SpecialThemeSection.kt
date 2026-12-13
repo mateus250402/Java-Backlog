@@ -53,7 +53,7 @@ fun SpecialThemeSection() {
         headlineContent = { Text("Cards com as cores do tema") },
         supportingContent = {
             Text(
-                if (current == null) "Escolha um tema especial para usar." else "Desligado: cada card mantém a cor da plataforma.",
+                if (current == null) "Escolha um tema especial para usar." else "Ligado: todos os cards na cor marcante do jogo. Desligado: cor da plataforma.",
             )
         },
         trailingContent = {

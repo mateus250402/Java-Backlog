@@ -107,7 +107,7 @@ object Palette {
 fun platformColors(platform: String, played: Boolean, platinumed: Boolean): PlatformColors {
     val dark = LocalDarkTheme.current
     LocalCardTheme.current?.let { t ->
-        val accent = t.platformAccent(platform)
+        val accent = t.cardAccent
         if (!played) {
             return PlatformColors(androidx.compose.ui.graphics.lerp(t.background, t.text, if (dark) 0.08f else 0.06f), androidx.compose.ui.graphics.lerp(t.background, t.text, 0.35f))
         }
