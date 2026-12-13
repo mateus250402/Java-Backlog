@@ -84,6 +84,8 @@ fun SpecialThemeSection() {
         SpecialTheme.entries.reversed().forEach { theme ->
             ThemeTile(
                 title = "GOTY ${theme.year}",
+                font = theme.fontFamily,
+                icon = theme.icon,
                 subtitle = theme.game,
                 background = theme.background,
                 dots = listOf(theme.primary, theme.secondary, theme.tertiary),
@@ -104,6 +106,8 @@ private fun ThemeTile(
     dark: Boolean,
     selected: Boolean,
     modifier: Modifier,
+    font: androidx.compose.ui.text.font.FontFamily? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val text = if (dark) Color(0xFFE8E6E3) else Color(0xFF1A1C23)
@@ -123,9 +127,10 @@ private fun ThemeTile(
                 }
                 Spacer(Modifier.weight(1f))
                 if (selected) Icon(Icons.Rounded.CheckCircle, "Selecionado", tint = dots.first(), modifier = Modifier.size(20.dp))
+                else icon?.let { Icon(it, null, tint = dots.first(), modifier = Modifier.size(20.dp)) }
             }
             Spacer(Modifier.height(10.dp))
-            Text(title, color = text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(title, color = text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, fontFamily = font ?: MaterialTheme.typography.titleSmall.fontFamily)
             Text(
                 subtitle, color = text.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium,
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
