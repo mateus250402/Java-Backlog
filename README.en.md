@@ -42,16 +42,19 @@
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/android/backlog.jpg" alt="Backlog" width="200">
-  <img src="screenshots/android/backlog-grade.jpg" alt="Backlog grid" width="200">
-  <img src="screenshots/android/detalhes.jpg" alt="Game details" width="200">
-  <img src="screenshots/android/nota-detalhada.jpg" alt="Detailed score" width="200">
+  <img src="screenshots/android/backlog.jpg" alt="Backlog" width="250">
+  <img src="screenshots/android/backlog-grade.jpg" alt="Backlog grid" width="250">
+  <img src="screenshots/android/detalhes.jpg" alt="Game details" width="250">
 </p>
 <p align="center">
-  <img src="screenshots/android/adicionar.jpg" alt="Add game" width="200">
-  <img src="screenshots/android/para-voce.jpg" alt="For you" width="200">
-  <img src="screenshots/android/torneio.jpg" alt="Tournament" width="200">
-  <img src="screenshots/android/sorteio.jpg" alt="Random pick" width="200">
+  <img src="screenshots/android/nota-detalhada.jpg" alt="Detailed score" width="250">
+  <img src="screenshots/android/adicionar.jpg" alt="Add game" width="250">
+  <img src="screenshots/android/para-voce.jpg" alt="For you" width="250">
+</p>
+<p align="center">
+  <img src="screenshots/android/torneio.jpg" alt="Tournament" width="250">
+  <img src="screenshots/android/sorteio.jpg" alt="Random pick" width="250">
+  <img src="screenshots/android/estatisticas.jpg" alt="Stats" width="250">
 </p>
 
 ---
@@ -96,6 +99,12 @@ Everything is stored on the phone. The only external connection is the IGDB API,
 ## GOTY themes
 
 Each theme changes colors, font and icons, and adds effects to the cards.
+
+<p align="center">
+  <img src="screenshots/android/temas-especiais.jpg" alt="Picking a special theme" width="250">
+  <img src="screenshots/android/goty-2026.jpg" alt="Backlog with the GOTY 2026 theme" width="250">
+  <img src="screenshots/android/goty-2026-grade.jpg" alt="Grid with the GOTY 2026 theme" width="250">
+</p>
 
 | Year | Inspired by | Palette |
 |------|-------------|---------|
