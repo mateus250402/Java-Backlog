@@ -84,6 +84,7 @@ fun BacklogScreen(
     val filter by vm.filter.collectAsState()
     val collections by vm.collections.collectAsState()
     var pickingFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.gamesbacklog.core.GameCollection?>(null) }
+    var creatingCollection by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val selectedCollection = collections.firstOrNull { it.id == filter.collection }
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -118,13 +119,24 @@ fun BacklogScreen(
                     PlayingCard(game) { onOpenGame(game.id) }
                 }
             }
-            item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
-            item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
+                Filters(filter, vm::updateFilter) {
+                    CollectionFilterChip(
+                        collections = collections,
+                        selected = filter.collection,
+                        onSelect = { id -> vm.updateFilter { it.copy(collection = id) } },
+                        onNew = { creatingCollection = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (selectedCollection != null || creatingCollection) item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
                 CollectionBar(
                     collections = collections,
                     allGames = all.orEmpty(),
                     selected = filter.collection,
-                    onSelect = { id -> vm.updateFilter { it.copy(collection = id) } },
+                    creating = creatingCollection,
+                    onCreatingChange = { creatingCollection = it },
                     onCreate = vm::createCollection,
                     onRename = vm::renameCollection,
                     onDelete = vm::deleteCollection,
@@ -250,7 +262,11 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 }
 
 @Composable
-private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFilter) -> Unit) {
+private fun Filters(
+    filter: BacklogFilter,
+    update: ((BacklogFilter) -> BacklogFilter) -> Unit,
+    collectionChip: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
     Column {
         TextField(
             value = filter.search,
@@ -322,7 +338,8 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                 active = filter.length != null,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(2f))
+            collectionChip()
+            Spacer(Modifier.weight(1f))
         }
     }
 }

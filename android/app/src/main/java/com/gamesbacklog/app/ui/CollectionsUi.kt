@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -65,40 +66,67 @@ import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.ShareLink
 
-/** Collection chips under the backlog filters; the selected one shows its actions. */
+/** "Coleção" dropdown beside the other backlog filters: pick a collection or create one. */
+@Composable
+fun CollectionFilterChip(
+    collections: List<GameCollection>,
+    selected: Long?,
+    onSelect: (Long?) -> Unit,
+    onNew: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = collections.firstOrNull { it.id == selected }
+    Box(modifier) {
+        FilterChip(
+            selected = current != null,
+            onClick = { expanded = true },
+            label = { Text(current?.name ?: "Coleção", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Todas as coleções") },
+                onClick = { onSelect(null); expanded = false },
+                trailingIcon = if (current == null) { { Icon(Icons.Rounded.Check, null) } } else null,
+            )
+            collections.forEach { c ->
+                DropdownMenuItem(
+                    text = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = { onSelect(c.id); expanded = false },
+                    trailingIcon = if (c.id == selected) { { Icon(Icons.Rounded.Check, null) } } else null,
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Nova coleção") },
+                leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                onClick = { expanded = false; onNew() },
+            )
+        }
+    }
+}
+
+/** Under the filters while a collection is selected: its count and actions, plus the collection dialogs. */
 @Composable
 fun CollectionBar(
     collections: List<GameCollection>,
     allGames: List<Game>,
     selected: Long?,
-    onSelect: (Long?) -> Unit,
+    creating: Boolean,
+    onCreatingChange: (Boolean) -> Unit,
     onCreate: (String) -> Unit,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
     onSetGames: (Long, Set<Long>) -> Unit,
 ) {
-    var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<GameCollection?>(null) }
     var deleting by remember { mutableStateOf<GameCollection?>(null) }
     var editing by remember { mutableStateOf<GameCollection?>(null) }
     val current = collections.firstOrNull { it.id == selected }
 
     Column(Modifier.fillMaxWidth()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            collections.forEach { c ->
-                FilterChip(
-                    selected = c.id == selected,
-                    onClick = { onSelect(if (c.id == selected) null else c.id) },
-                    label = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = if (c.id == selected) { { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-                )
-            }
-            AssistChip(
-                onClick = { creating = true },
-                label = { Text(if (collections.isEmpty()) "Nova coleção" else "Nova") },
-                leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(FilterChipDefaults.IconSize)) },
-            )
-        }
         if (current != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -118,8 +146,8 @@ fun CollectionBar(
     }
 
     if (creating) {
-        CollectionNameDialog("Nova coleção", "", collections, null, onDismiss = { creating = false }) {
-            creating = false
+        CollectionNameDialog("Nova coleção", "", collections, null, onDismiss = { onCreatingChange(false) }) {
+            onCreatingChange(false)
             onCreate(it)
         }
     }
