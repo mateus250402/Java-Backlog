@@ -10,6 +10,7 @@ data class Backup(
     val exportedAt: Long = 0,
     val games: List<Game> = emptyList(),
     val ignored: List<String> = emptyList(),
+    val collections: List<BackupCollection> = emptyList(),
     /** Play sessions ("joguei hoje"), by game title. Missing in backups made before this existed. */
     val sessions: List<BackupSession> = emptyList(),
 ) {
