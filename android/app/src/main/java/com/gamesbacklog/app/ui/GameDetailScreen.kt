@@ -242,7 +242,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     }
 
     if (showSessionSheet) {
-        SessionSheet(gameId = id, onDismiss = { showSessionSheet = false }, onConfirm = logSession)
+        SessionSheet(gameId = id, onDismiss = { showSessionSheet = false }, onConfirm = logSession, lockGame = true)
     }
 
     if (confirmDelete) {
