@@ -160,7 +160,7 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     val mood = MutableStateFlow<Mood?>(null)
 
-    val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) } }
+    val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) { g -> g.timeToBeat } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
@@ -170,7 +170,7 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     fun selectMood(m: Mood?) {
         mood.value = m
-        val visible = Mood.filter(queue.value.orEmpty(), m).map { it.id }.toSet()
+        val visible = Mood.filter(queue.value.orEmpty(), m) { it.timeToBeat }.map { it.id }.toSet()
         selected.update { it intersect visible }
     }
 
