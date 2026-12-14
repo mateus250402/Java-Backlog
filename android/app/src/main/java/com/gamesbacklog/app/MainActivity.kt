@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -225,6 +226,16 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         }
                     },
                     actions = {
+                        if (current == Routes.BACKLOG) {
+                            val upcoming = com.gamesbacklog.app.ui.rememberUpcoming().orEmpty()
+                            IconButton(onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } }) {
+                                androidx.compose.material3.BadgedBox(badge = {
+                                    if (upcoming.isNotEmpty()) androidx.compose.material3.Badge { Text("${upcoming.size}") }
+                                }) {
+                                    Icon(Icons.Rounded.Event, "Aguardados")
+                                }
+                            }
+                        }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
                             IconButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
                                 Icon(Icons.Rounded.Settings, "Ajustes")

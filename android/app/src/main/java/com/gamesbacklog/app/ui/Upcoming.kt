@@ -113,7 +113,7 @@ fun UpcomingScreen(onOpenGame: (Long) -> Unit) {
         upcoming.isEmpty() -> EmptyState(
             Icons.Rounded.Event,
             "Nenhum jogo aguardado",
-            "Jogos do backlog que ainda não lançaram aparecem aqui, com a contagem regressiva.",
+            "Jogos do backlog que ainda não lançaram aparecem aqui, com a contagem regressiva e um aviso no dia. A data vem do IGDB: adicione um jogo anunciado (pela busca) para acompanhar.",
         ) {}
         else -> LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
