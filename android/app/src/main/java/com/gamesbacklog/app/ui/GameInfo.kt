@@ -14,6 +14,10 @@ import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -74,12 +78,74 @@ fun GameInfoCard(info: GameResult) {
     }
 }
 
-/** Release date and critic/player scores. */
+/** Release date, critic/player scores and time to beat, as a 2x2 grid of tiles. */
 @Composable
-fun GameRatingsCard(info: GameResult, extra: @Composable () -> Unit = {}) {
-    SectionCard("Notas") {
-        RatingsRow(info)
-        extra()
+fun GameRatingsCard(info: GameResult?, timeToBeat: Double? = null) {
+    val ttb = timeToBeat?.takeIf { it > 0.0 }
+    if (info == null && ttb == null) return
+    SectionCard("Em números") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(Icons.Rounded.Event, "Lançamento", info?.releaseDate?.let(::formatReleaseDate) ?: "–", null, Modifier.weight(1f))
+                StatTile(
+                    Icons.Rounded.Schedule,
+                    "Para zerar",
+                    ttb?.let { "~" + formatHours(Math.round(it).toDouble().coerceAtLeast(1.0)) } ?: "–",
+                    if (ttb != null) "história principal" else "sem dados",
+                    Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(
+                    Icons.Rounded.Newspaper,
+                    "Crítica",
+                    info?.criticRating?.let(::formatRating) ?: "–",
+                    info?.criticCount?.let { "$it análises" },
+                    Modifier.weight(1f),
+                    info?.criticRating,
+                )
+                StatTile(
+                    Icons.Rounded.Groups,
+                    "Jogadores",
+                    info?.userRating?.let(::formatRating) ?: "–",
+                    info?.userCount?.let { "$it votos" },
+                    Modifier.weight(1f),
+                    info?.userRating,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    caption: String?,
+    modifier: Modifier,
+    rating: Double? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = rating?.let { Palette.scoreColor(it / 10) } ?: scheme.primary
+    androidx.compose.material3.Surface(color = scheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium, modifier = modifier) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, Modifier.size(20.dp), tint = accent) }
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (rating != null) accent else scheme.onSurface,
+                    maxLines = 1,
+                )
+                caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
     }
 }
 

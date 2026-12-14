@@ -142,7 +142,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         SectionCard("Tempo de jogo") { PlayingProgress(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
                         info?.let { GameAboutCard(it) }
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                     }
                     game.played -> {
                         ScoreCard(game, update)
@@ -152,11 +152,12 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             ProgressFields(game, update)
                         }
                         GameSessionsCard(game) { showSessionSheet = true }
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                         info?.let { GameAboutCard(it) }
                     }
                     awaited -> {
                         ReleaseBanner(igdbId)
+                        GameRatingsCard(info, game.timeToBeat)
                         GameAboutCard(info) {
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ReviewButton(game.title, Modifier.weight(1f), trailer = true)
@@ -165,8 +166,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         }
                     }
                     else -> {
-                        TimeToBeatLine(game)
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                         GameAboutCard(info) {
                             ReviewButton(game.title, Modifier.fillMaxWidth().padding(top = 8.dp))
                         }

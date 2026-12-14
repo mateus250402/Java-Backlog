@@ -189,7 +189,7 @@ fun SharedGameScreen(
                         TextButton(onClick = { vm.load() }) { Text("Tentar novamente") }
                     }
                 }
-                info?.let { GameRatingsCard(it) }
+                GameRatingsCard(info, s.timeToBeat)
                 GameAboutCard(info) {
                     ReviewButton(name, Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
