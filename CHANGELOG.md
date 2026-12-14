@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.346 (14/12/2026)
+- Tempo para zerar também ao adicionar um jogo (pesquisa e sugestões)
+- Cards do backlog mostram um relógio ao lado das horas para zerar
+
 ## 1.3.343 (14/12/2026)
 - CI: builds de main em fila para não publicar APK antigo
 
