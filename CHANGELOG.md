@@ -4,6 +4,14 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.324 (14/12/2026)
+- Detalhes do jogo mudam conforme o status: o que você mais usa fica no topo
+- Jogando: barra de progresso com quanto falta e sessões logo no início
+- Finalizado: sua nota primeiro, depois o resumo da campanha
+- Quero jogar: novo botão "Começar a jogar"
+- Aguardado: lançamento no topo e botão de trailer
+- Plataforma e status agora ficam no fim da tela
+
 ## 1.3.321 (14/12/2026)
 - Aguardados: atalho fixo na barra do backlog
 
