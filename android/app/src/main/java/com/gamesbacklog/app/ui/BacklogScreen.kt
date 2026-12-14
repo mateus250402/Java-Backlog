@@ -50,6 +50,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,6 +74,9 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
     val games by vm.games.collectAsState()
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
+    val collections by vm.collections.collectAsState()
+    var pickingFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.gamesbacklog.core.GameCollection?>(null) }
+    val selectedCollection = collections.firstOrNull { it.id == filter.collection }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Download every cover once so the backlog works offline.
@@ -80,6 +84,13 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
         val loader = coil3.SingletonImageLoader.get(context)
         all.orEmpty().mapNotNull { coverUrl(it.coverUrl, hiRes = false) }.forEach { url ->
             loader.enqueue(coil3.request.ImageRequest.Builder(context).data(url).build())
+        }
+    }
+
+    pickingFor?.let { c ->
+        CollectionGamesDialog(c, all.orEmpty(), onDismiss = { pickingFor = null }) { ids ->
+            pickingFor = null
+            vm.setCollectionGames(c.id, ids)
         }
     }
 
@@ -100,6 +111,18 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
+            item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
+                CollectionBar(
+                    collections = collections,
+                    allGames = all.orEmpty(),
+                    selected = filter.collection,
+                    onSelect = { id -> vm.updateFilter { it.copy(collection = id) } },
+                    onCreate = vm::createCollection,
+                    onRename = vm::renameCollection,
+                    onDelete = vm::deleteCollection,
+                    onSetGames = vm::setCollectionGames,
+                )
+            }
         }
 
         val list = games.orEmpty()
@@ -112,6 +135,11 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                         Icon(Icons.Rounded.Download, null, Modifier.padding(end = 6.dp))
                         Text("Importar")
                     }
+                }
+            }
+            list.isEmpty() && selectedCollection != null && selectedCollection.gameIds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(Icons.Rounded.SportsEsports, "Coleção vazia", "Escolha jogos do seu backlog para \"${selectedCollection.name}\".") {
+                    Button(onClick = { pickingFor = selectedCollection }) { Text("Escolher jogos") }
                 }
             }
             list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {

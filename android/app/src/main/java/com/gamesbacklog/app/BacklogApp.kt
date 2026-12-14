@@ -34,7 +34,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
-        repository = BacklogRepository(AppDatabase.create(this).gameDao(), SettingsStore(this))
+        repository = AppDatabase.create(this).let { db -> BacklogRepository(db.gameDao(), SettingsStore(this), db.collectionDao()) }
         appScope.launch {
             repository.games.drop(1).debounce(1_000).collect {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }

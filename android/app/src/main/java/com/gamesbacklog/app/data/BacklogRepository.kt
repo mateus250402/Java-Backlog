@@ -3,7 +3,9 @@ package com.gamesbacklog.app.data
 import com.gamesbacklog.core.Backup
 import com.gamesbacklog.core.Compare
 import com.gamesbacklog.core.Comparison
+import com.gamesbacklog.core.CollectionRules
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
 import com.gamesbacklog.core.IgdbException
@@ -18,18 +20,47 @@ import com.gamesbacklog.core.SharedGame
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class BacklogRepository(
     private val dao: GameDao,
     private val settings: SettingsStore,
+    private val collectionDao: CollectionDao,
 ) {
     private var client: IgdbClient? = null
 
     val games: Flow<List<Game>> = dao.observeAll().map { list -> list.map { it.toGame() } }
 
     fun game(id: Long): Flow<Game?> = dao.observe(id).map { it?.toGame() }
+
+    val collections: Flow<List<GameCollection>> =
+        combine(collectionDao.observeAll(), collectionDao.observeMembers()) { list, members ->
+            val byCollection = members.groupBy({ it.collectionId }, { it.gameId })
+            list.map { GameCollection(it.id, it.name, byCollection[it.id].orEmpty().toSet()) }
+        }
+
+    suspend fun createCollection(name: String, gameIds: Set<Long> = emptySet()): Long {
+        val id = collectionDao.insert(CollectionEntity(name = name.trim(), createdAt = System.currentTimeMillis()))
+        if (gameIds.isNotEmpty()) collectionDao.add(gameIds.map { CollectionGameEntity(id, it) })
+        return id
+    }
+
+    suspend fun renameCollection(id: Long, name: String) = collectionDao.rename(id, name.trim())
+
+    suspend fun deleteCollection(id: Long) = collectionDao.delete(id)
+
+    suspend fun setCollectionGames(id: Long, gameIds: Set<Long>) = collectionDao.setGames(id, gameIds)
+
+    suspend fun setInCollection(collectionId: Long, gameId: Long, inside: Boolean) =
+        if (inside) collectionDao.add(listOf(CollectionGameEntity(collectionId, gameId)))
+        else collectionDao.remove(collectionId, gameId)
+
+    private suspend fun currentCollections(): List<GameCollection> {
+        val byCollection = collectionDao.members().groupBy({ it.collectionId }, { it.gameId })
+        return collectionDao.all().map { GameCollection(it.id, it.name, byCollection[it.id].orEmpty().toSet()) }
+    }
 
     val credentials: Flow<IgdbCredentials> = settings.credentials
 
@@ -109,12 +140,29 @@ class BacklogRepository(
     }
 
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
-        Backup.encode(Backup(exportedAt = System.currentTimeMillis(), games = dao.all().map { it.toGame() }, ignored = dao.ignoredTitles()))
+        val games = dao.all().map { it.toGame() }
+        Backup.encode(
+            Backup(
+                exportedAt = System.currentTimeMillis(),
+                games = games,
+                ignored = dao.ignoredTitles(),
+                collections = CollectionRules.toBackup(currentCollections(), games),
+            ),
+        )
     }
 
     suspend fun restoreBackup(text: String): ImportPlan {
         val backup = withContext(Dispatchers.Default) { Backup.decode(text) }
-        return import(backup.games, backup.ignored)
+        val plan = import(backup.games, backup.ignored)
+        withContext(Dispatchers.IO) {
+            val existing = currentCollections().associateBy { CollectionRules.key(it.name) }
+            CollectionRules.restorePlan(backup.collections, dao.all().map { it.toGame() }).forEach { (name, ids) ->
+                val current = existing[CollectionRules.key(name)]
+                if (current == null) createCollection(name, ids)
+                else collectionDao.add(ids.map { CollectionGameEntity(current.id, it) })
+            }
+        }
+        return plan
     }
 
     suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {

@@ -70,6 +70,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     val vm: GameDetailViewModel = viewModel(key = "game-$id") { GameDetailViewModel(repo, id) }
     val stored by vm.game.collectAsState()
     val info by vm.info.collectAsState()
+    val collections by vm.collections.collectAsState()
     var draft by remember { mutableStateOf<Game?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showCover by remember { mutableStateOf(false) }
@@ -117,6 +118,12 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 )
                 if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
                 GameEditor(game) { draft = it }
+                GameCollectionsSection(
+                    gameId = game.id,
+                    collections = collections,
+                    onToggle = { cid, inside -> vm.setInCollection(cid, game.id, inside) },
+                    onCreate = { vm.createCollection(it, game.id) },
+                )
                 info?.let { GameInfoCard(it) }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }

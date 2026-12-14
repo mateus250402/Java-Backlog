@@ -6,6 +6,7 @@ import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.IgdbCredentials
 import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameFilter
 import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.RecommendationResult
@@ -28,10 +29,27 @@ class BacklogViewModel(private val repo: BacklogRepository) : ViewModel() {
     val allGames: StateFlow<List<Game>?> = repo.games
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val games: StateFlow<List<Game>?> = combine(repo.games, filter) { games, f -> GameFilter.apply(games, f) }
+    val collections: StateFlow<List<GameCollection>> = repo.collections
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val games: StateFlow<List<Game>?> = combine(repo.games, filter, repo.collections) { games, f, c -> GameFilter.apply(games, f, c) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun updateFilter(transform: (BacklogFilter) -> BacklogFilter) = filter.update(transform)
+
+    fun createCollection(name: String) = viewModelScope.launch {
+        val id = repo.createCollection(name)
+        filter.update { it.copy(collection = id) }
+    }
+
+    fun renameCollection(id: Long, name: String) = viewModelScope.launch { repo.renameCollection(id, name) }
+
+    fun deleteCollection(id: Long) = viewModelScope.launch {
+        filter.update { if (it.collection == id) it.copy(collection = null) else it }
+        repo.deleteCollection(id)
+    }
+
+    fun setCollectionGames(id: Long, gameIds: Set<Long>) = viewModelScope.launch { repo.setCollectionGames(id, gameIds) }
 
     fun save(game: Game) = viewModelScope.launch { repo.update(game) }
 
@@ -276,6 +294,14 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
 
     val info = MutableStateFlow<GameResult?>(null)
 
+    val collections: StateFlow<List<GameCollection>> = repo.collections
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setInCollection(collectionId: Long, gameId: Long, inside: Boolean) =
+        viewModelScope.launch { repo.setInCollection(collectionId, gameId, inside) }
+
+    fun createCollection(name: String, gameId: Long) = viewModelScope.launch { repo.createCollection(name, setOf(gameId)) }
+
     init {
         viewModelScope.launch {
             val game = repo.game(id).first() ?: return@launch
@@ -334,8 +360,9 @@ class BackupViewModel(
         val text = repo.exportBackup()
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
             ?: error("Não foi possível criar o arquivo.")
-        val count = com.gamesbacklog.core.Backup.decode(text).games.size
-        "Backup salvo com $count jogo(s)."
+        val backup = com.gamesbacklog.core.Backup.decode(text)
+        "Backup salvo com ${backup.games.size} jogo(s)" +
+            if (backup.collections.isNotEmpty()) " e ${backup.collections.size} coleção(ões)." else "."
     }
 
     fun restore(uri: android.net.Uri) = launchOp {

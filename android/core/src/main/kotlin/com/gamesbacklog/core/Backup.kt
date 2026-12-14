@@ -10,6 +10,7 @@ data class Backup(
     val exportedAt: Long = 0,
     val games: List<Game> = emptyList(),
     val ignored: List<String> = emptyList(),
+    val collections: List<BackupCollection> = emptyList(),
 ) {
     companion object {
         const val APP = "games-backlog"

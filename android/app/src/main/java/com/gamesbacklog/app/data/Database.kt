@@ -6,6 +6,8 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Transaction
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -53,6 +55,66 @@ data class IgnoredEntity(
     val title: String,
 )
 
+@Entity(tableName = "collections")
+data class CollectionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+/** No foreign key: undoing a game deletion re-inserts it with the same id, so its collections come back. */
+@Entity(tableName = "collection_games", primaryKeys = ["collection_id", "game_id"])
+data class CollectionGameEntity(
+    @ColumnInfo(name = "collection_id") val collectionId: Long,
+    @ColumnInfo(name = "game_id") val gameId: Long,
+)
+
+@Dao
+interface CollectionDao {
+    @Query("SELECT * FROM collections ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<CollectionEntity>>
+
+    /** Only games that still exist (a deleted game keeps its rows for undo). */
+    @Query("SELECT * FROM collection_games WHERE game_id IN (SELECT id FROM games)")
+    fun observeMembers(): Flow<List<CollectionGameEntity>>
+
+    @Query("SELECT * FROM collections")
+    suspend fun all(): List<CollectionEntity>
+
+    @Query("SELECT * FROM collection_games WHERE game_id IN (SELECT id FROM games)")
+    suspend fun members(): List<CollectionGameEntity>
+
+    @Insert
+    suspend fun insert(collection: CollectionEntity): Long
+
+    @Query("UPDATE collections SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM collections WHERE id = :id")
+    suspend fun deleteCollection(id: Long)
+
+    @Query("DELETE FROM collection_games WHERE collection_id = :id")
+    suspend fun clear(id: Long)
+
+    @Transaction
+    suspend fun delete(id: Long) {
+        clear(id)
+        deleteCollection(id)
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun add(members: List<CollectionGameEntity>)
+
+    @Query("DELETE FROM collection_games WHERE collection_id = :collectionId AND game_id = :gameId")
+    suspend fun remove(collectionId: Long, gameId: Long)
+
+    @Transaction
+    suspend fun setGames(id: Long, gameIds: Set<Long>) {
+        clear(id)
+        add(gameIds.map { CollectionGameEntity(id, it) })
+    }
+}
+
 @Dao
 interface GameDao {
     @Query("SELECT * FROM games ORDER BY id ASC")
@@ -86,14 +148,18 @@ interface GameDao {
     suspend fun ignoredTitles(): List<String>
 }
 
-@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 3)
+@Database(
+    entities = [GameEntity::class, IgnoredEntity::class, CollectionEntity::class, CollectionGameEntity::class],
+    version = 4,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
+    abstract fun collectionDao(): CollectionDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_COLLECTIONS)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -109,6 +175,20 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE games ADD COLUMN hours REAL")
                 db.execSQL("ALTER TABLE games ADD COLUMN added_at INTEGER")
                 db.execSQL("ALTER TABLE games ADD COLUMN wishlist INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Collections. Only creates tables, so it can move to a later version number without touching data. */
+        private val MIGRATION_COLLECTIONS = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `collections` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `created_at` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `collection_games` (`collection_id` INTEGER NOT NULL, " +
+                        "`game_id` INTEGER NOT NULL, PRIMARY KEY(`collection_id`, `game_id`))",
+                )
             }
         }
     }
