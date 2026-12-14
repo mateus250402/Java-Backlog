@@ -33,16 +33,19 @@ data class GameEntity(
     val hours: Double? = null,
     @ColumnInfo(name = "added_at") val addedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val wishlist: Boolean = false,
+    @ColumnInfo(name = "igdb_id") val igdbId: Long? = null,
+    @ColumnInfo(name = "time_to_beat") val timeToBeat: Double? = null,
+    @ColumnInfo(name = "release_date") val releaseDate: Long? = null,
 ) {
     fun toGame() = Game(
         id, title, coverUrl, score, platform, played, platinumed, genres, themes, scoreDetails,
-        playing, finishedAt, hours, addedAt, wishlist,
+        playing, finishedAt, hours, addedAt, wishlist, igdbId, timeToBeat, releaseDate,
     )
 
     companion object {
         fun from(g: Game) = GameEntity(
             g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes, g.scoreDetails,
-            g.playing, g.finishedAt, g.hours, g.addedAt, g.wishlist,
+            g.playing, g.finishedAt, g.hours, g.addedAt, g.wishlist, g.igdbId, g.timeToBeat, g.releaseDate,
         )
     }
 }
@@ -73,6 +76,13 @@ interface GameDao {
     @Update
     suspend fun update(game: GameEntity)
 
+    /** Fills IGDB data without touching what the user edits (status, score, hours...). */
+    @Query(
+        "UPDATE games SET igdb_id = :igdbId, time_to_beat = :timeToBeat, release_date = :releaseDate, " +
+            "genres = COALESCE(genres, :genres), themes = COALESCE(themes, :themes) WHERE id = :id",
+    )
+    suspend fun setIgdbData(id: Long, igdbId: Long, timeToBeat: Double?, releaseDate: Long?, genres: String?, themes: String?)
+
     @Query("DELETE FROM games WHERE id = :id")
     suspend fun delete(id: Long)
 
@@ -86,7 +96,7 @@ interface GameDao {
     suspend fun ignoredTitles(): List<String>
 }
 
-@Database(entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class], version = 4)
+@Database(entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class], version = 5)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
     abstract fun sessionDao(): SessionDao
@@ -94,7 +104,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -118,6 +128,15 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(SessionEntity.CREATE_SQL)
                 db.execSQL(SessionEntity.INDEX_SQL)
+            }
+        }
+
+        /** IGDB id, tempo para zerar e data de lançamento. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN igdb_id INTEGER")
+                db.execSQL("ALTER TABLE games ADD COLUMN time_to_beat REAL")
+                db.execSQL("ALTER TABLE games ADD COLUMN release_date INTEGER")
             }
         }
     }
