@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,12 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -130,12 +133,59 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TimeToBeatLine(game)
-                if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
-                if (!game.played) ReleaseBanner(game.igdbId ?: info?.id)
-                GameEditor(game) { draft = it }
-                if (!game.wishlist) GameSessionsCard(game) { showSessionSheet = true }
-                info?.let { GameInfoCard(it) }
+                val update: (Game) -> Unit = { draft = it }
+                val igdbId = game.igdbId ?: info?.id
+                val awaited = !game.played && rememberIsAwaited(igdbId)
+                // Each status puts first what is used most in it; platform and status always go last.
+                when {
+                    game.playing -> {
+                        SectionCard("Progresso") { PlayingProgress(game, update) }
+                        GameSessionsCard(game) { showSessionSheet = true }
+                        info?.let { GameAboutCard(it) }
+                        info?.let { GameRatingsCard(it) }
+                    }
+                    game.played -> {
+                        ScoreCard(game, update)
+                        SectionCard("Campanha") {
+                            TimeToBeatLine(game)
+                            Spacer(Modifier.height(8.dp))
+                            ProgressFields(game, update)
+                        }
+                        GameSessionsCard(game) { showSessionSheet = true }
+                        info?.let { GameRatingsCard(it) }
+                        info?.let { GameAboutCard(it) }
+                    }
+                    awaited -> {
+                        ReleaseBanner(igdbId)
+                        GameAboutCard(info) {
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ReviewButton(game.title, Modifier.weight(1f), trailer = true)
+                                ReviewButton(game.title, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    else -> {
+                        TimeToBeatLine(game)
+                        info?.let { GameRatingsCard(it) }
+                        GameAboutCard(info) {
+                            ReviewButton(game.title, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        }
+                        Button(
+                            onClick = {
+                                val started = game.withStatus(PlayStatus.PLAYING)
+                                draft = started
+                                vm.save(started) {}
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
+                            Text("  Começar a jogar")
+                        }
+                        PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
+                    }
+                }
+                PlatformCard(game, update)
+                StatusCard(game, update)
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
@@ -217,6 +267,28 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             }
         }
     }
+}
+
+/** Hours played against the IGDB time to beat, with a bar, then the editable hours. */
+@Composable
+private fun PlayingProgress(game: Game, onChange: (Game) -> Unit) {
+    val ttb = game.timeToBeat?.takeIf { it > 0.0 }
+    val played = game.hours ?: 0.0
+    if (ttb != null) {
+        val fraction = (played / ttb).toFloat().coerceIn(0f, 1f)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${Math.round(fraction * 100)}%", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.width(12.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.weight(1f).height(8.dp).clip(MaterialTheme.shapes.small),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        TimeToBeatLine(game)
+        Spacer(Modifier.height(8.dp))
+    }
+    ProgressFields(game, onChange)
 }
 
 /** IGDB average time to beat, compared with the hours the user logged. */

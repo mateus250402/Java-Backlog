@@ -401,7 +401,7 @@ fun formatDate(millis: Long): String =
 fun formatHours(hours: Double): String = formatScore(hours) + " h"
 
 @Composable
-private fun ProgressFields(game: Game, onChange: (Game) -> Unit) {
+fun ProgressFields(game: Game, onChange: (Game) -> Unit) {
     var pickingDate by remember { mutableStateOf(false) }
     var hoursText by remember(game.id) { mutableStateOf(game.hours?.let { formatScore(it) }.orEmpty()) }
     // Hours also change when a session is logged: show the new total unless it is what is being typed.
@@ -459,3 +459,15 @@ fun GameEditor(game: Game, onChange: (Game) -> Unit) {
         }
     }
 }
+
+@Composable
+fun StatusCard(game: Game, onChange: (Game) -> Unit) =
+    SectionCard("Status") { StatusPicker(game.status()) { onChange(game.withStatus(it)) } }
+
+@Composable
+fun PlatformCard(game: Game, onChange: (Game) -> Unit) =
+    SectionCard("Plataforma") { PlatformPicker(game.platform) { onChange(game.copy(platform = it)) } }
+
+@Composable
+fun ScoreCard(game: Game, onChange: (Game) -> Unit) =
+    SectionCard("Sua nota") { ScoreSection(game, onChange) }

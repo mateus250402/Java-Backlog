@@ -68,35 +68,63 @@ private fun RatingItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 
 @Composable
 fun GameInfoCard(info: GameResult) {
-    var expanded by remember(info.name) { mutableStateOf(false) }
     SectionCard("Sobre o jogo") {
-        Row(Modifier.fillMaxWidth()) {
-            InfoValue("Lançamento", info.releaseDate?.let(::formatReleaseDate) ?: "–", Modifier.weight(1.2f))
-            InfoValue(
-                "Crítica",
-                info.criticRating?.let(::formatRating) ?: "–",
-                Modifier.weight(1f),
-                info.criticCount?.let { "$it análises" },
-                info.criticRating,
-            )
-            InfoValue(
-                "Jogadores",
-                info.userRating?.let(::formatRating) ?: "–",
-                Modifier.weight(1f),
-                info.userCount?.let { "$it votos" },
-                info.userRating,
-            )
-        }
-        if (info.genres.isNotEmpty()) {
-            Text(
-                (info.genres + info.themes).take(5).joinToString(" · "),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
-        info.summary?.takeIf { it.isNotBlank() }?.let { summary -> SummaryText(summary, expanded) { expanded = !expanded } }
+        RatingsRow(info)
+        AboutContent(info)
     }
+}
+
+/** Release date and critic/player scores. */
+@Composable
+fun GameRatingsCard(info: GameResult, extra: @Composable () -> Unit = {}) {
+    SectionCard("Notas") {
+        RatingsRow(info)
+        extra()
+    }
+}
+
+/** Genres and summary, plus optional actions (review, trailer). */
+@Composable
+fun GameAboutCard(info: GameResult?, actions: @Composable () -> Unit = {}) {
+    SectionCard("Sobre o jogo") {
+        info?.let { AboutContent(it, padTop = false) }
+        actions()
+    }
+}
+
+@Composable
+private fun RatingsRow(info: GameResult) {
+    Row(Modifier.fillMaxWidth()) {
+        InfoValue("Lançamento", info.releaseDate?.let(::formatReleaseDate) ?: "–", Modifier.weight(1.2f))
+        InfoValue(
+            "Crítica",
+            info.criticRating?.let(::formatRating) ?: "–",
+            Modifier.weight(1f),
+            info.criticCount?.let { "$it análises" },
+            info.criticRating,
+        )
+        InfoValue(
+            "Jogadores",
+            info.userRating?.let(::formatRating) ?: "–",
+            Modifier.weight(1f),
+            info.userCount?.let { "$it votos" },
+            info.userRating,
+        )
+    }
+}
+
+@Composable
+private fun AboutContent(info: GameResult, padTop: Boolean = true) {
+    var expanded by remember(info.name) { mutableStateOf(false) }
+    if (info.genres.isNotEmpty()) {
+        Text(
+            (info.genres + info.themes).take(5).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = if (padTop) 10.dp else 0.dp),
+        )
+    }
+    info.summary?.takeIf { it.isNotBlank() }?.let { summary -> SummaryText(summary, expanded) { expanded = !expanded } }
 }
 
 /** Summary in the original English; "Traduzir" translates it on the device (ML Kit), toggling back to the original. */
@@ -186,10 +214,15 @@ fun youtubeReviewUrl(title: String): String =
     "https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$title game review")
 
 @Composable
-fun ReviewButton(title: String, modifier: Modifier = Modifier) {
+fun ReviewButton(title: String, modifier: Modifier = Modifier, trailer: Boolean = false) {
     val uri = LocalUriHandler.current
-    FilledTonalButton(onClick = { uri.openUri(youtubeReviewUrl(title)) }, modifier = modifier) {
+    val url = if (trailer) {
+        "https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$title trailer")
+    } else {
+        youtubeReviewUrl(title)
+    }
+    FilledTonalButton(onClick = { uri.openUri(url) }, modifier = modifier) {
         Icon(Icons.Rounded.PlayCircleOutline, null, Modifier.size(18.dp))
-        Text("  Review")
+        Text(if (trailer) "  Trailer" else "  Review")
     }
 }
