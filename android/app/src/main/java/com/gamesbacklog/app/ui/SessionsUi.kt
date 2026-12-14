@@ -103,7 +103,7 @@ fun rememberSessionLogger(): (Game, Int, Long) -> Unit {
  * [gameId] preselects a game (widget, notification or game details); null picks the first in progress.
  */
 @Composable
-fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Long) -> Unit) {
+fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Long) -> Unit, lockGame: Boolean = false) {
     val repo = LocalRepository.current
     val games by repo.games.collectAsState(initial = null)
     val all = games ?: return
@@ -123,26 +123,34 @@ fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Lo
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Registrar sessão", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-            SheetLabel("Jogo")
-            if (quick.isEmpty()) {
-                Text(
-                    "Nenhum jogo em andamento. Escolha um abaixo, ou marque um jogo como \"Jogando\".",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column {
+                Text("Registrar sessão", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                // Opened from a game's details: the game is already known, no need to pick it.
+                if (lockGame && selected != null) {
+                    Text(selected.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                quick.forEach { g -> ToggleChip(g.title, g.id == selectedId) { selectedId = g.id } }
-                if (others.isNotEmpty()) {
-                    DropdownChip(
-                        selected = null as Game?,
-                        options = others,
-                        label = { it?.title.orEmpty() },
-                        onSelect = { selectedId = it?.id },
-                        chipLabel = { "Outro jogo" },
+
+            if (!lockGame || selected == null) {
+                SheetLabel("Jogo")
+                if (quick.isEmpty()) {
+                    Text(
+                        "Nenhum jogo em andamento. Escolha um abaixo, ou marque um jogo como \"Jogando\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    quick.forEach { g -> ToggleChip(g.title, g.id == selectedId) { selectedId = g.id } }
+                    if (others.isNotEmpty()) {
+                        DropdownChip(
+                            selected = null as Game?,
+                            options = others,
+                            label = { it?.title.orEmpty() },
+                            onSelect = { selectedId = it?.id },
+                            chipLabel = { "Outro jogo" },
+                        )
+                    }
                 }
             }
 
