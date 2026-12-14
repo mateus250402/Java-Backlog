@@ -51,7 +51,7 @@ import androidx.glance.appwidget.action.actionSendBroadcast
 class BacklogWidget : GlanceAppWidget() {
 
     // LocalSize is the matching bucket below, not the real width: each layout step needs its own size here.
-    override val sizeMode = SizeMode.Responsive(setOf(TINY, LINE, WIDE, FULL, POSTER))
+    override val sizeMode = SizeMode.Responsive(setOf(TINY, LINE, WIDE, POSTER))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = (context.applicationContext as BacklogApp).repository
@@ -70,8 +70,6 @@ class BacklogWidget : GlanceAppWidget() {
         val LINE = DpSize(120.dp, 40.dp)
         /** One row with the stopwatch button. */
         val WIDE = DpSize(170.dp, 40.dp)
-        /** One row with stopwatch and "+" buttons. */
-        val FULL = DpSize(240.dp, 40.dp)
         val POSTER = DpSize(110.dp, 150.dp)
     }
 }
@@ -92,7 +90,6 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
     val open = WidgetLinks.openGame(game?.id)
     val extra = if (playing.size > 1) " +${playing.size - 1}" else ""
     val title = game?.title ?: if (games == null) "Carregando..." else "Nenhum jogo em andamento"
-    val log = WidgetLinks.logSession(game?.id)
     val todayMinutes = game?.let { todayByGame[it.id] }
     val running = timed != null
     val since = timer?.let { "desde " + java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(HOUR) }
@@ -117,11 +114,7 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
             }
             if (game != null) {
                 Box(GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.TopEnd) {
-                    Row {
-                        RoundButton(timerAction, 36.dp, if (running) "■" else "▶", highlight = running)
-                        Spacer(GlanceModifier.width(6.dp))
-                        RoundButton(log, 36.dp, "+")
-                    }
+                    RoundButton(timerAction, 36.dp, if (running) "■" else "▶", highlight = running)
                 }
             }
         }
@@ -161,17 +154,13 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
                 RoundButton(timerAction, 32.dp, if (running) "■" else "▶", highlight = running)
                 Spacer(GlanceModifier.width(6.dp))
             }
-            if (game != null && size.width >= BacklogWidget.FULL.width) {
-                RoundButton(log, 32.dp, "+")
-                Spacer(GlanceModifier.width(6.dp))
-            }
         }
     }
 }
 
 private val HOUR = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
-/** "▶"/"■" starts or stops the stopwatch; "+" opens "Registrar sessão" for the game shown. */
+/** "▶"/"■" starts or stops the stopwatch. */
 @Composable
 private fun RoundButton(action: androidx.glance.action.Action, size: androidx.compose.ui.unit.Dp, label: String, highlight: Boolean = false) {
     Box(
@@ -184,7 +173,7 @@ private fun RoundButton(action: androidx.glance.action.Action, size: androidx.co
             label,
             style = TextStyle(
                 color = if (highlight) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onPrimaryContainer,
-                fontSize = if (label == "+") 20.sp else 14.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
