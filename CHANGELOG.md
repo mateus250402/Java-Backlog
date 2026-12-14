@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.379 (14/12/2026)
+- Coleção junto dos outros filtros
+
 ## 1.3.376 (14/12/2026)
 - Calendário: contagem à esquerda do ícone
 
