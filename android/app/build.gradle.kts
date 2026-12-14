@@ -99,4 +99,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
 
+    // QR code of the backlog link (encoding only; the friend reads it with the phone camera).
+    implementation("com.google.zxing:core:3.5.3")
+
 }

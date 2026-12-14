@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backlog compartilhado - Games Backlog</title>
+<meta name="description" content="Compare seu backlog com o de um amigo no Games Backlog.">
+<meta property="og:title" content="Compare seu backlog com o de um amigo">
+<meta property="og:description" content="Abra no Games Backlog para ver jogos em comum, notas e indicações.">
+<meta name="theme-color" content="#14161c">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2a2f45 0%, #14161c 60%); color: #e6e8ef; padding: 24px;
+  }
+  main {
+    width: 100%; max-width: 420px; background: #1d2029; border: 1px solid #2e3240; border-radius: 24px;
+    padding: 32px 24px; text-align: center; box-shadow: 0 16px 48px rgba(0,0,0,.45);
+  }
+  .label { color: #a9b4ff; font-size: 14px; font-weight: 600; letter-spacing: .02em; margin: 0 0 8px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 24px; word-wrap: break-word; }
+  .btn {
+    display: block; width: 100%; padding: 15px 16px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    text-decoration: none; margin-top: 12px;
+  }
+  .primary { background: #a9b4ff; color: #121530; }
+  .secondary { background: #2b2f3c; color: #e6e8ef; }
+  p.hint { color: #9aa0b0; font-size: 14px; line-height: 1.5; margin: 20px 0 0; }
+  [hidden] { display: none !important; }
+  ul { list-style: none; padding: 0; margin: 0 0 8px; text-align: left; }
+  li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #2e3240; font-size: 15px; }
+  li span:last-child { color: #a9b4ff; font-weight: 600; white-space: nowrap; }
+  .count { color: #9aa0b0; font-size: 14px; margin: -16px 0 16px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="label">Backlog compartilhado</p>
+  <h1 id="title">Compare seu backlog</h1>
+  <p id="count" class="count" hidden></p>
+  <ul id="top" hidden></ul>
+  <a id="open" class="btn primary" href="#">Comparar no Games Backlog</a>
+  <a id="download" class="btn secondary" href="https://github.com/mateus250402/Java-Backlog/releases/download/android-latest/games-backlog.apk">Baixar o app (Android)</a>
+  <p id="missing" class="hint" hidden>Parece que você ainda não tem o Games Backlog. Baixe o APK, instale e toque no link de novo.</p>
+  <p id="desktop" class="hint" hidden>Abra este link no celular Android onde o Games Backlog está instalado.</p>
+</main>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var payload = location.hash.replace(/^#/, "") || params.get("d") || "";
+    if (!/^[A-Za-z0-9_-]+$/.test(payload)) payload = "";
+
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    var cameBack = params.get("x") === "1";
+    var here = location.origin + location.pathname + "?x=1#" + payload;
+    // Chrome: intent:// opens the app or, without it, comes back here with x=1.
+    var intentUrl = "intent://compare?d=" + payload + "#Intent;scheme=gamesbacklog;package=com.gamesbacklog.app;" +
+      "S.browser_fallback_url=" + encodeURIComponent(here) + ";end";
+    var open = document.getElementById("open");
+    open.href = isAndroid ? intentUrl : "gamesbacklog://compare?d=" + payload;
+
+    if (cameBack) {
+      document.getElementById("missing").hidden = false;
+    } else if (!isAndroid) {
+      document.getElementById("desktop").hidden = false;
+    } else if (payload) {
+      location.replace(intentUrl);
+    }
+    showSummary(payload);
+
+    // Same format as FriendLink.kt: base64url of raw deflate, header "GB1\ttotal\tname", then one game per line.
+    function showSummary(p) {
+      if (!p || typeof DecompressionStream === "undefined") return;
+      try {
+        var b64 = p.replace(/-/g, "+").replace(/_/g, "/");
+        var bin = atob(b64 + "===".slice((b64.length + 3) % 4));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        new Response(stream).text().then(render).catch(function () {});
+      } catch (e) {}
+    }
+
+    function render(text) {
+      var lines = text.split("\n");
+      var head = lines[0].split("\t");
+      if (head[0] !== "GB1") return;
+      var name = (head[2] || "").trim();
+      if (name) {
+        document.getElementById("title").textContent = "Backlog de " + name;
+        document.title = "Backlog de " + name + " - Games Backlog";
+      }
+      var games = lines.slice(1).map(function (l) { return l.split("\t"); }).filter(function (f) { return f.length >= 5 && f[4]; });
+      var count = document.getElementById("count");
+      count.textContent = (parseInt(head[1], 10) || games.length) + " jogos";
+      count.hidden = false;
+      var best = games.filter(function (f) { return f[0].charAt(0) === "F" && +f[1] > 0; })
+        .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+      var ul = document.getElementById("top");
+      best.forEach(function (f) {
+        var li = document.createElement("li");
+        var t = document.createElement("span"); t.textContent = f[4];
+        var s = document.createElement("span"); s.textContent = String(f[1] / 2).replace(".", ",");
+        li.appendChild(t); li.appendChild(s); ul.appendChild(li);
+      });
+      ul.hidden = best.length === 0;
+    }
+  })();
+</script>
+</body>
+</html>
