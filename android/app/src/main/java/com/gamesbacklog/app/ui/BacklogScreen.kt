@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -361,8 +362,14 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                         fontWeight = FontWeight.Bold, color = Palette.scoreColor(game.score), maxLines = 1,
                     )
                 } else if (!game.played && (game.timeToBeat ?: 0.0) > 0.0) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Rounded.Schedule,
+                        contentDescription = "Tempo para zerar",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
-                        "~" + formatHours(Math.round(game.timeToBeat ?: 0.0).toDouble().coerceAtLeast(1.0)),
+                        " " + formatHours(Math.round(game.timeToBeat ?: 0.0).toDouble().coerceAtLeast(1.0)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )

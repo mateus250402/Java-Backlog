@@ -70,14 +70,6 @@ private fun RatingItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
-@Composable
-fun GameInfoCard(info: GameResult) {
-    SectionCard("Sobre o jogo") {
-        RatingsRow(info)
-        AboutContent(info)
-    }
-}
-
 /** Release date, critic/player scores and time to beat, as a 2x2 grid of tiles. */
 @Composable
 fun GameRatingsCard(info: GameResult?, timeToBeat: Double? = null) {
@@ -90,7 +82,7 @@ fun GameRatingsCard(info: GameResult?, timeToBeat: Double? = null) {
                 StatTile(
                     Icons.Rounded.Schedule,
                     "Para zerar",
-                    ttb?.let { "~" + formatHours(Math.round(it).toDouble().coerceAtLeast(1.0)) } ?: "–",
+                    ttb?.let { formatHours(Math.round(it).toDouble().coerceAtLeast(1.0)) } ?: "–",
                     if (ttb != null) "história principal" else "sem dados",
                     Modifier.weight(1f),
                 )
@@ -155,27 +147,6 @@ fun GameAboutCard(info: GameResult?, actions: @Composable () -> Unit = {}) {
     SectionCard("Sobre o jogo") {
         info?.let { AboutContent(it, padTop = false) }
         actions()
-    }
-}
-
-@Composable
-private fun RatingsRow(info: GameResult) {
-    Row(Modifier.fillMaxWidth()) {
-        InfoValue("Lançamento", info.releaseDate?.let(::formatReleaseDate) ?: "–", Modifier.weight(1.2f))
-        InfoValue(
-            "Crítica",
-            info.criticRating?.let(::formatRating) ?: "–",
-            Modifier.weight(1f),
-            info.criticCount?.let { "$it análises" },
-            info.criticRating,
-        )
-        InfoValue(
-            "Jogadores",
-            info.userRating?.let(::formatRating) ?: "–",
-            Modifier.weight(1f),
-            info.userCount?.let { "$it votos" },
-            info.userRating,
-        )
     }
 }
 
@@ -247,20 +218,6 @@ private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () 
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun InfoValue(label: String, value: String, modifier: Modifier, caption: String? = null, rating: Double? = null) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = rating?.let { Palette.scoreColor(it / 10) } ?: MaterialTheme.colorScheme.onSurface,
-        )
-        caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

@@ -218,6 +218,12 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
 @Composable
 fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, info: GameResult? = null) {
     var game by remember { mutableStateOf(initial) }
+    val repo = LocalRepository.current
+    // Time to beat is looked up when the sheet opens (IGDB, else HowLongToBeat).
+    var timeToBeat by remember(info) { mutableStateOf<Double?>(null) }
+    LaunchedEffect(info) {
+        if (info != null) timeToBeat = runCatching { repo.timeToBeatOf(info) }.getOrNull()
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -235,7 +241,8 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, in
                     Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            info?.let { GameInfoCard(it) }
+            GameRatingsCard(info, timeToBeat)
+            info?.let { GameAboutCard(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReviewButton(initial.title, Modifier.weight(1f))
                 if (game.status() == PlayStatus.WANT) PriceButton(initial.title, game.platform, Modifier.weight(1f))
