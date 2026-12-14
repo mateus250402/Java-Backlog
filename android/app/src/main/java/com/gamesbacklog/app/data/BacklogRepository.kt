@@ -62,9 +62,10 @@ class BacklogRepository(
 
     suspend fun search(name: String): List<GameResult> = withContext(Dispatchers.IO) { igdb().search(name) }
 
-    suspend fun info(title: String): GameResult? = withContext(Dispatchers.IO) {
-        IgdbQueries.bestMatch(igdb().search(title), title)
-    }
+    suspend fun info(game: Game): GameResult? = withContext(Dispatchers.IO) { matchFor(game) }
+
+    private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? =
+        IgdbQueries.bestMatch((client ?: igdb()).search(game.title), game.title, game.coverUrl, game.platform)
 
     /** IGDB data for a game a friend shared: exact by id when the link has one, else by name. */
     suspend fun sharedInfo(shared: SharedGame): GameResult? = withContext(Dispatchers.IO) {
@@ -81,7 +82,7 @@ class BacklogRepository(
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
         val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
-        val match = runCatching { IgdbQueries.bestMatch(igdb().search(game.title), game.title) }.getOrNull()
+        val match = runCatching { matchFor(game) }.getOrNull()
         val enriched = stamped.copy(
             genres = match?.genres?.joinToString(","),
             themes = match?.themes?.joinToString(","),
@@ -183,7 +184,7 @@ class BacklogRepository(
         // Few per run: each is a separate request. Empty strings (not null) mark "looked up, IGDB has none",
         // so the same games are not searched again on every "Novas sugestões".
         for (game in dao.all().map { it.toGame() }.filter { it.genres == null || it.themes == null }.take(8)) {
-            val match = runCatching { IgdbQueries.bestMatch(client.search(game.title), game.title) }.getOrNull() ?: continue
+            val match = runCatching { matchFor(game, client) }.getOrNull() ?: continue
             dao.update(
                 GameEntity.from(
                     game.copy(
