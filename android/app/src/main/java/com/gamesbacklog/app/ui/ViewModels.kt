@@ -289,6 +289,33 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
     }
 }
 
+sealed interface SharedState {
+    data object Loading : SharedState
+    /** Already in this backlog: the screen jumps to its details. */
+    data class Owned(val id: Long) : SharedState
+    data class NotOwned(val info: GameResult?, val error: String?) : SharedState
+}
+
+class SharedGameViewModel(private val repo: BacklogRepository, private val shared: com.gamesbacklog.core.SharedGame) : ViewModel() {
+    val state = MutableStateFlow<SharedState>(SharedState.Loading)
+
+    init { load() }
+
+    fun load() = viewModelScope.launch {
+        state.value = SharedState.Loading
+        repo.findByTitle(shared.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
+        val result = runCatching { repo.sharedInfo(shared) }
+        val info = result.getOrNull()
+        // The friend's IGDB name may differ a bit from the one in the link (accents, subtitles).
+        repo.findByTitle(info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
+        state.value = SharedState.NotOwned(info, result.exceptionOrNull()?.message)
+    }
+
+    fun add(game: Game, onDone: (Long) -> Unit) = viewModelScope.launch {
+        onDone(repo.add(game))
+    }
+}
+
 sealed interface FileOpState {
     data object Idle : FileOpState
     data object Working : FileOpState

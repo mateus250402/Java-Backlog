@@ -141,6 +141,8 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     )
                 }
             }
+            ShareIconButton(game.title, info?.id, filled = true)
+            Spacer(Modifier.width(8.dp))
             FilledTonalIconButton(
                 onClick = { confirmDelete = true },
                 colors = IconButtonDefaults.filledTonalIconButtonColors(

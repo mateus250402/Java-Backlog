@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogo compartilhado - Games Backlog</title>
+<meta name="description" content="Um amigo te indicou um jogo no Games Backlog.">
+<meta property="og:title" content="Um amigo te indicou um jogo">
+<meta property="og:description" content="Abra no Games Backlog para ver detalhes e adicionar ao seu backlog.">
+<meta name="theme-color" content="#14161c">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2a2f45 0%, #14161c 60%); color: #e6e8ef; padding: 24px;
+  }
+  main {
+    width: 100%; max-width: 420px; background: #1d2029; border: 1px solid #2e3240; border-radius: 24px;
+    padding: 32px 24px; text-align: center; box-shadow: 0 16px 48px rgba(0,0,0,.45);
+  }
+  .label { color: #a9b4ff; font-size: 14px; font-weight: 600; letter-spacing: .02em; margin: 0 0 8px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 24px; word-wrap: break-word; }
+  .btn {
+    display: block; width: 100%; padding: 15px 16px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    text-decoration: none; margin-top: 12px;
+  }
+  .primary { background: #a9b4ff; color: #121530; }
+  .secondary { background: #2b2f3c; color: #e6e8ef; }
+  p.hint { color: #9aa0b0; font-size: 14px; line-height: 1.5; margin: 20px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="label">Um amigo te indicou</p>
+  <h1 id="name">Um jogo</h1>
+  <a id="open" class="btn primary" href="#">Abrir no Games Backlog</a>
+  <a id="download" class="btn secondary" href="https://github.com/mateus250402/Java-Backlog/releases/download/android-latest/games-backlog.apk">Baixar o app (Android)</a>
+  <p id="missing" class="hint" hidden>Parece que você ainda não tem o Games Backlog. Baixe o APK, instale e toque no link de novo.</p>
+  <p id="desktop" class="hint" hidden>Abra este link no celular Android onde o Games Backlog está instalado.</p>
+</main>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var name = (params.get("n") || "").trim();
+    var id = params.get("id") || "";
+    if (name) {
+      document.getElementById("name").textContent = name;
+      document.title = name + " - Games Backlog";
+    }
+    var query = [];
+    if (/^\d+$/.test(id)) query.push("id=" + id);
+    if (name) query.push("n=" + encodeURIComponent(name));
+    var qs = query.join("&");
+
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    var cameBack = params.get("x") === "1";
+    var here = location.origin + location.pathname + "?" + (qs ? qs + "&" : "") + "x=1";
+    // Chrome: intent:// opens the app or, without it, comes back here with x=1.
+    var intentUrl = "intent://game?" + qs + "#Intent;scheme=gamesbacklog;package=com.gamesbacklog.app;" +
+      "S.browser_fallback_url=" + encodeURIComponent(here) + ";end";
+    var open = document.getElementById("open");
+    open.href = isAndroid ? intentUrl : "gamesbacklog://game?" + qs;
+
+    if (cameBack) {
+      document.getElementById("missing").hidden = false;
+    } else if (!isAndroid) {
+      document.getElementById("desktop").hidden = false;
+    } else {
+      location.replace(intentUrl);
+    }
+  })();
+</script>
+</body>
+</html>
