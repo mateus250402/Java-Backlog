@@ -7,7 +7,7 @@ Tudo fica no aparelho (Room/SQLite). A única conexão externa é a API IGDB (vi
 
 | Módulo | O que tem |
 |--------|-----------|
-| `core` | Lógica pura em Kotlin (sem Android): filtros, recomendação, torneio, queries e parser da IGDB, cliente HTTP. Testada com JUnit. |
+| `core` | Lógica pura em Kotlin (sem Android): filtros, recomendação, sorteio, queries e parser da IGDB, cliente HTTP. Testada com JUnit. |
 | `app`  | Android: Room, DataStore (chaves da API), ViewModels e telas Compose. |
 
 ## Rodar
@@ -18,7 +18,7 @@ Tudo fica no aparelho (Room/SQLite). A única conexão externa é a API IGDB (vi
 
 ## Importar do PC
 
-Em **⚙️ Ajustes → Importar do PC**, escolha o `backlog.db` da versão desktop (fica em `~/.games-backlog/backlog.db`, ou `C:\Users\<você>\.games-backlog\backlog.db` no Windows).
+Em **⚙️ Ajustes → Backup → Importar do PC**, escolha o `backlog.db` da versão desktop (fica em `~/.games-backlog/backlog.db`, ou `C:\Users\<você>\.games-backlog\backlog.db` no Windows).
 Se o banco tiver mais de uma conta, o app pergunta de qual importar. Jogos já existentes (mesmo título) são ignorados, e as recomendações ignoradas também vêm junto.
 
 Linha de comando:
@@ -36,4 +36,4 @@ O GitHub Actions (`.github/workflows/android.yml`) roda os testes e publica o AP
 - **Backlog**: grade de cards com as cores por plataforma, busca, filtros e ordenação; toque para editar, excluir com "Desfazer".
 - **Adicionar**: busca na IGDB, mostra o que já está no backlog, confirmação com plataforma, nota (0–10) e platina.
 - **Para você**: recomendações por gêneros e temas, "Em Alta", ignorar com "Desfazer", link para review no YouTube.
-- **O que jogar?**: torneio entre os jogos não jogados.
+- **O que jogar?**: sorteio por humor entre os jogos da fila.

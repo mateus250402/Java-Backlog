@@ -22,15 +22,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
-            <!-- "Joguei hoje": atalho do ícone e lembrete diário. -->
-            <intent-filter>
-                <action android:name="com.gamesbacklog.app.LOG_SESSION" />
-                <action android:name="com.gamesbacklog.app.TOGGLE_TIMER" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
             <!-- Jogo compartilhado por um amigo: link https (App Link) e esquema próprio usado pela página de fallback. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -63,19 +54,6 @@
 
         <receiver
             android:name=".notify.PlayTimerReceiver"
-            android:exported="false" />
-        <service
-            android:name=".notify.PlayTimerTile"
-            android:exported="true"
-            android:icon="@drawable/ic_stat_session"
-            android:label="@string/tile_timer"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <receiver
-            android:name=".notify.SessionReminderReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -94,28 +72,6 @@
                 android:resource="@xml/backlog_widget_info" />
         </receiver>
         <receiver
-            android:name=".widget.DrawWidgetReceiver"
-            android:exported="true"
-            android:label="@string/draw_widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/draw_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.QueueWidgetReceiver"
-            android:exported="true"
-            android:label="@string/queue_widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/queue_widget_info" />
-        </receiver>
-        <receiver
             android:name=".widget.ReleaseWidgetReceiver"
             android:exported="true"
             android:label="@string/release_widget_name">
@@ -125,17 +81,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/release_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.StatsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/stats_widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/stats_widget_info" />
         </receiver>
     </application>
 </manifest>

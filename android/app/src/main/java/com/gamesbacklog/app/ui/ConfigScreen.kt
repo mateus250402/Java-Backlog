@@ -66,10 +66,7 @@ import kotlinx.coroutines.launch
 enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
     IGDB("igdb", "API IGDB e dados dos jogos", "Chaves da Twitch, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
-    SESSIONS("sessoes", "Sessões de jogo", "Lembrete diário para registrar o que jogou", Icons.Rounded.Timer, "Geral"),
-    BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
-    DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e excluir cópias no backlog", Icons.Rounded.ContentCopy, "Seus dados"),
-    IMPORT("importar", "Importar do PC", "Trazer o backlog da versão desktop", Icons.Rounded.Computer, "Seus dados"),
+    BACKUP("backup", "Backup", "Exportar, restaurar, backup automático e importar do PC", Icons.Rounded.CloudSync, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
     DIAGNOSTICS("diagnostico", "Diagnóstico", "Registro de erros do app", Icons.Rounded.BugReport, "Sobre o app");
@@ -161,10 +158,10 @@ fun ConfigSectionScreen(
                 SectionCard("Chaves da API") { IgdbSection() }
                 SectionCard("Tempo para zerar e lançamentos") { GameDataSection() }
             }
-            ConfigSection.SESSIONS -> SectionCard(null) { SessionReminderSection() }
-            ConfigSection.BACKUP -> SectionCard(null) { BackupSection(onCompare) }
-            ConfigSection.DUPLICATES -> SectionCard(null) { DuplicatesSection(onOpenGame) }
-            ConfigSection.IMPORT -> SectionCard(null) { ImportSection(onOpenBacklog) }
+            ConfigSection.BACKUP -> {
+                SectionCard(null) { BackupSection(onCompare) }
+                SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
+            }
             ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection(onCompare, onOpenPicks) }
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
             ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
@@ -202,7 +199,7 @@ private fun IgdbSection() {
             }
         } else {
             Text(
-                "Sem as chaves você ainda usa o backlog e o torneio. Busca e recomendações precisam da API.",
+                "Sem as chaves você ainda usa o backlog e o sorteio. Busca e recomendações precisam da API.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

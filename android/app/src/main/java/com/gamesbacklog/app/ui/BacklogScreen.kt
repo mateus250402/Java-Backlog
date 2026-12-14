@@ -32,7 +32,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import com.gamesbacklog.core.GameCollection
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -75,7 +92,6 @@ fun BacklogScreen(
     onAdd: (String) -> Unit,
     onImport: () -> Unit,
     onOpenGame: (Long) -> Unit,
-    onOpenStats: () -> Unit,
 ) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
@@ -105,30 +121,20 @@ fun BacklogScreen(
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (!all.isNullOrEmpty()) {
-            item(key = "stats", span = { GridItemSpan(maxLineSpan) }) { StatsHeader(all.orEmpty(), onOpenStats) }
             val playing = all.orEmpty().filter { it.playing }
             if (playing.isNotEmpty() && filter.isDefault) {
-                item(key = "playing-header", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Jogando agora", playing.size) }
                 items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
                     PlayingCard(game) { onOpenGame(game.id) }
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
-                Filters(filter, vm::updateFilter) {
-                    CollectionFilterChip(
-                        collections = collections,
-                        selected = filter.collection,
-                        onSelect = { id -> vm.updateFilter { it.copy(collection = id) } },
-                        onNew = { creatingCollection = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Filters(filter, collections, vm::updateFilter, onNewCollection = { creatingCollection = true })
             }
             if (selectedCollection != null || creatingCollection) item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
                 CollectionBar(
@@ -188,14 +194,6 @@ fun BacklogScreen(
 }
 
 @Composable
-private fun SectionHeader(title: String, count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Pill("$count", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-@Composable
 private fun PlayingCard(game: Game, onClick: () -> Unit) {
     val colors = platformColors(game.platform, played = true, platinumed = false)
     Card(
@@ -224,58 +222,65 @@ private fun PlayingCard(game: Game, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun StatsHeader(games: List<Game>, onOpenStats: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        shadowElevation = 2.dp,
-        color = Color.Transparent,
-        onClick = onOpenStats,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-    ) {
-        Column(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)))) {
-            Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp)) {
-                Stat("${games.size}", "jogos", Modifier.weight(1f))
-                Stat("${games.count { it.inQueue && !it.playing }}", "na fila", Modifier.weight(1f))
-                Stat("${games.count { it.played }}", "finalizados", Modifier.weight(1f))
-                Stat("${games.count { it.platinumed }}", "platinas", Modifier.weight(1f))
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp, top = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.BarChart, null, Modifier.size(16.dp), tint = scheme.onPrimaryContainer.copy(alpha = 0.75f))
-                Text(" Ver estatísticas", style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.75f))
-            }
-        }
-    }
+private fun BacklogFilter.status(): PlayStatus? = when {
+    wantToPlay -> PlayStatus.WANT
+    playing -> PlayStatus.PLAYING
+    platinumed -> PlayStatus.PLATINUM
+    played -> PlayStatus.PLAYED
+    else -> null
 }
 
-@Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.titleLarge.fontFamily, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
-    }
-}
+private fun BacklogFilter.withStatus(s: PlayStatus?) = copy(
+    wantToPlay = s == PlayStatus.WANT,
+    playing = s == PlayStatus.PLAYING,
+    played = s == PlayStatus.PLAYED,
+    platinumed = s == PlayStatus.PLATINUM,
+)
 
+/** Search with sort and filter buttons; the filters live in a bottom sheet and show up as removable chips. */
 @Composable
 private fun Filters(
     filter: BacklogFilter,
+    collections: List<GameCollection>,
     update: ((BacklogFilter) -> BacklogFilter) -> Unit,
-    collectionChip: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    onNewCollection: () -> Unit,
 ) {
+    var sheet by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val status = filter.status()
+    val collection = collections.firstOrNull { it.id == filter.collection }
+    val active = listOfNotNull(filter.platform.ifEmpty { null }, status, filter.length, collection).size
+
     Column {
         TextField(
             value = filter.search,
             onValueChange = { v -> update { it.copy(search = v) } },
-            placeholder = { Text("Pesquisar no backlog") },
+            placeholder = { Text("Pesquisar no backlog", maxLines = 1) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = if (filter.search.isNotEmpty()) {
-                { IconButton(onClick = { update { it.copy(search = "") } }) { Icon(Icons.Rounded.Clear, "Limpar busca") } }
-            } else null,
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (filter.search.isNotEmpty()) {
+                        IconButton(onClick = { update { it.copy(search = "") } }) { Icon(Icons.Rounded.Clear, "Limpar busca") }
+                    }
+                    Box {
+                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Ordenar: ${filter.sort.label}") }
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            SortOrder.entries.forEach { o ->
+                                DropdownMenuItem(
+                                    text = { Text(o.label) },
+                                    onClick = { sortMenu = false; update { it.copy(sort = o) } },
+                                    trailingIcon = if (o == filter.sort) { { Icon(Icons.Rounded.Check, null) } } else null,
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = { sheet = true }, modifier = Modifier.padding(end = 4.dp)) {
+                        BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) {
+                            Icon(Icons.Rounded.FilterList, if (active > 0) "Filtros, $active ativo(s)" else "Filtros")
+                        }
+                    }
+                }
+            },
             singleLine = true,
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
@@ -284,64 +289,77 @@ private fun Filters(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                DropdownChip(
-                    selected = filter.platform,
-                    options = listOf("") + PLATFORMS,
-                    label = { it.ifEmpty { "Plataforma" } },
-                    onSelect = { p -> update { it.copy(platform = p) } },
-                    active = filter.platform.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                )
-                DropdownChip(
-                    selected = filter.sort,
-                    options = SortOrder.entries,
-                    label = { it.label },
-                    chipLabel = { when (it) { SortOrder.RECENT -> "Recentes"; SortOrder.ALPHA -> "A–Z"; SortOrder.SCORE -> "Nota" } },
-                    onSelect = { s -> update { it.copy(sort = s) } },
-                    modifier = Modifier.weight(1f),
-                )
-                val current = when {
-                    filter.wantToPlay -> PlayStatus.WANT
-                    filter.playing -> PlayStatus.PLAYING
-                    filter.platinumed -> PlayStatus.PLATINUM
-                    filter.played -> PlayStatus.PLAYED
-                    else -> null
-                }
-                DropdownChip(
-                    selected = current,
-                    options = listOf(null) + PlayStatus.entries,
-                    label = { it?.label ?: "Status" },
-                    onSelect = { s ->
-                        update {
-                            it.copy(
-                                wantToPlay = s == PlayStatus.WANT,
-                                playing = s == PlayStatus.PLAYING,
-                                played = s == PlayStatus.PLAYED,
-                                platinumed = s == PlayStatus.PLATINUM,
-                            )
-                        }
-                    },
-                    active = current != null,
-                    modifier = Modifier.weight(1f),
-                )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-            DropdownChip(
-                selected = filter.length,
-                options = listOf(null) + GameLength.entries,
-                label = { it?.label ?: "Qualquer duração" },
-                chipLabel = { it?.chip ?: "Duração" },
-                onSelect = { l -> update { it.copy(length = l) } },
-                active = filter.length != null,
-                modifier = Modifier.weight(1f),
-            )
-            collectionChip()
-            Spacer(Modifier.weight(1f))
+        if (active > 0) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                status?.let { ActiveFilter(it.label) { update { f -> f.withStatus(null) } } }
+                if (filter.platform.isNotEmpty()) ActiveFilter(filter.platform) { update { it.copy(platform = "") } }
+                filter.length?.let { ActiveFilter(it.chip) { update { f -> f.copy(length = null) } } }
+                collection?.let { ActiveFilter(it.name) { update { f -> f.copy(collection = null) } } }
+            }
         }
     }
+
+    if (sheet) {
+        ModalBottomSheet(onDismissRequest = { sheet = false }) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Filtros", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    if (active > 0) {
+                        TextButton(onClick = { update { BacklogFilter(search = it.search, sort = it.sort) } }) { Text("Limpar") }
+                    }
+                }
+                FilterGroup("Status") {
+                    PlayStatus.entries.forEach { s ->
+                        ToggleChip(s.label, status == s) { update { it.withStatus(if (status == s) null else s) } }
+                    }
+                }
+                FilterGroup("Plataforma") {
+                    PLATFORMS.forEach { p ->
+                        ToggleChip(p, filter.platform == p) { update { it.copy(platform = if (it.platform == p) "" else p) } }
+                    }
+                }
+                FilterGroup("Duração") {
+                    GameLength.entries.forEach { l ->
+                        ToggleChip(l.label, filter.length == l) { update { it.copy(length = if (it.length == l) null else l) } }
+                    }
+                }
+                FilterGroup("Coleção") {
+                    collections.forEach { c ->
+                        ToggleChip(c.name, filter.collection == c.id) { update { it.copy(collection = if (it.collection == c.id) null else c.id) } }
+                    }
+                    AssistChip(
+                        onClick = { sheet = false; onNewCollection() },
+                        label = { Text("Nova coleção") },
+                        leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                    )
+                }
+                Button(onClick = { sheet = false }, modifier = Modifier.fillMaxWidth()) { Text("Ver jogos") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterGroup(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun ActiveFilter(label: String, onRemove: () -> Unit) {
+    InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingIcon = { Icon(Icons.Rounded.Close, "Remover filtro $label", Modifier.size(InputChipDefaults.IconSize)) },
+    )
 }
 
 @Composable

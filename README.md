@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Organize, avalie e descubra o próximo jogo que vale o seu tempo.</strong><br>
-  App Android nativo, 100% local, com busca na IGDB, recomendações, sorteio e torneio.
+  App Android nativo, 100% local, com busca na IGDB, recomendações e sorteio por humor.
 </p>
 
 <p align="center">
@@ -51,7 +51,6 @@
   <img src="screenshots/android/para-voce.jpg" alt="Para você" width="250">
 </p>
 <p align="center">
-  <img src="screenshots/android/torneio.jpg" alt="Torneio" width="250">
   <img src="screenshots/android/sorteio.jpg" alt="Sorteio" width="250">
   <img src="screenshots/android/estatisticas.jpg" alt="Estatísticas" width="250">
 </p>
@@ -85,14 +84,12 @@ Requer Android 8.0 ou superior.
 | **Nota simples ou detalhada** | Uma nota de 0 a 10, ou seis critérios com pesos e penalidade de desempenho. [Veja como funciona](#como-funciona-a-nota). |
 | **Busca na IGDB** | Capa, gêneros, data de lançamento, nota da crítica, nota do público e sinopse. |
 | **Para você** | Três abas: Em alta, Para você (baseada no seu gosto) e Aclamados. |
-| **Sorteio** | Roleta que escolhe um jogo da fila quando você não consegue decidir. |
-| **Torneio** | Chave mata-mata entre os jogos da fila. O vencedor é o próximo a jogar. |
+| **O que jogar?** | Escolha um humor (curto, relaxante, história...) e a roleta sorteia um jogo da fila. |
 | **Estatísticas** | Resumo, jogos por plataforma, distribuição das notas e gêneros favoritos. |
 | **Temas** | Claro, escuro e 13 temas especiais inspirados nos vencedores de Jogo do Ano. |
-| **Backup** | Exporte e restaure todo o backlog em um arquivo `.json`. |
+| **Backup** | Exporte e restaure todo o backlog em um arquivo `.json`, com backup automático. Também traz o `backlog.db` da versão de PC. |
 | **Comparar com um amigo** | Abra o backup de outra pessoa e veja a afinidade, os jogos em comum e o que só cada um tem. |
-| **Importar do PC** | Traga o `backlog.db` da versão desktop para o celular. |
-| **Widgets** | Quatro widgets compactos para a tela inicial: Jogando agora, Sortear jogo, Quero jogar e Resumo. [Veja abaixo](#widgets). |
+| **Widgets** | Dois widgets compactos para a tela inicial: Jogando agora e Próximo lançamento. [Veja abaixo](#widgets). |
 | **Consultar preço** | Nos jogos ainda não terminados, abre uma busca de preços no navegador. |
 
 Tudo fica salvo no próprio celular. A única conexão externa é a API da IGDB, usada para buscar jogos e gerar recomendações.
@@ -104,15 +101,10 @@ Tudo fica salvo no próprio celular. A única conexão externa é a API da IGDB,
 | Widget | O que faz |
 |--------|-----------|
 | **Jogando agora** | Uma linha com o jogo que você está jogando. Aumente a altura para ver a capa. |
-| **Sortear jogo** | Sorteia um jogo de "Quero jogar". Toque no resultado para abrir o jogo. |
-| **Quero jogar** | Lista da fila com capa e plataforma. Toque em um jogo para abrir. |
-| **Resumo** | Finalizados, fila, jogos do ano e horas jogadas. |
+| **Próximo lançamento** | O próximo jogo aguardado do backlog e quanto falta para ele lançar. |
 
 <p align="center">
-  <img src="screenshots/android/widget-jogando.png" alt="Widget Jogando agora" width="400"><br>
-  <img src="screenshots/android/widget-sortear.png" alt="Widget Sortear jogo" width="400"><br>
-  <img src="screenshots/android/widget-resumo.png" alt="Widget Resumo" width="400"><br>
-  <img src="screenshots/android/widget-quero-jogar.png" alt="Widget Quero jogar" width="400">
+  <img src="screenshots/android/widget-jogando.png" alt="Widget Jogando agora" width="400">
 </p>
 
 ---
@@ -192,7 +184,7 @@ A IGDB é gratuita e usa uma conta da Twitch para liberar o acesso.
 5. Clique em **New Secret** e copie o **Client Secret**.
 6. No Games Backlog, vá em **Ajustes** e cole os dois valores.
 
-Sem a chave, o backlog, as notas, o sorteio e o torneio continuam funcionando. Só a busca e as recomendações ficam desligadas.
+Sem a chave, o backlog, as notas e o sorteio continuam funcionando. Só a busca e as recomendações ficam desligadas.
 
 ---
 
@@ -211,7 +203,7 @@ Não. Instalar o APK novo por cima mantém os dados. Desinstalar o app, sim, apa
 Não. Ficam só no celular. A IGDB recebe apenas os termos de busca.
 
 **Já uso a versão PC. Dá para levar meus jogos?**
-Sim. Copie o arquivo `backlog.db` (fica em `~/.games-backlog/` no Linux e macOS, ou `C:\Users\<você>\.games-backlog\` no Windows) para o celular e use **Ajustes > Importar do PC**.
+Sim. Copie o arquivo `backlog.db` (fica em `~/.games-backlog/` no Linux e macOS, ou `C:\Users\<você>\.games-backlog\` no Windows) para o celular e use **Ajustes > Backup > Importar do PC**.
 
 **O app travou.**
 Abra **Ajustes > Diagnóstico** para ver o registro do erro e mande junto ao abrir uma issue.
@@ -238,7 +230,7 @@ Abra **Ajustes > Diagnóstico** para ver o registro do erro e mande junto ao abr
 ```
 android/
 ├── core/   Lógica pura em Kotlin, sem dependência de Android: filtros, recomendação,
-│           torneio, nota, consultas e parser da IGDB. Testada com JUnit.
+│           sorteio, nota, consultas e parser da IGDB. Testada com JUnit.
 └── app/    Room, DataStore, ViewModels, telas em Compose, temas e widget.
 ```
 

@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import com.gamesbacklog.app.data.SummaryTranslator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -167,15 +166,8 @@ private fun AboutContent(info: GameResult, padTop: Boolean = true) {
     info.summary?.takeIf { it.isNotBlank() }?.let { summary -> SummaryText(summary, expanded) { expanded = !expanded } }
 }
 
-/** Summary in the original English; "Traduzir" translates it on the device (ML Kit), toggling back to the original. */
 @Composable
-private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () -> Unit) {
-    var translated by remember(original) { mutableStateOf<String?>(null) }
-    var showTranslation by remember(original) { mutableStateOf(false) }
-    var loading by remember(original) { mutableStateOf(false) }
-    var failed by remember(original) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val text = if (showTranslation) translated ?: original else original
+private fun SummaryText(text: String, expanded: Boolean, onToggleExpand: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -183,44 +175,8 @@ private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () 
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 10.dp).animateContentSize(),
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (text.length > 180) {
-            TextButton(onClick = onToggleExpand) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
-        }
-        Spacer(Modifier.weight(1f))
-        if (loading) {
-            Text(
-                if (SummaryTranslator.isModelReady) "Traduzindo..." else "Baixando tradutor...",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            TextButton(onClick = {
-                if (showTranslation) {
-                    showTranslation = false
-                } else if (translated != null) {
-                    showTranslation = true
-                } else {
-                    loading = true
-                    failed = false
-                    scope.launch {
-                        translated = SummaryTranslator.translate(original)
-                        failed = translated == null
-                        showTranslation = translated != null
-                        loading = false
-                    }
-                }
-            }) {
-                Icon(Icons.Rounded.Translate, null, Modifier.size(16.dp))
-                Text(
-                    when {
-                        showTranslation -> "  Ver original"
-                        failed -> "  Tentar traduzir"
-                        else -> "  Traduzir"
-                    },
-                )
-            }
-        }
+    if (text.length > 180) {
+        TextButton(onClick = onToggleExpand) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
     }
 }
 

@@ -4,10 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -85,7 +83,7 @@ object PlayTimer {
     /** Ongoing notification with a chronometer; re-posted after boot or app update while running. */
     suspend fun showNotification(context: Context) {
         val timer = repo(context).timer.first() ?: return
-        if (!SessionReminder.canNotify(context)) return
+        if (!canNotify(context)) return
         val title = repo(context).gameTitle(timer.gameId) ?: return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL) == null) {
@@ -137,10 +135,10 @@ object PlayTimer {
             gameId?.let { putExtra(EXTRA_GAME, it) }
         }
 
-    /** Widgets and the Quick Settings tile follow the stopwatch state. */
-    fun refreshTile(context: Context) {
-        runCatching { TileService.requestListeningState(context, ComponentName(context, PlayTimerTile::class.java)) }
-    }
+    fun canNotify(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 33 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
     internal suspend fun handle(context: Context, intent: Intent) {
         when (intent.action) {
@@ -154,6 +152,8 @@ object PlayTimer {
                 toast(context, if (minutes > 0) "Registrado: ${Sessions.formatMinutes(minutes)} em $title" else "Menos de 1 minuto: nada registrado")
             }
             ACTION_DISCARD -> stop(context, save = false)
+            // Boot or app update: put the running stopwatch notification back.
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> showNotification(context)
         }
     }
 

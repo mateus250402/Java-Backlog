@@ -388,9 +388,7 @@ class BacklogRepository(
 
     suspend fun gameTitle(id: Long): String? = withContext(Dispatchers.IO) { dao.all().firstOrNull { it.id == id }?.title }
 
-    val sessionReminder: Flow<Int?> = settings.sessionReminder
 
-    suspend fun setSessionReminder(hour: Int?) = settings.setSessionReminder(hour)
 
     suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {
         compareWith(Backup.decode(text).games)
