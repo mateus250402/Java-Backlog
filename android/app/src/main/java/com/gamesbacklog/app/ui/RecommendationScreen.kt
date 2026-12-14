@@ -263,7 +263,7 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: 
                     }
                     Column {
                         IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        ShareIconButton(game.name, game.id)
+                        ShareIconButton(game.name, game.id, game.coverUrl)
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 6.dp)) {
