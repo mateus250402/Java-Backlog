@@ -2,9 +2,9 @@ name: Android
 
 on:
   push:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -35,10 +35,13 @@ jobs:
           echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
           ./gradlew :app:assembleRelease --no-daemon -PappVersionCode=$code -PupdateChannel=$CHANNEL
       - name: Rename APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name == 'main' && 'android-latest' || 'android-preview' }}
+        # version.json also carries the "what's new" history shown by the in-app update dialog.
         run: |
           cp app/build/outputs/apk/release/app-release.apk games-backlog.apk
-          printf '{"versionCode":%s,"versionName":"1.3.%s","sha":"%s"}\n' "$VERSION_CODE" "$VERSION_CODE" "${GITHUB_SHA::7}" > version.json
-          cat version.json
+          python3 ../.github/scripts/release_notes.py "$VERSION_CODE" "$TAG" "$GITHUB_SHA" version.json
       - uses: actions/upload-artifact@v4
         with:
           name: games-backlog-debug-apk

@@ -22,7 +22,13 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class AppRelease(val versionCode: Int, val versionName: String, val tag: String) {
+data class AppRelease(
+    val versionCode: Int,
+    val versionName: String,
+    val tag: String,
+    /** O que muda desde a versão instalada, mais recente primeiro. */
+    val notes: List<String> = emptyList(),
+) {
     val apkUrl get() = "$BASE/$tag/games-backlog.apk"
 
     companion object {
@@ -55,6 +61,24 @@ class Updater(private val context: Context) {
     private var job: Job? = null
     private var checkedOnStart = false
 
+    private val prefs = context.getSharedPreferences("updater", Context.MODE_PRIVATE)
+
+    /** Novidades da versão recém-instalada, mostradas uma vez depois de atualizar pelo app. */
+    val whatsNew = MutableStateFlow<List<String>?>(null)
+
+    init {
+        val pending = prefs.getInt(PENDING_CODE, 0)
+        if (pending in 1..BuildConfig.VERSION_CODE) {
+            val notes = prefs.getString(PENDING_NOTES, "").orEmpty().split("\n").filter { it.isNotBlank() }
+            if (notes.isNotEmpty()) whatsNew.value = notes
+            prefs.edit().remove(PENDING_CODE).remove(PENDING_NOTES).apply()
+        }
+    }
+
+    fun dismissWhatsNew() {
+        whatsNew.value = null
+    }
+
     val currentVersionCode get() = BuildConfig.VERSION_CODE
     val currentVersionName: String get() = BuildConfig.VERSION_NAME
 
@@ -78,6 +102,10 @@ class Updater(private val context: Context) {
 
     fun download(release: AppRelease) {
         if (job?.isActive == true) return
+        prefs.edit()
+            .putInt(PENDING_CODE, release.versionCode)
+            .putString(PENDING_NOTES, release.notes.joinToString("\n"))
+            .apply()
         job = scope.launch {
             _state.value = UpdateState.Downloading(release, null)
             _state.value = runCatching { fetchApk(release) }.fold(
@@ -118,7 +146,17 @@ class Updater(private val context: Context) {
 
     private fun fetchVersion(tag: String): AppRelease {
         val json = JSONObject(open("${AppRelease.BASE}/$tag/version.json").use { it.inputStream.bufferedReader().readText() })
-        return AppRelease(json.getInt("versionCode"), json.optString("versionName"), tag)
+        // "changes" traz as notas de cada versão; juntamos as de todas que o usuário ainda não tem.
+        val changes = json.optJSONArray("changes")
+        val notes = buildList {
+            if (changes != null) for (i in 0 until changes.length()) {
+                val entry = changes.optJSONObject(i) ?: continue
+                if (entry.optInt("versionCode") <= currentVersionCode) continue
+                val lines = entry.optJSONArray("notes") ?: continue
+                for (j in 0 until lines.length()) lines.optString(j).takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }.distinct()
+        return AppRelease(json.getInt("versionCode"), json.optString("versionName"), tag, notes)
     }
 
     private fun fetchApk(release: AppRelease): File {
@@ -169,6 +207,9 @@ class Updater(private val context: Context) {
         return conn
     }
 }
+
+private const val PENDING_CODE = "pending_version_code"
+private const val PENDING_NOTES = "pending_notes"
 
 private inline fun <T> HttpURLConnection.use(block: (HttpURLConnection) -> T): T =
     try { block(this) } finally { disconnect() }
