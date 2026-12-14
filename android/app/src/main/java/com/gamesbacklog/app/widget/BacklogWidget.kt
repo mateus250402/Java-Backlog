@@ -50,7 +50,8 @@ import androidx.glance.appwidget.action.actionSendBroadcast
 /** "Jogando agora": one line by default; grows into a cover poster when the widget is made taller. */
 class BacklogWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Responsive(setOf(TINY, LINE, POSTER))
+    // LocalSize is the matching bucket below, not the real width: each layout step needs its own size here.
+    override val sizeMode = SizeMode.Responsive(setOf(TINY, LINE, WIDE, FULL, POSTER))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = (context.applicationContext as BacklogApp).repository
@@ -67,6 +68,10 @@ class BacklogWidget : GlanceAppWidget() {
     companion object {
         val TINY = DpSize(50.dp, 40.dp)
         val LINE = DpSize(120.dp, 40.dp)
+        /** One row with the stopwatch button. */
+        val WIDE = DpSize(170.dp, 40.dp)
+        /** One row with stopwatch and "+" buttons. */
+        val FULL = DpSize(240.dp, 40.dp)
         val POSTER = DpSize(110.dp, 150.dp)
     }
 }
@@ -152,11 +157,11 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
                 )
             }
-            if (game != null && size.width >= 160.dp) {
+            if (game != null && size.width >= BacklogWidget.WIDE.width) {
                 RoundButton(timerAction, 32.dp, if (running) "■" else "▶", highlight = running)
                 Spacer(GlanceModifier.width(6.dp))
             }
-            if (game != null && size.width >= 230.dp) {
+            if (game != null && size.width >= BacklogWidget.FULL.width) {
                 RoundButton(log, 32.dp, "+")
                 Spacer(GlanceModifier.width(6.dp))
             }
