@@ -68,7 +68,7 @@ enum class ConfigSection(val key: String, val title: String, val subtitle: Strin
     IGDB("igdb", "API IGDB", "Chaves da Twitch para busca e recomendações", Icons.Rounded.Key, "Geral"),
     SESSIONS("sessoes", "Sessões de jogo", "Lembrete diário para registrar o que jogou", Icons.Rounded.Timer, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
-    DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e juntar jogos duplicados", Icons.Rounded.ContentCopy, "Seus dados"),
+    DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e excluir cópias no backlog", Icons.Rounded.ContentCopy, "Seus dados"),
     IMPORT("importar", "Importar do PC", "Trazer o backlog da versão desktop", Icons.Rounded.Computer, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Links de jogos e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
