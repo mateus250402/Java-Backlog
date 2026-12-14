@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,7 +79,21 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     val scroll = rememberScrollState()
     // A barra superior ganha fundo e título quando a capa sai de vista, para não cobrir o conteúdo.
     val barSolid by remember { derivedStateOf { scroll.value > 700 } }
-    LaunchedEffect(stored) { if (draft == null) draft = stored }
+    var showSessionSheet by remember { mutableStateOf(false) }
+    val logSession = rememberSessionLogger()
+    var lastStored by remember { mutableStateOf<Game?>(null) }
+    LaunchedEffect(stored) {
+        val s = stored ?: return@LaunchedEffect
+        val d = draft
+        val prev = lastStored
+        draft = when {
+            d == null || d == prev -> s
+            // A session changed hours/progress in the database: keep the user's other unsaved edits.
+            prev != null && (prev.hours != s.hours || prev.playing != s.playing) -> d.copy(hours = s.hours, playing = s.playing)
+            else -> d
+        }
+        lastStored = s
+    }
     val game = draft ?: return Loading()
     val changed = stored != null && game != stored
 
@@ -116,8 +131,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TimeToBeatLine(game)
                 if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
                 GameEditor(game) { draft = it }
+                if (!game.wishlist) GameSessionsCard(game) { showSessionSheet = true }
                 GameCollectionsSection(
                     gameId = game.id,
                     collections = collections,
@@ -174,6 +191,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     }
     }
 
+    if (showSessionSheet) {
+        SessionSheet(gameId = id, onDismiss = { showSessionSheet = false }, onConfirm = logSession)
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -201,5 +222,22 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 }
             }
         }
+    }
+}
+
+/** IGDB average time to beat, compared with the hours the user logged. */
+@Composable
+private fun TimeToBeatLine(game: Game) {
+    val ttb = game.timeToBeat?.takeIf { it > 0.0 } ?: return
+    fun h(v: Double) = formatHours(Math.round(v).toDouble().coerceAtLeast(1.0))
+    val played = game.hours?.takeIf { it > 0.0 }
+    val text = when {
+        game.played && played != null -> "Você levou ${formatHours(played)}. Média para zerar: ${h(ttb)}"
+        played != null && played < ttb -> "Média para zerar: ${h(ttb)}. Faltam cerca de ${h(ttb - played)}"
+        else -> "Média para zerar: ${h(ttb)} (história principal)"
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Schedule, null, Modifier.padding(end = 6.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,9 @@ import com.gamesbacklog.core.Bar
 
 @Composable
 fun StatsScreen() {
+    var logging by remember { mutableStateOf(false) }
+    val logSession = rememberSessionLogger()
+    if (logging) SessionSheet(gameId = null, onDismiss = { logging = false }, onConfirm = logSession)
     val repo = LocalRepository.current
     val vm: StatsViewModel = viewModel { StatsViewModel(repo) }
     val stats by vm.stats.collectAsState()
@@ -60,6 +66,25 @@ fun StatsScreen() {
                 BigNumber("${s.playing}", "jogando", Modifier.weight(1f), small = true)
                 BigNumber("${s.queue}", "na fila", Modifier.weight(1f), small = true)
                 BigNumber("${s.platinumed}", "platinas", Modifier.weight(1f), small = true)
+            }
+        }
+        ActivityCard(onLog = { logging = true })
+        if (s.queueTime.total > 0) {
+            SectionCard("Tempo para zerar a fila") {
+                val q = s.queueTime
+                if (q.withData == 0) {
+                    Hint("Ainda sem estimativas. Com a API do IGDB configurada, o app busca o tempo médio de cada jogo sozinho.")
+                } else {
+                    Row(Modifier.fillMaxWidth()) {
+                        BigNumber(formatScore(Math.round(q.hours).toDouble()), "horas", Modifier.weight(1f))
+                        BigNumber(formatScore(Math.round(q.hours / 2).toDouble()), "dias a 2 h/dia", Modifier.weight(1f))
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    Hint(
+                        "Soma do tempo médio da história principal (IGDB) de ${q.withData} de ${q.total} jogo(s) da fila, " +
+                            "descontando as horas que você já jogou.",
+                    )
+                }
             }
         }
         if (s.byPlatform.isNotEmpty()) {

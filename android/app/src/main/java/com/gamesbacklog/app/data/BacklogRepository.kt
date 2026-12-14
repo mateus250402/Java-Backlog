@@ -1,7 +1,10 @@
 package com.gamesbacklog.app.data
 
 import com.gamesbacklog.core.Backup
+import com.gamesbacklog.core.BackupSession
 import com.gamesbacklog.core.Compare
+import com.gamesbacklog.core.NO_RELEASE_DATE
+import com.gamesbacklog.core.NamedQuery
 import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.CollectionRules
 import com.gamesbacklog.core.Game
@@ -12,13 +15,17 @@ import com.gamesbacklog.core.IgdbException
 import com.gamesbacklog.core.IgdbQueries
 import com.gamesbacklog.core.ImportMerge
 import com.gamesbacklog.core.ImportPlan
+import com.gamesbacklog.core.PlaySession
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
 import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
+import com.gamesbacklog.core.Sessions
+import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -27,6 +34,7 @@ import kotlinx.coroutines.withContext
 class BacklogRepository(
     private val dao: GameDao,
     private val settings: SettingsStore,
+    private val sessionDao: SessionDao,
     private val collectionDao: CollectionDao,
 ) {
     private var client: IgdbClient? = null
@@ -95,8 +103,11 @@ class BacklogRepository(
 
     suspend fun info(game: Game): GameResult? = withContext(Dispatchers.IO) { matchFor(game) }
 
-    private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? =
-        IgdbQueries.bestMatch((client ?: igdb()).search(game.title), game.title, game.coverUrl, game.platform)
+    private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? {
+        val c = client ?: igdb()
+        game.igdbId?.takeIf { it > 0 }?.let { id -> c.query(IgdbQueries.byId(id)).firstOrNull()?.let { return it } }
+        return IgdbQueries.bestMatch(c.search(game.title), game.title, game.coverUrl, game.platform)
+    }
 
     /** IGDB data for a game a friend shared: exact by id when the link has one, else by name. */
     suspend fun sharedInfo(shared: SharedGame): GameResult? = withContext(Dispatchers.IO) {
@@ -113,12 +124,57 @@ class BacklogRepository(
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
         val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
-        val match = runCatching { matchFor(game) }.getOrNull()
+        val lookup = runCatching { matchFor(game) }
+        val match = lookup.getOrNull()
+        val id = match?.id
+        val ttb = if (id != null) runCatching { igdb().timeToBeat(listOf(id))[id] }.getOrNull() else null
         val enriched = stamped.copy(
             genres = match?.genres?.joinToString(","),
             themes = match?.themes?.joinToString(","),
+            // null = IGDB not reached: the background backfill tries again later.
+            igdbId = id ?: if (lookup.isSuccess) 0L else null,
+            timeToBeat = if (id != null) ttb?.main ?: 0.0 else null,
+            releaseDate = match?.let { it.releaseDate ?: NO_RELEASE_DATE },
         )
         dao.insert(GameEntity.from(enriched))
+    }
+
+    /**
+     * Fills IGDB id, time to beat and release date of games added before those existed.
+     * Ten games per round: one multiquery with ten searches, then one time-to-beat request.
+     */
+    suspend fun backfillIgdb(maxRounds: Int = 30): Int = withContext(Dispatchers.IO) {
+        if (!settings.current().isComplete) return@withContext 0
+        val client = igdb()
+        var filled = 0
+        val pending = dao.all().map { it.toGame() }.filter { it.igdbId == null || ((it.igdbId ?: 0L) > 0L && it.timeToBeat == null) }
+        for (batch in pending.chunked(10).take(maxRounds)) {
+            val searches = batch.mapIndexed { i, g ->
+                val known = g.igdbId ?: 0L
+                if (known > 0L) NamedQuery("s$i", IgdbQueries.byId(known))
+                else NamedQuery("s$i", IgdbQueries.search(g.title))
+            }
+            val res = client.multiOn(searches)
+            val matches = batch.mapIndexed { i, g ->
+                g to IgdbQueries.bestMatch(res.games("s$i"), g.title, g.coverUrl, g.platform)
+            }
+            val ids = matches.mapNotNull { it.second?.id }
+            val ttb = client.timeToBeat(ids)
+            for ((g, m) in matches) {
+                val id = m?.id
+                dao.setIgdbData(
+                    id = g.id,
+                    igdbId = id ?: 0L,
+                    timeToBeat = if (id != null) ttb[id]?.main ?: 0.0 else null,
+                    releaseDate = m?.let { it.releaseDate ?: NO_RELEASE_DATE },
+                    genres = m?.genres?.joinToString(","),
+                    themes = m?.themes?.joinToString(","),
+                )
+                filled++
+            }
+            delay(400) // IGDB allows 4 requests per second.
+        }
+        filled
     }
 
     suspend fun update(game: Game) = dao.update(GameEntity.from(game))
@@ -141,11 +197,14 @@ class BacklogRepository(
 
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
         val games = dao.all().map { it.toGame() }
+        val titles = games.associate { it.id to it.title }
+        val sessions = sessionDao.all().mapNotNull { s -> titles[s.gameId]?.let { BackupSession(it, s.day, s.minutes) } }
         Backup.encode(
             Backup(
                 exportedAt = System.currentTimeMillis(),
                 games = games,
                 ignored = dao.ignoredTitles(),
+                sessions = sessions,
                 collections = CollectionRules.toBackup(currentCollections(), games),
             ),
         )
@@ -154,7 +213,10 @@ class BacklogRepository(
     suspend fun restoreBackup(text: String): ImportPlan {
         val backup = withContext(Dispatchers.Default) { Backup.decode(text) }
         val plan = import(backup.games, backup.ignored)
+        // Games in the backup already carry their hours, so restored sessions don't add to them again.
         withContext(Dispatchers.IO) {
+            val restored = Sessions.restore(backup.sessions, dao.all().map { it.toGame() }, sessionDao.all().map { it.toSession() })
+            sessionDao.insertAll(restored.map { SessionEntity.from(it) })
             val existing = currentCollections().associateBy { CollectionRules.key(it.name) }
             CollectionRules.restorePlan(backup.collections, dao.all().map { it.toGame() }).forEach { (name, ids) ->
                 val current = existing[CollectionRules.key(name)]
@@ -164,6 +226,37 @@ class BacklogRepository(
         }
         return plan
     }
+
+    // Sessões de jogo ("joguei hoje"). Each session also adds its time to the game's hours.
+
+    val sessions: Flow<List<PlaySession>> = sessionDao.observeAll().map { list -> list.map { it.toSession() } }
+
+    fun sessionsFor(gameId: Long): Flow<List<PlaySession>> = sessionDao.observeFor(gameId).map { list -> list.map { it.toSession() } }
+
+    suspend fun logSession(gameId: Long, minutes: Int, day: Long = LocalDate.now().toEpochDay()): PlaySession? = withContext(Dispatchers.IO) {
+        val game = dao.all().firstOrNull { it.id == gameId } ?: return@withContext null
+        val session = PlaySession(gameId = gameId, day = day, minutes = minutes)
+        val id = sessionDao.insert(SessionEntity.from(session))
+        // Logging play means the game is in progress (unless it was already finished).
+        dao.update(game.copy(hours = Sessions.addHours(game.hours, minutes), playing = game.playing || (!game.played && !game.wishlist)))
+        session.copy(id = id)
+    }
+
+    suspend fun deleteSession(session: PlaySession) = withContext(Dispatchers.IO) {
+        sessionDao.delete(session.id)
+        dao.all().firstOrNull { it.id == session.gameId }?.let { dao.update(it.copy(hours = Sessions.addHours(it.hours, -session.minutes))) }
+    }
+
+    suspend fun restoreSession(session: PlaySession) = withContext(Dispatchers.IO) {
+        sessionDao.insert(SessionEntity.from(session))
+        dao.all().firstOrNull { it.id == session.gameId }?.let { dao.update(it.copy(hours = Sessions.addHours(it.hours, session.minutes))) }
+    }
+
+    suspend fun playedToday(): Boolean = withContext(Dispatchers.IO) { sessionDao.countOn(LocalDate.now().toEpochDay()) > 0 }
+
+    val sessionReminder: Flow<Int?> = settings.sessionReminder
+
+    suspend fun setSessionReminder(hour: Int?) = settings.setSessionReminder(hour)
 
     suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {
         val friend = Backup.decode(text).games.filter { !it.wishlist }

@@ -70,9 +70,8 @@ class AddGameViewModel(private val repo: BacklogRepository) : ViewModel() {
 
     val state = MutableStateFlow(SearchUiState())
 
-    val ownedTitles: StateFlow<Set<String>> = repo.games
-        .map { list -> list.map { it.title.lowercase() }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val owned: StateFlow<List<Game>> = repo.games
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var searchJob: kotlinx.coroutines.Job? = null
 
@@ -179,7 +178,7 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     val mood = MutableStateFlow<Mood?>(null)
 
-    val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) } }
+    val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) { g -> g.timeToBeat } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
@@ -189,7 +188,7 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
     fun selectMood(m: Mood?) {
         mood.value = m
-        val visible = Mood.filter(queue.value.orEmpty(), m).map { it.id }.toSet()
+        val visible = Mood.filter(queue.value.orEmpty(), m) { it.timeToBeat }.map { it.id }.toSet()
         selected.update { it intersect visible }
     }
 
@@ -237,6 +236,7 @@ class ConfigViewModel(private val repo: BacklogRepository) : ViewModel() {
         viewModelScope.launch {
             val result = runCatching { repo.saveCredentials(IgdbCredentials(clientId, clientSecret)) }
             state.value = ConfigUiState(error = result.exceptionOrNull()?.message, success = result.isSuccess)
+            if (result.isSuccess) runCatching { repo.backfillIgdb() }
         }
     }
 }
