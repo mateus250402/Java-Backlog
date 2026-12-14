@@ -70,7 +70,7 @@ enum class ConfigSection(val key: String, val title: String, val subtitle: Strin
     BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
     DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e excluir cópias no backlog", Icons.Rounded.ContentCopy, "Seus dados"),
     IMPORT("importar", "Importar do PC", "Trazer o backlog da versão desktop", Icons.Rounded.Computer, "Seus dados"),
-    SHARE("compartilhar", "Compartilhar com amigos", "Links de jogos e seu nome nos links", Icons.Rounded.Share, "Amigos"),
+    SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
     DIAGNOSTICS("diagnostico", "Diagnóstico", "Registro de erros do app", Icons.Rounded.BugReport, "Sobre o app");
 
@@ -128,7 +128,14 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
 }
 
 @Composable
-fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit, onOpenGame: (Long) -> Unit) {
+fun ConfigSectionScreen(
+    section: ConfigSection,
+    themeMode: ThemeMode,
+    onOpenBacklog: () -> Unit,
+    onCompare: () -> Unit,
+    onOpenPicks: () -> Unit,
+    onOpenGame: (Long) -> Unit,
+) {
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
     Column(
@@ -155,7 +162,7 @@ fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBack
             ConfigSection.BACKUP -> SectionCard(null) { BackupSection(onCompare) }
             ConfigSection.DUPLICATES -> SectionCard(null) { DuplicatesSection(onOpenGame) }
             ConfigSection.IMPORT -> SectionCard(null) { ImportSection(onOpenBacklog) }
-            ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection() }
+            ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection(onCompare, onOpenPicks) }
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
             ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
         }

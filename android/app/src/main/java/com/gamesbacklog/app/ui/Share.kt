@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.gamesbacklog.app.ui
 
@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.Recommend
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,8 +69,8 @@ import com.gamesbacklog.core.SharedGame
  * Opens the Android share sheet (WhatsApp, copy, ...) with the cover as a photo and the name + link as
  * its caption. Without a cover (no URL, offline and not cached) it shares only the text.
  */
-suspend fun shareGame(context: Context, name: String, igdbId: Long?, coverUrl: String?) {
-    val text = ShareLink.message(SharedGame(name, igdbId))
+suspend fun shareGame(context: Context, name: String, igdbId: Long?, coverUrl: String?, from: String? = null) {
+    val text = ShareLink.message(SharedGame(name, igdbId, from))
     val image = coverFile(context, coverUrl)?.let {
         runCatching { FileProvider.getUriForFile(context, "${context.packageName}.updates", it) }.getOrNull()
     }
@@ -104,13 +106,14 @@ private suspend fun coverFile(context: Context, url: String?): File? {
 @Composable
 fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Boolean = false) {
     val context = LocalContext.current
+    val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val onClick: () -> Unit = {
         if (!busy) {
             busy = true
             scope.launch {
-                try { shareGame(context, name, igdbId, coverUrl) } finally { busy = false }
+                try { shareGame(context, name, igdbId, coverUrl, repo.currentProfileName()) } finally { busy = false }
             }
         }
     }
@@ -131,12 +134,14 @@ fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Bool
 fun SharedGameScreen(
     shared: SharedGame,
     onBack: () -> Unit,
+    /** False when opened from "Indicados por amigos": the pick is already saved. */
+    record: Boolean = true,
     onOwned: (Long) -> Unit,
     onAdded: (Long) -> Unit,
     onOpenConfig: () -> Unit,
 ) {
     val repo = LocalRepository.current
-    val vm: SharedGameViewModel = viewModel(key = "shared-${shared.igdbId}-${shared.name}") { SharedGameViewModel(repo, shared) }
+    val vm: SharedGameViewModel = viewModel(key = "shared-${shared.igdbId}-${shared.name}") { SharedGameViewModel(repo, shared, recorded = !record) }
     val state by vm.state.collectAsState()
     var adding by remember { mutableStateOf<Game?>(null) }
 
@@ -158,7 +163,7 @@ fun SharedGameScreen(
             }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Um amigo te indicou",
+                    shared.from?.let { "$it te indicou" } ?: "Um amigo te indicou",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -231,7 +236,7 @@ private fun linksOpenInApp(context: Context): Boolean {
 }
 
 @Composable
-fun ShareLinksSection() {
+fun ShareLinksSection(onCompare: () -> Unit, onOpenPicks: () -> Unit) {
     val context = LocalContext.current
     var inApp by remember { mutableStateOf(linksOpenInApp(context)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -242,7 +247,19 @@ fun ShareLinksSection() {
         "Use o botão Compartilhar em um jogo para mandar o link para um amigo. Quem tem o app abre o jogo direto nele.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 12.dp),
     )
+    ProfileNameField()
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = SpacedRow, modifier = Modifier.padding(top = 8.dp)) {
+        TextButton(onClick = onCompare) {
+            Icon(Icons.Rounded.CompareArrows, null)
+            Text("  Comparar backlogs")
+        }
+        TextButton(onClick = onOpenPicks) {
+            Icon(Icons.Rounded.Recommend, null)
+            Text("  Indicados por amigos")
+        }
+    }
     if (inApp) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)

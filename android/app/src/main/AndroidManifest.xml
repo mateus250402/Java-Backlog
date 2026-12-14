@@ -38,12 +38,15 @@
                 <data android:scheme="https" />
                 <data android:host="mateus250402.github.io" />
                 <data android:pathPrefix="/Java-Backlog/g" />
+                <!-- Backlog de um amigo para comparar (resumo no fragmento do link). -->
+                <data android:pathPrefix="/Java-Backlog/c" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gamesbacklog" android:host="game" />
+                <data android:scheme="gamesbacklog" android:host="compare" />
             </intent-filter>
         </activity>
 

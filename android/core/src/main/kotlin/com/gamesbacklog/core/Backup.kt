@@ -51,9 +51,21 @@ data class Comparison(
             if (scored.isEmpty()) return null
             return (100 - scored.sumOf { it.difference } / scored.size * 10).toInt().coerceIn(0, 100)
         }
+
+    /** Games the friend finished that are still in my queue, best rated by the friend first. */
+    val friendFinishedMyQueue: List<ComparedGame>
+        get() = common.filter { it.friend.played && !it.mine.played }
+            .sortedByDescending { it.friend.score }
+
+    /** Games both rated with scores at least [Compare.GAP] apart, biggest gap first. */
+    val scoreGaps: List<ComparedGame>
+        get() = common.filter { it.bothScored && it.difference >= Compare.GAP }
+            .sortedByDescending { it.difference }
 }
 
 object Compare {
+    const val GAP = 2.0
+
     fun of(mine: List<Game>, friend: List<Game>): Comparison {
         val mineByKey = mine.associateBy { key(it.title) }
         val common = mutableListOf<ComparedGame>()
@@ -65,10 +77,40 @@ object Compare {
         val friendKeys = friend.map { key(it.title) }.toSet()
         return Comparison(
             common.sortedByDescending { if (it.bothScored) it.mine.score + it.friend.score else -1.0 },
-            onlyFriend.sortedByDescending { it.score },
+            onlyFriend.sortedWith(compareByDescending<Game> { it.played }.thenByDescending { it.score }),
             mine.count { key(it.title) !in friendKeys },
         )
     }
 
-    private fun key(title: String) = title.trim().lowercase()
+    private fun key(title: String) = ShareLink.titleKey(title).ifEmpty { title.trim().lowercase() }
+}
+
+/** A game a friend recommended (single-game link or "Quero jogar" in a comparison). */
+@Serializable
+data class FriendPick(
+    val title: String,
+    val from: String = "",
+    val coverUrl: String? = null,
+    val igdbId: Long? = null,
+    val at: Long = 0,
+) {
+    companion object {
+        private const val MAX = 300
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun decodeList(text: String?): List<FriendPick> =
+            if (text.isNullOrBlank()) emptyList()
+            else runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(serializer()), text) }.getOrDefault(emptyList())
+
+        fun encodeList(picks: List<FriendPick>): String =
+            json.encodeToString(kotlinx.serialization.builtins.ListSerializer(serializer()), picks)
+
+        /** Newest first; the same game from the same friend replaces the older entry. */
+        fun add(picks: List<FriendPick>, pick: FriendPick): List<FriendPick> {
+            val k = ShareLink.titleKey(pick.title) to pick.from.trim().lowercase()
+            val old = picks.firstOrNull { (ShareLink.titleKey(it.title) to it.from.trim().lowercase()) == k }
+            val merged = pick.copy(coverUrl = pick.coverUrl ?: old?.coverUrl, igdbId = pick.igdbId ?: old?.igdbId)
+            return (listOf(merged) + picks.filter { it !== old }).take(MAX)
+        }
+    }
 }
