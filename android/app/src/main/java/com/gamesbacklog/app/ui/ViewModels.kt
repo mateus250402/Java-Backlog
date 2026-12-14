@@ -8,6 +8,7 @@ import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameFilter
 import com.gamesbacklog.core.GameResult
+import com.gamesbacklog.core.Mood
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.Tournament
 import com.gamesbacklog.core.TournamentState
@@ -153,14 +154,25 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
 
 class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
 
-    val candidates: StateFlow<List<Game>?> = repo.games
+    val queue: StateFlow<List<Game>?> = repo.games
         .map { list -> list.filter { it.inQueue && !it.playing } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val mood = MutableStateFlow<Mood?>(null)
+
+    val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
     val state = MutableStateFlow<TournamentState?>(null)
 
     fun toggle(id: Long) = selected.update { if (id in it) it - id else it + id }
+
+    fun selectMood(m: Mood?) {
+        mood.value = m
+        val visible = Mood.filter(queue.value.orEmpty(), m).map { it.id }.toSet()
+        selected.update { it intersect visible }
+    }
 
     fun selectAll(all: Boolean) = selected.update { if (all) candidates.value.orEmpty().map { it.id }.toSet() else emptySet() }
 
@@ -169,10 +181,13 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
         state.value = Tournament.start(games)
     }
 
-    fun draw() {
+    fun drawPool(): List<Game> {
         val all = candidates.value.orEmpty()
-        val pool = all.filter { it.id in selected.value }.ifEmpty { all }
-        state.value = Tournament.draw(pool)?.copy(drawId = System.nanoTime())
+        return all.filter { it.id in selected.value }.ifEmpty { all }
+    }
+
+    fun draw() {
+        state.value = Tournament.draw(drawPool())?.copy(drawId = System.nanoTime())
     }
 
     fun vote(winner: Game) {

@@ -29,6 +29,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +53,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -71,12 +74,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.Mood
 import com.gamesbacklog.core.TournamentState
 
 @Composable
 fun TournamentScreen(onOpenGame: (Long) -> Unit, onAdd: () -> Unit) {
     val repo = LocalRepository.current
     val vm: TournamentViewModel = viewModel { TournamentViewModel(repo) }
+    val queue by vm.queue.collectAsState()
+    val mood by vm.mood.collectAsState()
     val candidates by vm.candidates.collectAsState()
     val selected by vm.selected.collectAsState()
     val state by vm.state.collectAsState()
@@ -84,16 +90,14 @@ fun TournamentScreen(onOpenGame: (Long) -> Unit, onAdd: () -> Unit) {
     BackHandler(enabled = state != null) { vm.reset() }
 
     when (val s = state) {
-        null -> Selection(candidates, selected, vm::toggle, vm::selectAll, vm::start, vm::draw, onAdd)
+        null -> Selection(queue, mood, vm::selectMood, candidates, selected, vm::toggle, vm::selectAll, vm::start, vm::draw, onAdd)
         is TournamentState.Battle -> Battle(s, vm::vote, vm::reset)
         is TournamentState.Winner -> {
             var revealed by remember(s.drawId, s.game.id) { mutableStateOf(!s.drawn) }
             if (revealed) {
                 Winner(s.game, s.drawn, { onOpenGame(s.game.id) }, vm::reset, vm::draw)
             } else {
-                val all = candidates.orEmpty()
-                val pool = all.filter { it.id in selected }.ifEmpty { all }
-                DrawSpin(pool, s.game) { revealed = true }
+                DrawSpin(remember(s.drawId) { vm.drawPool() }, s.game) { revealed = true }
             }
         }
     }
@@ -101,6 +105,9 @@ fun TournamentScreen(onOpenGame: (Long) -> Unit, onAdd: () -> Unit) {
 
 @Composable
 private fun Selection(
+    queue: List<Game>?,
+    mood: Mood?,
+    onMood: (Mood?) -> Unit,
     candidates: List<Game>?,
     selected: Set<Long>,
     onToggle: (Long) -> Unit,
@@ -109,8 +116,8 @@ private fun Selection(
     onDraw: () -> Unit,
     onAdd: () -> Unit,
 ) {
-    if (candidates == null) return Loading()
-    if (candidates.size < 2) {
+    if (queue == null || candidates == null) return Loading()
+    if (queue.size < 2) {
         EmptyState(
             Icons.Rounded.EmojiEvents,
             "Precisa de pelo menos 2 jogos na fila",
@@ -126,15 +133,24 @@ private fun Selection(
         ) {
             item {
                 Text(
-                    "Escolha os candidatos para um mata-mata em chaves, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a fila.",
+                    "Escolha os candidatos para um mata-mata em chaves, ou sorteie um jogo direto. Sem seleção, o sorteio usa toda a lista abaixo.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                MoodPicker(queue, mood, onMood)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${selected.size} de ${candidates.size} selecionados", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     val allSelected = selected.size == candidates.size
                     TextButton(onClick = { onSelectAll(!allSelected) }) { Text(if (allSelected) "Limpar" else "Selecionar todos") }
                 }
+            }
+            if (candidates.isEmpty()) item {
+                Text(
+                    "Nenhum jogo da fila combina com esse humor.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp).fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
             items(candidates, key = { it.id }) { game ->
                 val checked = game.id in selected
@@ -158,7 +174,7 @@ private fun Selection(
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDraw, modifier = Modifier.weight(1f).height(52.dp)) {
+                OutlinedButton(onClick = onDraw, enabled = candidates.isNotEmpty(), modifier = Modifier.weight(1f).height(52.dp)) {
                     Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
                     Text("  Sortear", maxLines = 1)
                 }
@@ -169,6 +185,37 @@ private fun Selection(
                 ) { Text(if (selected.size < 2) "Selecione 2+ para duelar" else "Duelar (${selected.size})", maxLines = 1) }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoodPicker(queue: List<Game>, mood: Mood?, onMood: (Mood?) -> Unit) {
+    val counts = remember(queue) { Mood.entries.associateWith { m -> Mood.filter(queue, m).size } }
+    Text(
+        "Com qual humor?",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = mood == null, onClick = { onMood(null) }, label = { Text("Qualquer") })
+        Mood.entries.forEach { m ->
+            val count = counts[m] ?: 0
+            FilterChip(
+                selected = mood == m,
+                onClick = { onMood(if (mood == m) null else m) },
+                enabled = count > 0 || mood == m,
+                label = { Text("${m.label} · $count") },
+            )
+        }
+    }
+    mood?.let {
+        Text(
+            it.hint + if (it == Mood.SHORT) " (estimado pelo gênero)" else "",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
