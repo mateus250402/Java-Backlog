@@ -166,7 +166,7 @@ fun AddGameScreen(
                 vm.add(final) {
                     if (fromRecommendation) onBack()
                     scope.launch {
-                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog", "Ver backlog")
+                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog", "Ver backlog", duration = androidx.compose.material3.SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) onOpenBacklog()
                     }
                 }
@@ -238,7 +238,8 @@ private val RETRO_PLATFORM_HINTS = listOf(
 
 private fun isRetroPlatform(name: String): Boolean {
     val n = name.lowercase().trim()
-    return n == "playstation" || n == "xbox" || RETRO_PLATFORM_HINTS.any { it in n }
+    // DS counts as retro, 3DS does not.
+    return n == "playstation" || n == "xbox" || n == "nintendo ds" || n == "nintendo dsi" || RETRO_PLATFORM_HINTS.any { it in n }
 }
 
 fun guessPlatform(result: GameResult): String {
