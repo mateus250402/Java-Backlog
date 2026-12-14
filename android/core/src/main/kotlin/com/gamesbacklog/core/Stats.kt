@@ -14,6 +14,7 @@ data class BacklogStats(
     val byPlatform: List<Bar>,
     val topGenres: List<Bar>,
     val scoreDistribution: List<Bar>,
+    val queueTime: QueueTime = QueueTime(0.0, 0, 0),
 ) {
     val completionRate: Int get() = if (total - wishlist > 0) played * 100 / (total - wishlist) else 0
 }
@@ -45,6 +46,7 @@ object Stats {
             byPlatform = byPlatform,
             topGenres = genres,
             scoreDistribution = distribution,
+            queueTime = Backlog.hoursToBeat(games),
         )
     }
 }

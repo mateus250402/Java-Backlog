@@ -3,6 +3,8 @@ package com.gamesbacklog.app.data
 import com.gamesbacklog.core.Backup
 import com.gamesbacklog.core.BackupSession
 import com.gamesbacklog.core.Compare
+import com.gamesbacklog.core.NO_RELEASE_DATE
+import com.gamesbacklog.core.NamedQuery
 import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameResult
@@ -21,6 +23,7 @@ import com.gamesbacklog.core.Sessions
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -69,8 +72,11 @@ class BacklogRepository(
 
     suspend fun info(game: Game): GameResult? = withContext(Dispatchers.IO) { matchFor(game) }
 
-    private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? =
-        IgdbQueries.bestMatch((client ?: igdb()).search(game.title), game.title, game.coverUrl, game.platform)
+    private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? {
+        val c = client ?: igdb()
+        game.igdbId?.takeIf { it > 0 }?.let { id -> c.query(IgdbQueries.byId(id)).firstOrNull()?.let { return it } }
+        return IgdbQueries.bestMatch(c.search(game.title), game.title, game.coverUrl, game.platform)
+    }
 
     /** IGDB data for a game a friend shared: exact by id when the link has one, else by name. */
     suspend fun sharedInfo(shared: SharedGame): GameResult? = withContext(Dispatchers.IO) {
@@ -87,12 +93,57 @@ class BacklogRepository(
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
         val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
-        val match = runCatching { matchFor(game) }.getOrNull()
+        val lookup = runCatching { matchFor(game) }
+        val match = lookup.getOrNull()
+        val id = match?.id
+        val ttb = if (id != null) runCatching { igdb().timeToBeat(listOf(id))[id] }.getOrNull() else null
         val enriched = stamped.copy(
             genres = match?.genres?.joinToString(","),
             themes = match?.themes?.joinToString(","),
+            // null = IGDB not reached: the background backfill tries again later.
+            igdbId = id ?: if (lookup.isSuccess) 0L else null,
+            timeToBeat = if (id != null) ttb?.main ?: 0.0 else null,
+            releaseDate = match?.let { it.releaseDate ?: NO_RELEASE_DATE },
         )
         dao.insert(GameEntity.from(enriched))
+    }
+
+    /**
+     * Fills IGDB id, time to beat and release date of games added before those existed.
+     * Ten games per round: one multiquery with ten searches, then one time-to-beat request.
+     */
+    suspend fun backfillIgdb(maxRounds: Int = 30): Int = withContext(Dispatchers.IO) {
+        if (!settings.current().isComplete) return@withContext 0
+        val client = igdb()
+        var filled = 0
+        val pending = dao.all().map { it.toGame() }.filter { it.igdbId == null || ((it.igdbId ?: 0L) > 0L && it.timeToBeat == null) }
+        for (batch in pending.chunked(10).take(maxRounds)) {
+            val searches = batch.mapIndexed { i, g ->
+                val known = g.igdbId ?: 0L
+                if (known > 0L) NamedQuery("s$i", IgdbQueries.byId(known))
+                else NamedQuery("s$i", IgdbQueries.search(g.title))
+            }
+            val res = client.multiOn(searches)
+            val matches = batch.mapIndexed { i, g ->
+                g to IgdbQueries.bestMatch(res.games("s$i"), g.title, g.coverUrl, g.platform)
+            }
+            val ids = matches.mapNotNull { it.second?.id }
+            val ttb = client.timeToBeat(ids)
+            for ((g, m) in matches) {
+                val id = m?.id
+                dao.setIgdbData(
+                    id = g.id,
+                    igdbId = id ?: 0L,
+                    timeToBeat = if (id != null) ttb[id]?.main ?: 0.0 else null,
+                    releaseDate = m?.let { it.releaseDate ?: NO_RELEASE_DATE },
+                    genres = m?.genres?.joinToString(","),
+                    themes = m?.themes?.joinToString(","),
+                )
+                filled++
+            }
+            delay(400) // IGDB allows 4 requests per second.
+        }
+        filled
     }
 
     suspend fun update(game: Game) = dao.update(GameEntity.from(game))

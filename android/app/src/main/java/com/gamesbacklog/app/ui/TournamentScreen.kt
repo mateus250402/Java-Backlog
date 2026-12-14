@@ -191,7 +191,7 @@ private fun Selection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoodPicker(queue: List<Game>, mood: Mood?, onMood: (Mood?) -> Unit) {
-    val counts = remember(queue) { Mood.entries.associateWith { m -> Mood.filter(queue, m).size } }
+    val counts = remember(queue) { Mood.entries.associateWith { m -> Mood.filter(queue, m) { it.timeToBeat }.size } }
     Text(
         "Com qual humor?",
         style = MaterialTheme.typography.titleSmall,
@@ -212,7 +212,7 @@ private fun MoodPicker(queue: List<Game>, mood: Mood?, onMood: (Mood?) -> Unit) 
     }
     mood?.let {
         Text(
-            it.hint + if (it == Mood.SHORT) " (estimado pelo gênero)" else "",
+            it.hint + if (it == Mood.SHORT) " (até 12 h pelo IGDB, ou pelo gênero)" else "",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

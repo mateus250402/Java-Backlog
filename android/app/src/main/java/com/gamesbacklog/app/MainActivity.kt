@@ -306,6 +306,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     onBack = { nav.switchTab(Routes.RECOMMEND) },
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
                     onOpenConfig = { nav.navigate(Routes.CONFIG) },
+                    onOpenGame = { nav.navigate(Routes.game(it)) },
                 )
             }
             composable(Routes.RECOMMEND) {
@@ -322,6 +323,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     themeMode = themeMode,
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
                     onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
+                    onOpenGame = { nav.navigate(Routes.game(it)) },
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
