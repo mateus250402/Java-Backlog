@@ -157,7 +157,9 @@ fun BacklogScreen(
                 EmptyState(
                     Icons.Rounded.SearchOff,
                     if (filter.search.isNotBlank()) "\"${filter.search.trim()}\" não está no seu backlog" else "Nenhum jogo com esses filtros",
-                    null,
+                    if (filter.length != null && all.orEmpty().none { (it.timeToBeat ?: 0.0) > 0.0 }) {
+                        "O tempo para zerar ainda não foi carregado. Veja em Ajustes > API IGDB e dados dos jogos."
+                    } else null,
                 ) {
                     TextButton(onClick = { vm.updateFilter { BacklogFilter() } }) { Text("Limpar filtros") }
                     if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }

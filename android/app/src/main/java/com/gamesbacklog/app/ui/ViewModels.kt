@@ -236,7 +236,7 @@ class ConfigViewModel(private val repo: BacklogRepository) : ViewModel() {
         viewModelScope.launch {
             val result = runCatching { repo.saveCredentials(IgdbCredentials(clientId, clientSecret)) }
             state.value = ConfigUiState(error = result.exceptionOrNull()?.message, success = result.isSuccess)
-            if (result.isSuccess) runCatching { repo.backfillIgdb() }
+            if (result.isSuccess) repo.startBackfill()
         }
     }
 }

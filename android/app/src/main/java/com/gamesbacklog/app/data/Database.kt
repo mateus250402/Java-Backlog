@@ -140,10 +140,13 @@ interface GameDao {
 
     /** Fills IGDB data without touching what the user edits (status, score, hours...). */
     @Query(
-        "UPDATE games SET igdb_id = :igdbId, time_to_beat = :timeToBeat, release_date = :releaseDate, " +
+        "UPDATE games SET igdb_id = :igdbId, release_date = :releaseDate, " +
             "genres = COALESCE(genres, :genres), themes = COALESCE(themes, :themes) WHERE id = :id",
     )
-    suspend fun setIgdbData(id: Long, igdbId: Long, timeToBeat: Double?, releaseDate: Long?, genres: String?, themes: String?)
+    suspend fun setIgdbMatch(id: Long, igdbId: Long, releaseDate: Long?, genres: String?, themes: String?)
+
+    @Query("UPDATE games SET time_to_beat = :hours WHERE id = :id")
+    suspend fun setTimeToBeat(id: Long, hours: Double)
 
     @Query("UPDATE games SET release_date = :releaseDate WHERE id = :id")
     suspend fun setReleaseDate(id: Long, releaseDate: Long)

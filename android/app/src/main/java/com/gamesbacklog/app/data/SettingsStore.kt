@@ -87,6 +87,15 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { if (hour == null) it.remove(reminderKey) else it[reminderKey] = hour }
     }
 
+    private val hltbPassKey = androidx.datastore.preferences.core.booleanPreferencesKey("hltb_pass_done")
+
+    /** True once every game without a time to beat was also looked up on HowLongToBeat. */
+    suspend fun hltbPassDone(): Boolean = context.dataStore.data.first()[hltbPassKey] ?: false
+
+    suspend fun setHltbPassDone() {
+        context.dataStore.edit { it[hltbPassKey] = true }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 /** Categorias de Ajustes. Para incluir um item novo, adicione aqui e trate em [ConfigSectionScreen]. */
 enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
-    IGDB("igdb", "API IGDB", "Chaves da Twitch para busca e recomendações", Icons.Rounded.Key, "Geral"),
+    IGDB("igdb", "API IGDB e dados dos jogos", "Chaves da Twitch, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
     SESSIONS("sessoes", "Sessões de jogo", "Lembrete diário para registrar o que jogou", Icons.Rounded.Timer, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
     DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e excluir cópias no backlog", Icons.Rounded.ContentCopy, "Seus dados"),
@@ -157,7 +157,10 @@ fun ConfigSectionScreen(
                 }
                 SectionCard("Temas especiais") { SpecialThemeSection() }
             }
-            ConfigSection.IGDB -> SectionCard(null) { IgdbSection() }
+            ConfigSection.IGDB -> {
+                SectionCard("Chaves da API") { IgdbSection() }
+                SectionCard("Tempo para zerar e lançamentos") { GameDataSection() }
+            }
             ConfigSection.SESSIONS -> SectionCard(null) { SessionReminderSection() }
             ConfigSection.BACKUP -> SectionCard(null) { BackupSection(onCompare) }
             ConfigSection.DUPLICATES -> SectionCard(null) { DuplicatesSection(onOpenGame) }
