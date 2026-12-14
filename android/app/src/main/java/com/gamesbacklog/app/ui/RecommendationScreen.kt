@@ -260,7 +260,7 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: 
                         Text(" Adicionar")
                     }
                     TextButton(onClick = {
-                        uri.openUri("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(game.name + " game review"))
+                        uri.openUri(youtubeReviewUrl(game.name))
                     }) {
                         Icon(Icons.Rounded.PlayCircleOutline, null, Modifier.size(18.dp))
                         Text(" Review")
