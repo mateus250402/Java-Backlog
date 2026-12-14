@@ -172,7 +172,7 @@ class CoreTest {
     @Test
     fun buildsQueries() {
         assertEquals(
-            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count, total_rating, total_rating_count; search \"Pokemon\"; limit 20;",
+            "fields id, name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count, total_rating, total_rating_count; search \"Pokemon\"; limit 20;",
             IgdbQueries.search("Pokémon"),
         )
         val q = IgdbQueries.preferred(listOf(WeightedEntry("Indie", 1.0)), emptyList(), 2010, null)

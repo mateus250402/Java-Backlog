@@ -29,21 +29,25 @@ fun GameDataSection() {
     val sync by repo.syncState.collectAsState()
     val list = games ?: return
     val counts = remember(list) {
-        val withTime = list.count { (it.timeToBeat ?: 0.0) > 0.0 }
-        val noTime = list.count { it.timeToBeat == 0.0 }
-        val matched = list.count { (it.igdbId ?: 0L) > 0L }
-        Triple(withTime, noTime, matched)
-    }
-    val (withTime, noTime, matched) = counts
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "Tempo para zerar em $withTime de ${list.size} jogos. $matched encontrados no IGDB." +
-                if (noTime > 0) " $noTime sem tempo no IGDB nem no HowLongToBeat." else "",
-            style = MaterialTheme.typography.bodyMedium,
+        GameDataCounts(
+            withTime = list.count { (it.timeToBeat ?: 0.0) > 0.0 },
+            noTime = list.count { it.timeToBeat == 0.0 },
+            onIgdb = list.count { (it.igdbId ?: 0L) > 0L },
+            notOnIgdb = list.count { it.igdbId == 0L },
         )
+    }
+    val total = list.size
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$total jogos no backlog", style = MaterialTheme.typography.titleSmall)
+        CountLine("Com tempo para zerar", counts.withTime, total)
+        CountLine("Sem tempo conhecido (nem IGDB, nem HowLongToBeat)", counts.noTime, total)
+        CountLine("Identificados no IGDB (necessário para Aguardados)", counts.onIgdb, total)
+        CountLine("Não encontrados no IGDB", counts.notOnIgdb, total)
+        val waiting = total - counts.withTime - counts.noTime
+        if (waiting > 0) CountLine("Ainda sem verificar o tempo", waiting, total)
         Text(
             "O tempo vem do IGDB e, quando ele não tem, do HowLongToBeat. A data de lançamento vem do IGDB. " +
-                "O app atualiza sozinho ao abrir; use o botão para buscar de novo os que faltam.",
+                "O app atualiza sozinho ao abrir; o botão busca de novo os que faltam.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -58,8 +62,15 @@ fun GameDataSection() {
                 color = MaterialTheme.colorScheme.secondary,
             )
         }
-        sync.error?.let {
-            Text("Último erro: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        sync.igdbError?.let {
+            Text("IGDB: último erro: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        }
+        sync.hltbError?.let {
+            Text(
+                if (it.startsWith("o HowLongToBeat limitou")) "Aviso: $it" else "Último erro: $it",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         Button(
             onClick = { repo.startBackfill(force = true) },
@@ -69,5 +80,19 @@ fun GameDataSection() {
             Icon(Icons.Rounded.Refresh, null)
             Text("  Atualizar dados dos jogos")
         }
+    }
+}
+
+private data class GameDataCounts(val withTime: Int, val noTime: Int, val onIgdb: Int, val notOnIgdb: Int)
+
+@Composable
+private fun CountLine(label: String, count: Int, total: Int) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            "$count" + if (total > 0) "  (${count * 100 / total}%)" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
     }
 }

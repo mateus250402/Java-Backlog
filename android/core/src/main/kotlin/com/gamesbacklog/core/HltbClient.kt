@@ -14,6 +14,9 @@ import kotlinx.serialization.json.putJsonObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** HowLongToBeat answered 429: too many requests for now. */
+class HltbRateLimited : Exception("HowLongToBeat limitou as buscas (429)")
+
 /** One HowLongToBeat search result, times in hours. */
 data class HltbEntry(val name: String, val main: Double?, val plus: Double?, val full: Double?)
 
@@ -52,6 +55,7 @@ class HltbClient(private val clock: () -> Long = System::currentTimeMillis) {
             }
             val (code, body) = request("$BASE$path", "POST", headers, payload(terms, a))
             if (code == 200) return parse(body)
+            if (code == 429) throw HltbRateLimited()
             // Expired token or a new endpoint: look everything up again, once.
             if (attempt++ >= 1) throw IllegalStateException("HowLongToBeat respondeu $code")
             auth = null

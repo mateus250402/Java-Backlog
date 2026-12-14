@@ -96,6 +96,15 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[hltbPassKey] = true }
     }
 
+    private val igdbRematchKey = androidx.datastore.preferences.core.booleanPreferencesKey("igdb_rematch_done")
+
+    /** True once games marked "not on IGDB" by the first (broken) lookup were searched again. */
+    suspend fun igdbRematchDone(): Boolean = context.dataStore.data.first()[igdbRematchKey] ?: false
+
+    suspend fun setIgdbRematchDone() {
+        context.dataStore.edit { it[igdbRematchKey] = true }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

@@ -27,6 +27,7 @@ import com.gamesbacklog.core.Sessions
 import java.time.LocalDate
 import kotlin.random.Random
 import com.gamesbacklog.core.HltbClient
+import com.gamesbacklog.core.HltbRateLimited
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,8 +160,17 @@ class BacklogRepository(
     private fun resolveTimeToBeat(igdbHours: Double?, igdbAnswered: Boolean, name: String): Resolved {
         if (igdbHours != null && igdbHours > 0) return Resolved(igdbHours, null)
         // HowLongToBeat down or changed: stop asking for the rest of this run.
-        if (hltbFailures >= 3) return Resolved(null, null)
-        val h = runCatching { hltb.mainHours(name) }
+        if (hltbFailures >= 3 || hltbLimited) return Resolved(null, null)
+        var h = runCatching { hltb.mainHours(name) }
+        if (h.exceptionOrNull() is HltbRateLimited) {
+            // Too many requests: wait a bit once, then leave the rest for the next run.
+            Thread.sleep(15_000)
+            h = runCatching { hltb.mainHours(name) }
+            if (h.exceptionOrNull() is HltbRateLimited) {
+                hltbLimited = true
+                return Resolved(null, null)
+            }
+        }
         if (h.isSuccess) hltbFailures = 0 else hltbFailures++
         h.getOrNull()?.let { return Resolved(it, null) }
         val error = h.exceptionOrNull()?.let { "HowLongToBeat: " + (it.message ?: it.javaClass.simpleName) }
@@ -168,6 +178,7 @@ class BacklogRepository(
     }
 
     @Volatile private var hltbFailures = 0
+    @Volatile private var hltbLimited = false
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -192,24 +203,30 @@ class BacklogRepository(
             val configured = settings.current().isComplete
             // Games checked before HowLongToBeat existed here (0.0 from IGDB only) get one more look.
             val retryEmpty = force || !settings.hltbPassDone()
+            // The first version searched inside a multiquery, which IGDB ignores: almost every game was
+            // marked "not on IGDB" (0). Those are looked up again once.
+            val retryUnmatched = force || !settings.igdbRematchDone()
             val pending = dao.all().map { it.toGame() }.filter { g ->
-                (configured && (g.igdbId == null || (force && g.igdbId == 0L))) ||
+                (configured && (g.igdbId == null || (retryUnmatched && g.igdbId == 0L))) ||
                     g.timeToBeat == null || (retryEmpty && g.timeToBeat == 0.0)
             }
             syncState.value = SyncState(running = true, total = pending.size)
             hltbFailures = 0
-            var errors = 0
-            var lastError: String? = null
+            hltbLimited = false
+            var igdbErrors = 0
+            var hltbErrors = 0
+            var igdbError: String? = null
+            var hltbError: String? = null
             fun fail(e: Throwable, source: String) {
-                errors++
-                val detail = (e as? IgdbException)?.detail?.let { " ($it)" }.orEmpty()
-                lastError = source + ": " + (e.message ?: e.javaClass.simpleName) + detail
+                igdbErrors++
+                val detail = (e as? IgdbException)?.detail?.let { " (${it.take(120)})" }.orEmpty()
+                igdbError = source + ": " + (e.message ?: e.javaClass.simpleName) + detail
             }
             var found = 0
             val client = if (configured) runCatching { igdb() }.onFailure { fail(it, "IGDB") }.getOrNull() else null
             for (batch in pending.chunked(10)) {
                 // 1. IGDB match (games never looked up).
-                val toMatch = if (client == null) emptyList() else batch.filter { it.igdbId == null || (force && it.igdbId == 0L) }
+                val toMatch = if (client == null) emptyList() else batch.filter { it.igdbId == null || (retryUnmatched && it.igdbId == 0L) }
                 val matches = HashMap<Long, GameResult?>()
                 if (toMatch.isNotEmpty() && client != null) {
                     runCatching {
@@ -246,17 +263,23 @@ class BacklogRepository(
                     // Not matched because IGDB failed: "no time" is not final yet.
                     val matchFailed = client != null && g.igdbId == null && g.id !in matches
                     val r = resolveTimeToBeat(id?.let { igdbTtb?.get(it)?.main }, igdbTtb != null && !matchFailed, name)
-                    r.error?.let { errors++; lastError = it }
+                    r.error?.let { hltbErrors++; hltbError = it }
                     if (r.value != null) dao.setTimeToBeat(g.id, r.value)
                     if ((r.value ?: 0.0) > 0) found++
-                    if (id == null || igdbTtb?.get(id) == null) delay(400) // HowLongToBeat was asked: be gentle.
+                    if (id == null || igdbTtb?.get(id) == null) delay(1_500) // HowLongToBeat was asked: be gentle (it answers 429 quickly).
                 }
-                syncState.value = syncState.value.copy(done = (syncState.value.done + batch.size).coerceAtMost(pending.size), error = lastError)
+                syncState.value = syncState.value.copy(
+                    done = (syncState.value.done + batch.size).coerceAtMost(pending.size),
+                    igdbError = igdbError, hltbError = hltbError,
+                )
             }
-            if (errors == 0) settings.setHltbPassDone()
+            if (client != null && igdbErrors == 0) settings.setIgdbRematchDone()
+            if (hltbErrors == 0 && !hltbLimited) settings.setHltbPassDone()
             syncState.value = SyncState(
                 running = false, total = pending.size, done = pending.size, found = found,
-                error = lastError, finishedAt = System.currentTimeMillis(),
+                igdbError = igdbError,
+                hltbError = if (hltbLimited) "o HowLongToBeat limitou as buscas por agora. O app continua na próxima vez que abrir." else hltbError,
+                finishedAt = System.currentTimeMillis(),
             )
             found
         } finally {
@@ -485,6 +508,7 @@ data class SyncState(
     val done: Int = 0,
     val total: Int = 0,
     val found: Int = 0,
-    val error: String? = null,
+    val igdbError: String? = null,
+    val hltbError: String? = null,
     val finishedAt: Long? = null,
 )

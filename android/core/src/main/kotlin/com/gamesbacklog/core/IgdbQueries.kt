@@ -14,7 +14,7 @@ import kotlinx.serialization.json.longOrNull
 object IgdbQueries {
 
     private val FIELD_LIST = listOf(
-        "name", "platforms.name", "first_release_date", "cover.url", "genres.name", "themes.name", "summary",
+        "id", "name", "platforms.name", "first_release_date", "cover.url", "genres.name", "themes.name", "summary",
         "aggregated_rating", "aggregated_rating_count", "rating", "rating_count", "total_rating", "total_rating_count",
     )
     private val FIELDS = "fields " + FIELD_LIST.joinToString(", ") + "; "
@@ -79,7 +79,7 @@ object IgdbQueries {
     fun similarOf(titles: List<String>): String {
         val clauses = titles.map { it.replace("\"", "").replace("\\", "") }.filter { it.isNotBlank() }
             .joinToString(" | ") { "name ~ \"$it\"" }
-        val nested = (listOf("id") + FIELD_LIST).joinToString(", ") { "similar_games.$it" }
+        val nested = (listOf("id") + FIELD_LIST).distinct().joinToString(", ") { "similar_games.$it" }
         return "fields name, $nested; where $clauses; limit 50;"
     }
 
