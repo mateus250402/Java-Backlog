@@ -15,7 +15,8 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.gamesbacklog.app.data.SummaryTranslator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -98,19 +99,15 @@ fun GameInfoCard(info: GameResult) {
     }
 }
 
-/** Summary translated to PT-BR on the device, with the original one tap away. */
+/** Summary in the original English; "Traduzir" translates it on the device (ML Kit), toggling back to the original. */
 @Composable
 private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () -> Unit) {
-    var translated by remember(original) { mutableStateOf(SummaryTranslator.cached(original)) }
-    var showOriginal by remember(original) { mutableStateOf(false) }
-    var loading by remember(original) { mutableStateOf(translated == null) }
-    LaunchedEffect(original) {
-        if (translated == null) {
-            translated = SummaryTranslator.translate(original)
-            loading = false
-        }
-    }
-    val text = if (showOriginal) original else translated ?: original
+    var translated by remember(original) { mutableStateOf<String?>(null) }
+    var showTranslation by remember(original) { mutableStateOf(false) }
+    var loading by remember(original) { mutableStateOf(false) }
+    var failed by remember(original) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val text = if (showTranslation) translated ?: original else original
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -123,15 +120,37 @@ private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () 
             TextButton(onClick = onToggleExpand) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
         }
         Spacer(Modifier.weight(1f))
-        when {
-            loading -> Text(
+        if (loading) {
+            Text(
                 if (SummaryTranslator.isModelReady) "Traduzindo..." else "Baixando tradutor...",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            translated != null -> TextButton(onClick = { showOriginal = !showOriginal }) {
+        } else {
+            TextButton(onClick = {
+                if (showTranslation) {
+                    showTranslation = false
+                } else if (translated != null) {
+                    showTranslation = true
+                } else {
+                    loading = true
+                    failed = false
+                    scope.launch {
+                        translated = SummaryTranslator.translate(original)
+                        failed = translated == null
+                        showTranslation = translated != null
+                        loading = false
+                    }
+                }
+            }) {
                 Icon(Icons.Rounded.Translate, null, Modifier.size(16.dp))
-                Text(if (showOriginal) "  Ver tradução" else "  Ver original")
+                Text(
+                    when {
+                        showTranslation -> "  Ver original"
+                        failed -> "  Tentar traduzir"
+                        else -> "  Traduzir"
+                    },
+                )
             }
         }
     }
