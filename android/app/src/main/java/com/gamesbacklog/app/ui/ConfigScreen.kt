@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
@@ -67,6 +68,7 @@ enum class ConfigSection(val key: String, val title: String, val subtitle: Strin
     IGDB("igdb", "API IGDB", "Chaves da Twitch para busca e recomendações", Icons.Rounded.Key, "Geral"),
     SESSIONS("sessoes", "Sessões de jogo", "Lembrete diário para registrar o que jogou", Icons.Rounded.Timer, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
+    DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e juntar jogos duplicados", Icons.Rounded.ContentCopy, "Seus dados"),
     IMPORT("importar", "Importar do PC", "Trazer o backlog da versão desktop", Icons.Rounded.Computer, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Links de jogos e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
@@ -126,7 +128,7 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
 }
 
 @Composable
-fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit) {
+fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit, onOpenGame: (Long) -> Unit) {
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
     Column(
@@ -151,6 +153,7 @@ fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBack
             ConfigSection.IGDB -> SectionCard(null) { IgdbSection() }
             ConfigSection.SESSIONS -> SectionCard(null) { SessionReminderSection() }
             ConfigSection.BACKUP -> SectionCard(null) { BackupSection(onCompare) }
+            ConfigSection.DUPLICATES -> SectionCard(null) { DuplicatesSection(onOpenGame) }
             ConfigSection.IMPORT -> SectionCard(null) { ImportSection(onOpenBacklog) }
             ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection() }
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }

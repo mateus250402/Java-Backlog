@@ -63,6 +63,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.BacklogFilter
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameLength
 import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
 
@@ -274,6 +275,18 @@ private fun Filters(filter: BacklogFilter, update: ((BacklogFilter) -> BacklogFi
                     modifier = Modifier.weight(1f),
                 )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            DropdownChip(
+                selected = filter.length,
+                options = listOf(null) + GameLength.entries,
+                label = { it?.label ?: "Qualquer duração" },
+                chipLabel = { it?.chip ?: "Duração" },
+                onSelect = { l -> update { it.copy(length = l) } },
+                active = filter.length != null,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.weight(2f))
+        }
     }
 }
 
@@ -311,6 +324,12 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                         formatScore(game.score),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold, color = Palette.scoreColor(game.score), maxLines = 1,
+                    )
+                } else if (!game.played && (game.timeToBeat ?: 0.0) > 0.0) {
+                    Text(
+                        "~" + formatHours(Math.round(game.timeToBeat ?: 0.0).toDouble().coerceAtLeast(1.0)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                 }
             }
