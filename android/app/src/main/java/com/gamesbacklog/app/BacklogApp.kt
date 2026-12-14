@@ -7,10 +7,12 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.request.crossfade
 import com.gamesbacklog.app.data.AppDatabase
+import com.gamesbacklog.app.data.AutoBackup
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
+import com.gamesbacklog.app.notify.SessionReminder
 import com.gamesbacklog.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +36,12 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
-        repository = BacklogRepository(AppDatabase.create(this).gameDao(), SettingsStore(this))
+        val db = AppDatabase.create(this)
+        repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao())
+        appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
+        appScope.launch {
+            repository.sessionReminder.collect { runCatching { SessionReminder.schedule(this@BacklogApp, it) } }
+        }
         appScope.launch {
             repository.games.drop(1).debounce(1_000).collect {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }

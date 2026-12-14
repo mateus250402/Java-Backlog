@@ -40,6 +40,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -160,6 +162,8 @@ class MainActivity : ComponentActivity() {
 private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: MutableStateFlow<WidgetLink?>) {
     val nav = rememberNavController()
     val link by widgetLink.collectAsState()
+    // "Joguei hoje" from the widget, the reminder notification or the launcher shortcut (0 = choose the game).
+    var sessionFor by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(link) {
         val l = link ?: return@LaunchedEffect
         widgetLink.value = null
@@ -177,8 +181,13 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 nav.switchTab(Routes.BACKLOG)
                 nav.navigate(Routes.game(l.gameId))
             }
+            l.logSession != null -> sessionFor = l.logSession
             l.tab == WidgetLinks.TAB_DRAW -> nav.switchTab(Routes.TOURNAMENT)
         }
+    }
+    val logSession = com.gamesbacklog.app.ui.rememberSessionLogger()
+    sessionFor?.let { target ->
+        com.gamesbacklog.app.ui.SessionSheet(gameId = target.takeIf { it > 0 }, onDismiss = { sessionFor = null }, onConfirm = logSession)
     }
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
@@ -347,6 +356,7 @@ data class WidgetLink(
     val tab: String?,
     val shared: SharedGame? = null,
     val friend: com.gamesbacklog.core.FriendBacklog? = null,
+    val logSession: Long? = null,
 ) {
     companion object {
         fun from(intent: Intent?): WidgetLink? {
@@ -360,7 +370,11 @@ data class WidgetLink(
                     if (friend != null) return WidgetLink(null, null, friend = friend)
                 }
             }
+            if (intent?.action == WidgetLinks.ACTION_LOG_SESSION) {
+                return WidgetLink(null, null, logSession = intent.getLongExtra(WidgetLinks.LOG_SESSION, 0L))
+            }
             val extras = intent?.extras ?: return null
+            if (extras.containsKey(WidgetLinks.LOG_SESSION)) return WidgetLink(null, null, logSession = extras.getLong(WidgetLinks.LOG_SESSION, 0L))
             val id = extras.getLong(WidgetLinks.GAME_ID, -1L).takeIf { it > 0 }
             val tab = extras.getString(WidgetLinks.TAB)
             return if (id == null && tab == null) null else WidgetLink(id, tab)

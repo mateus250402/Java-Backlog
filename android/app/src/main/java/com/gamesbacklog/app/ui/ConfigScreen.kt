@@ -140,6 +140,8 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () 
             )
         }
 
+        SectionCard("Sessões de jogo") { SessionReminderSection() }
+
         SectionCard("Compartilhar com amigos") { ShareLinksSection(onCompare, onOpenPicks) }
 
         SectionCard("Backup") { BackupSection(onCompare) }
