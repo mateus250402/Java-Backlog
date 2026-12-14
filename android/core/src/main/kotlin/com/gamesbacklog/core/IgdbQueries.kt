@@ -13,7 +13,7 @@ import kotlinx.serialization.json.longOrNull
 
 object IgdbQueries {
 
-    private const val FIELDS = "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count; "
+    private const val FIELDS = "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count, total_rating, total_rating_count; "
 
     private val GENRE_MAP = mapOf(
         "Point-and-click" to "2", "Fighting" to "4", "Shooter" to "5", "Music" to "7",
@@ -39,21 +39,49 @@ object IgdbQueries {
         return FIELDS + "search \"" + clean + "\"; limit 20;"
     }
 
-    fun preferred(genres: List<WeightedEntry>, themes: List<WeightedEntry>, minYear: Int?, maxYear: Int?): String {
+    fun preferred(
+        genres: List<WeightedEntry>,
+        themes: List<WeightedEntry>,
+        minYear: Int?,
+        maxYear: Int?,
+        offset: Int = 0,
+        limit: Int = 500,
+    ): String {
         val genreIds = genres.mapNotNull { GENRE_MAP[it.name] }
         val themeIds = themes.mapNotNull { THEME_MAP[it.name] }
         return FIELDS + "where total_rating >= 70 & total_rating_count > 25" +
             prefFilter(genreIds, themeIds) + minDate(minYear) + maxDate(maxYear) +
-            "; limit 500; sort total_rating desc;"
+            "; limit $limit; offset $offset; sort total_rating desc;"
+    }
+
+    /** Well rated games that few people have rated: the "hidden gems". */
+    fun gems(genres: List<WeightedEntry>, themes: List<WeightedEntry>, minYear: Int?, maxYear: Int?, offset: Int = 0): String {
+        val genreIds = genres.mapNotNull { GENRE_MAP[it.name] }
+        val themeIds = themes.mapNotNull { THEME_MAP[it.name] }
+        return FIELDS + "where total_rating >= 80 & total_rating_count >= 8 & total_rating_count <= 120" +
+            prefFilter(genreIds, themeIds) + minDate(minYear) + maxDate(maxYear) +
+            "; limit 200; offset $offset; sort total_rating desc;"
+    }
+
+    /** Looks up the user's favorites by exact name (case ignored) to read their IGDB similar games. */
+    fun similarOf(titles: List<String>): String {
+        val clauses = titles.map { it.replace("\"", "").replace("\\", "") }.filter { it.isNotBlank() }
+            .joinToString(" | ") { "name ~ \"$it\"" }
+        return "fields name, similar_games; where $clauses; limit 100;"
+    }
+
+    fun byIds(ids: Collection<Long>, minYear: Int?, maxYear: Int?): String {
+        val min = if (minYear != null) " & first_release_date >= ${timestamp(minYear)}" else ""
+        return FIELDS + "where id = (${ids.joinToString(",")})" + min + maxDate(maxYear) + "; limit 500;"
     }
 
     fun trending(minYear: Int?, maxYear: Int?): String =
         FIELDS + "where first_release_date > 1640995200 & total_rating_count > 10" +
-            minDate(minYear) + maxDate(maxYear) + "; limit 100; sort total_rating_count desc;"
+            minDate(minYear) + maxDate(maxYear) + "; limit 200; sort total_rating_count desc;"
 
     fun acclaimed(minYear: Int?, maxYear: Int?): String =
         FIELDS + "where total_rating >= 85 & total_rating_count > 300" +
-            minDate(minYear) + maxDate(maxYear) + "; limit 100; sort total_rating desc;"
+            minDate(minYear) + maxDate(maxYear) + "; limit 300; sort total_rating desc;"
 
     private fun prefFilter(genreIds: List<String>, themeIds: List<String>): String = when {
         genreIds.isNotEmpty() && themeIds.isNotEmpty() ->
@@ -76,6 +104,17 @@ object IgdbQueries {
         return root.mapNotNull { node -> runCatching { parseGame(node.jsonObject) }.getOrNull() }
     }
 
+    /** Parses a [similarOf] response into (name, similar game ids). */
+    fun parseSimilar(body: String): List<Pair<String, List<Long>>> {
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyList()
+        return root.mapNotNull { node ->
+            val obj = node as? JsonObject ?: return@mapNotNull null
+            val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val ids = (obj["similar_games"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.longOrNull }.orEmpty()
+            name to ids
+        }
+    }
+
     private fun parseGame(node: JsonObject): GameResult {
         fun names(key: String) = (node[key] as? JsonArray)
             ?.mapNotNull { (it as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull }
@@ -95,6 +134,9 @@ object IgdbQueries {
             criticCount = node["aggregated_rating_count"]?.jsonPrimitive?.intOrNull,
             userRating = node["rating"]?.jsonPrimitive?.doubleOrNull,
             userCount = node["rating_count"]?.jsonPrimitive?.intOrNull,
+            id = node["id"]?.jsonPrimitive?.longOrNull,
+            totalRating = node["total_rating"]?.jsonPrimitive?.doubleOrNull,
+            totalRatingCount = node["total_rating_count"]?.jsonPrimitive?.intOrNull,
         )
     }
 

@@ -38,13 +38,22 @@ class IgdbClient(
 
     fun search(name: String): List<GameResult> = query(IgdbQueries.search(name))
 
-    fun query(query: String): List<GameResult> {
+    fun query(query: String): List<GameResult> = IgdbQueries.parse(raw(query))
+
+    /** Runs a games query and returns the raw JSON body. Retries briefly when IGDB rate limits (4 req/s). */
+    fun raw(query: String): String {
         val bearer = authenticate()
-        val response = post(
-            GAMES_URL, query,
-            mapOf("Client-ID" to clientId, "Authorization" to "Bearer $bearer", "Content-Type" to "text/plain"),
-        )
-        return IgdbQueries.parse(response)
+        val headers = mapOf("Client-ID" to clientId, "Authorization" to "Bearer $bearer", "Content-Type" to "text/plain")
+        var attempt = 0
+        while (true) {
+            try {
+                return post(GAMES_URL, query, headers)
+            } catch (e: IgdbException) {
+                if (e.message != "Erro 429 da IGDB" || attempt >= 3) throw e
+                attempt++
+                Thread.sleep(350L * attempt)
+            }
+        }
     }
 
     private fun post(url: String, body: String, headers: Map<String, String>): String {

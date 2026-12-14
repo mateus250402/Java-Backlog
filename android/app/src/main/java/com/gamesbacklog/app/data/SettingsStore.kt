@@ -47,6 +47,16 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[themedCardsKey] = enabled }
     }
 
+    private val recentKey = stringPreferencesKey("recent_recommendations")
+
+    /** Titles shown in "Para você" recently, newest first, so the next batch avoids repeating them. */
+    suspend fun recentRecommendations(): List<String> =
+        context.dataStore.data.first()[recentKey].orEmpty().split("\n").filter { it.isNotBlank() }
+
+    suspend fun setRecentRecommendations(titles: List<String>) {
+        context.dataStore.edit { it[recentKey] = titles.joinToString("\n") }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

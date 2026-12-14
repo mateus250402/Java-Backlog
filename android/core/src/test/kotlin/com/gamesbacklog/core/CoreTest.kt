@@ -32,11 +32,56 @@ class CoreTest {
     }
 
     @Test
+    fun lovedGenreBeatsFrequentMediocreOne() {
+        val library = List(30) { Game(title = "Shooter $it", played = true, score = 6.5, genres = "Shooter") } +
+            List(4) { Game(title = "Platform $it", played = true, score = 9.5, genres = "Platform") }
+        assertEquals("Platform", Recommender.profile(library).topGenres().first().name)
+    }
+
+    @Test
     fun excludesOwnedAndDlc() {
         assertFalse(Recommender.isNewGame(listOf("The Witcher 3"), GameResult("The Witcher 3: Wild Hunt")))
+        assertFalse(Recommender.isNewGame(listOf("Persona 5"), GameResult("Persona 5 Royal")))
+        assertFalse(Recommender.isNewGame(listOf("Death Stranding"), GameResult("Death Stranding Director's Cut")))
         assertFalse(Recommender.isNewGame(emptyList(), GameResult("Elden Ring DLC")))
         assertTrue(Recommender.isNewGame(listOf("Halo"), GameResult("Hollow Knight")))
         assertTrue(Recommender.isAndroidOnly(GameResult("X", platforms = listOf("Android"))))
+    }
+
+    @Test
+    fun shortOwnedTitlesNoLongerHideOtherGames() {
+        assertTrue(Recommender.isNewGame(listOf("Rime"), GameResult("Metroid Prime")))
+        assertTrue(Recommender.isNewGame(listOf("Ori"), GameResult("Horizon Zero Dawn")))
+        assertTrue(Recommender.isNewGame(listOf("Hades"), GameResult("Shadows of Doubt")))
+        assertEquals(Novelty.Series("Portal", sequel = true), Recommender.novelty(listOf("Portal"), "Portal 2"))
+        assertEquals(Novelty.Series("Ori", sequel = true), Recommender.novelty(listOf("Ori"), "Ori and the Will of the Wisps"))
+    }
+
+    @Test
+    fun forYouExplainsPicksAndVaries() {
+        val library = listOf(
+            Game(title = "Hollow Knight", played = true, score = 10.0, genres = "Platform,Adventure"),
+            Game(title = "Portal", played = true, score = 9.0, genres = "Puzzle"),
+            Game(title = "FIFA", played = true, score = 4.0, genres = "Sport"),
+        )
+        val profile = Recommender.profile(library)
+        val pool = List(60) { GameResult("Platformer $it", genres = listOf("Platform"), totalRating = 85.0) } +
+            List(10) { GameResult("Puzzler $it", genres = listOf("Puzzle"), totalRating = 80.0) } +
+            List(5) { GameResult("Racer $it", genres = listOf("Racing"), totalRating = 88.0) } +
+            GameResult("Portal 2", genres = listOf("Puzzle"), totalRating = 95.0)
+        val similar = GameResult("Blasphemous", id = 7, genres = listOf("Platform"), totalRating = 82.0)
+        val sources = RecommendationSources(pool = pool, similar = listOf(similar), similarSources = mapOf(7L to listOf("Hollow Knight")))
+
+        val a = Recommender.buildResult(library, emptyList(), profile, sources, random = kotlin.random.Random(1)).recommended
+        assertEquals(Recommender.FOR_YOU_SIZE, a.size)
+        assertEquals("Porque você curtiu Hollow Knight", a.first { it.name == "Blasphemous" }.reason)
+        assertEquals("Continuação de Portal", a.first { it.name == "Portal 2" }.reason)
+        assertTrue(a.any { it.reason == "Para variar: Racing" })
+        // Genre cap: the top of the list is not all platformers; extra ones only fill leftover slots at the end.
+        assertTrue(a.take(8).count { it.genres == listOf("Platform") } <= 4)
+
+        val b = Recommender.buildResult(library, emptyList(), profile, sources, recentlyShown = a.map { it.name }, random = kotlin.random.Random(2)).recommended
+        assertTrue(b.map { it.name }.toSet() != a.map { it.name }.toSet())
     }
 
     @Test
@@ -67,7 +112,7 @@ class CoreTest {
     @Test
     fun buildsQueries() {
         assertEquals(
-            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count; search \"Pokemon\"; limit 20;",
+            "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count, total_rating, total_rating_count; search \"Pokemon\"; limit 20;",
             IgdbQueries.search("Pokémon"),
         )
         val q = IgdbQueries.preferred(listOf(WeightedEntry("Indie", 1.0)), emptyList(), 2010, null)
