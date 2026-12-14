@@ -1,0 +1,24 @@
+# Changelog
+
+Novidades do app Android, da mais recente para a mais antiga. As versões novas entram aqui sozinhas a cada build da main, com o mesmo texto que aparece no aviso de atualização do app.
+
+<!-- novas-versoes -->
+
+## 14/12/2026 (antes do changelog automático)
+- Sessões de jogo: "joguei hoje", calendário de atividade e soma de horas
+- "O que jogar?" com sorteio por humor (curto, relaxante, história, desafio...)
+- Backup automático em uma pasta ou no Google Drive
+- Compartilhar jogos com amigos por link, com a capa do jogo
+- Descrição do jogo em inglês com botão Traduzir, e versão certa do jogo no IGDB
+- Recomendações mais variadas e explicadas, aba Retro e carregamento mais rápido
+- Plataforma Retro com card de fita cassete e temas de plataforma
+- Review no YouTube nos detalhes de jogos ainda não adicionados
+
+## 13/12/2026
+- Atualizador automático dentro do app
+- Widgets compactos e "Ver jogo" no sorteio
+- Sorteio e duelo sem os jogos que você já está jogando
+- Build otimizado e capas mais leves
+- Jogando agora, data e horas para finalizar, estatísticas, torneio, comparação com amigo, backup em .json e widget
+- Importar do PC, visual Material 3, tema escuro e nota detalhada
+- Primeira versão do app Android

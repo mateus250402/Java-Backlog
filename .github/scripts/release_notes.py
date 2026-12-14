@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Monta o version.json com as novidades de cada versão para o aviso de atualização do app.
 
-Uso: release_notes.py <versionCode> <tag> <sha> <saida>
+Uso: release_notes.py <versionCode> <tag> <sha> <saida> [release.md] [CHANGELOG.md]
 Lê o version.json da release atual (histórico) e acrescenta as notas desta versão:
 - seção "## Novidades" do corpo do PR que gerou o commit (uma linha por item), ou
 - o título do PR, ou a primeira linha do commit quando não há PR.
@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 code, tag, sha, out = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 repo = os.environ["GITHUB_REPOSITORY"]
@@ -67,3 +68,26 @@ data = {"versionCode": code, "versionName": f"1.3.{code}", "sha": sha[:7], "chan
 with open(out, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False)
 print(json.dumps(data, ensure_ascii=False, indent=1))
+
+# Texto da release no GitHub: a versão nova em destaque e o histórico recente abaixo.
+if len(sys.argv) > 5:
+    lines = [f"Versão 1.3.{code} ({sha[:7]}). O app avisa sozinho quando há versão nova. "
+             "Para instalar manualmente, baixe o games-backlog.apk e instale por cima da versão atual.", ""]
+    for entry in data["changes"][:15]:
+        lines.append(f"### 1.3.{entry['versionCode']}")
+        lines += [f"- {n}" for n in entry["notes"]] + [""]
+    lines.append(f"Histórico completo: https://github.com/{repo}/blob/main/CHANGELOG.md")
+    with open(sys.argv[5], "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+# CHANGELOG.md do repositório: insere a versão nova logo abaixo do marcador.
+if len(sys.argv) > 6 and notes:
+    marker = "<!-- novas-versoes -->"
+    path = sys.argv[6]
+    text = open(path, encoding="utf-8").read()
+    if f"## 1.3.{code} " not in text and marker in text:
+        today = datetime.now(timezone(timedelta(hours=-3))).strftime("%d/%m/%Y")
+        section = f"{marker}\n\n## 1.3.{code} ({today})\n" + "".join(f"- {n}\n" for n in notes[:8])
+        text = text.replace(marker, section.rstrip("\n"), 1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
