@@ -40,7 +40,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         CrashLog.install(this)
         val db = AppDatabase.create(this)
-        repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao())
+        repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao(), db.collectionDao())
         appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
         appScope.launch {
             repository.sessionReminder.collect { runCatching { SessionReminder.schedule(this@BacklogApp, it) } }
