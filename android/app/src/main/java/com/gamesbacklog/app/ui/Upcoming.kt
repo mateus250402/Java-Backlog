@@ -194,6 +194,14 @@ private fun Countdown(release: Release, today: LocalDate, modifier: Modifier = M
     }
 }
 
+/** True when the game (by IGDB id) has a tracked release still to come. */
+@Composable
+fun rememberIsAwaited(igdbId: Long?): Boolean {
+    val releases by releaseTracker().releases.collectAsState()
+    val release = igdbId?.let { releases[it] } ?: return false
+    return Releases.isUpcoming(release, LocalDate.now())
+}
+
 /** On a game's detail page: when it launches and how long is left. */
 @Composable
 fun ReleaseBanner(igdbId: Long?) {

@@ -183,23 +183,28 @@ fun SharedGameScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(
-                    onClick = {
-                        adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC")
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                    Text("  Adicionar ao backlog")
-                }
-                ReviewButton(name, Modifier.fillMaxWidth())
                 s.error?.let { error ->
                     MessageCard(error, Modifier.fillMaxWidth()) {
                         if (error.contains("API")) TextButton(onClick = onOpenConfig) { Text("Configurar API") }
                         TextButton(onClick = { vm.load() }) { Text("Tentar novamente") }
                     }
                 }
-                info?.let { GameInfoCard(it) }
+                info?.let { GameRatingsCard(it) }
+                GameAboutCard(info) {
+                    ReviewButton(name, Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = {
+                            adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC")
+                        },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    ) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
+                        Text("  Adicionar ao backlog")
+                    }
+                    ShareIconButton(name, info?.id ?: shared.igdbId, info?.coverUrl, filled = true)
+                }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
