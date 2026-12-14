@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
@@ -232,11 +233,16 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             // Countdown to the nearest awaited launch with an exact date ("12D", "3M", "1Y").
                             val upcoming = com.gamesbacklog.app.ui.rememberUpcoming().orEmpty()
                             val countdown = com.gamesbacklog.core.Releases.badge(upcoming.map { it.release }, java.time.LocalDate.now())
-                            IconButton(onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } }) {
-                                androidx.compose.material3.BadgedBox(badge = {
-                                    if (countdown != null) androidx.compose.material3.Badge { Text(countdown) }
-                                }) {
-                                    Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
+                            // Plain text beside the icon, same color: a quiet hint, not a notification badge.
+                            val iconColor = androidx.compose.material3.LocalContentColor.current
+                            androidx.compose.material3.TextButton(
+                                onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } },
+                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = iconColor),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                            ) {
+                                Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
+                                if (countdown != null) {
+                                    Text(countdown, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false)
                                 }
                             }
                         }
