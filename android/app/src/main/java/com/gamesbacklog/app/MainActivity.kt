@@ -240,10 +240,10 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = iconColor),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                             ) {
-                                Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
                                 if (countdown != null) {
-                                    Text(countdown, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false)
+                                    Text(countdown, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp), maxLines = 1, softWrap = false)
                                 }
+                                Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
                             }
                         }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
