@@ -163,6 +163,21 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
         onDone()
     }
 
+    private var beforeQuickAdd: RecommendationResult? = null
+
+    /** One-tap add from the card: the card leaves the list at once; [onDone] gets the new id (null on failure). */
+    fun quickAdd(game: Game, onDone: (Long?) -> Unit) {
+        beforeQuickAdd = state.value.result
+        state.update { s -> s.copy(result = s.result?.withoutTitle(game.title)) }
+        viewModelScope.launch { onDone(runCatching { repo.add(game) }.getOrNull()) }
+    }
+
+    fun undoQuickAdd(id: Long?) {
+        beforeQuickAdd?.let { previous -> state.update { it.copy(result = previous) } }
+        beforeQuickAdd = null
+        if (id != null) viewModelScope.launch { runCatching { repo.delete(id) } }
+    }
+
     fun unignore(game: GameResult) {
         beforeIgnore?.let { previous -> state.update { it.copy(result = previous) } }
         beforeIgnore = null
