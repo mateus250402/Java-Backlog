@@ -13,6 +13,10 @@ import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.LaunchedEffect
+import com.gamesbacklog.app.data.SummaryTranslator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,16 +94,44 @@ fun GameInfoCard(info: GameResult) {
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
-        info.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 10.dp).animateContentSize(),
+        info.summary?.takeIf { it.isNotBlank() }?.let { summary -> SummaryText(summary, expanded) { expanded = !expanded } }
+    }
+}
+
+/** Summary translated to PT-BR on the device, with the original one tap away. */
+@Composable
+private fun SummaryText(original: String, expanded: Boolean, onToggleExpand: () -> Unit) {
+    var translated by remember(original) { mutableStateOf(SummaryTranslator.cached(original)) }
+    var showOriginal by remember(original) { mutableStateOf(false) }
+    var loading by remember(original) { mutableStateOf(translated == null) }
+    LaunchedEffect(original) {
+        if (translated == null) {
+            translated = SummaryTranslator.translate(original)
+            loading = false
+        }
+    }
+    val text = if (showOriginal) original else translated ?: original
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 4,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 10.dp).animateContentSize(),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (text.length > 180) {
+            TextButton(onClick = onToggleExpand) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
+        }
+        Spacer(Modifier.weight(1f))
+        when {
+            loading -> Text(
+                if (SummaryTranslator.isModelReady) "Traduzindo..." else "Baixando tradutor...",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (summary.length > 180) {
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Mostrar menos" else "Ler mais") }
+            translated != null -> TextButton(onClick = { showOriginal = !showOriginal }) {
+                Icon(Icons.Rounded.Translate, null, Modifier.size(16.dp))
+                Text(if (showOriginal) "  Ver tradução" else "  Ver original")
             }
         }
     }
