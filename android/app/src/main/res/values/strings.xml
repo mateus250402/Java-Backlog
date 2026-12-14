@@ -9,5 +9,7 @@
     <string name="queue_widget_name">Quero jogar</string>
     <string name="queue_widget_description">Lista da fila com capa e plataforma. Toque em um jogo para abrir.</string>
     <string name="stats_widget_name">Resumo do backlog</string>
+    <string name="release_widget_name">Próximo lançamento</string>
+    <string name="release_widget_description">O próximo jogo aguardado do backlog e quanto falta para ele lançar.</string>
     <string name="stats_widget_description">Finalizados, fila, jogos do ano e horas jogadas.</string>
 </resources>

@@ -64,6 +64,7 @@ object Widgets {
         DrawWidget().updateAll(context)
         QueueWidget().updateAll(context)
         StatsWidget().updateAll(context)
+        ReleaseWidget().updateAll(context)
     }
 }
 

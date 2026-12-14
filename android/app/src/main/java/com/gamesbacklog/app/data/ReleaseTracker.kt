@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -86,6 +87,7 @@ class ReleaseTracker(private val context: Context) {
                 refreshedAt = System.currentTimeMillis(),
             )
         }
+        runCatching { com.gamesbacklog.app.widget.ReleaseWidget().updateAll(context) }
     }
 
     /** Posts one notification per game launching today that was not announced yet. */
@@ -151,6 +153,8 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Without network or keys the stored dates still serve the notification.
         runCatching { app.releases.refresh(app.repository) }
         runCatching { app.releases.notifyDue(app.repository.allGames()) }
+        // The countdown changes with the day.
+        runCatching { com.gamesbacklog.app.widget.ReleaseWidget().updateAll(applicationContext) }
         return Result.success()
     }
 }
