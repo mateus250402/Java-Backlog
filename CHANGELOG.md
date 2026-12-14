@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.325 (14/12/2026)
+- Tempo para zerar: atualização robusta + HowLongToBeat
+
 ## 1.3.324 (14/12/2026)
 - Detalhes do jogo mudam conforme o status: o que você mais usa fica no topo
 - Jogando: barra de progresso com quanto falta e sessões logo no início
