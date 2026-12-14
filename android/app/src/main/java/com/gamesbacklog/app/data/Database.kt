@@ -145,6 +145,9 @@ interface GameDao {
     )
     suspend fun setIgdbData(id: Long, igdbId: Long, timeToBeat: Double?, releaseDate: Long?, genres: String?, themes: String?)
 
+    @Query("UPDATE games SET release_date = :releaseDate WHERE id = :id")
+    suspend fun setReleaseDate(id: Long, releaseDate: Long)
+
     @Query("DELETE FROM games WHERE id = :id")
     suspend fun delete(id: Long)
 

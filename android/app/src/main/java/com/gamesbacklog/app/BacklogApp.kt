@@ -10,6 +10,7 @@ import com.gamesbacklog.app.data.AppDatabase
 import com.gamesbacklog.app.data.AutoBackup
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
+import com.gamesbacklog.app.data.ReleaseTracker
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
 import com.gamesbacklog.app.notify.SessionReminder
@@ -29,6 +30,8 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         private set
 
     val updater by lazy { Updater(this) }
+
+    val releases by lazy { ReleaseTracker(this) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -51,6 +54,21 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         appScope.launch {
             kotlinx.coroutines.delay(4_000)
             runCatching { repository.backfillIgdb() }
+        }
+        // Awaited games: daily check (dates + launch-day notification), plus a check when the backlog
+        // gains a game that may be unreleased.
+        ReleaseTracker.createChannel(this)
+        ReleaseTracker.schedule(this)
+        appScope.launch {
+            var checked: Set<Long>? = null
+            repository.games.debounce(2_000).collect { games ->
+                val ids = repository.releaseCandidates(games)
+                if (ids != checked) {
+                    checked = ids
+                    runCatching { releases.refresh(repository) }
+                    runCatching { releases.notifyDue(games) }
+                }
+            }
         }
     }
 
