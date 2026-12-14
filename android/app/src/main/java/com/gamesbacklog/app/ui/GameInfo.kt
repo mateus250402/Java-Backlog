@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -77,7 +78,7 @@ fun GameRatingsCard(info: GameResult?, timeToBeat: Double? = null) {
     if (info == null && ttb == null) return
     SectionCard("Em números") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(Icons.Rounded.Event, "Lançamento", info?.releaseDate?.let(::formatReleaseDate) ?: "–", null, Modifier.weight(1f))
                 StatTile(
                     Icons.Rounded.Schedule,
@@ -87,7 +88,7 @@ fun GameRatingsCard(info: GameResult?, timeToBeat: Double? = null) {
                     Modifier.weight(1f),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(
                     Icons.Rounded.Newspaper,
                     "Crítica",
@@ -120,7 +121,7 @@ private fun StatTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = rating?.let { Palette.scoreColor(it / 10) } ?: scheme.primary
-    androidx.compose.material3.Surface(color = scheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium, modifier = modifier) {
+    androidx.compose.material3.Surface(color = scheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxHeight()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.Box(
                 Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent.copy(alpha = 0.16f)),
@@ -134,8 +135,10 @@ private fun StatTile(
                     fontWeight = FontWeight.Bold,
                     color = if (rating != null) accent else scheme.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // Caption line always reserved, so all tiles share the same height.
+                Text(caption.orEmpty(), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

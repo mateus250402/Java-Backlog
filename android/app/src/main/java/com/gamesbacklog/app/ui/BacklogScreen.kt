@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -360,6 +361,20 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                         formatScore(game.score),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold, color = Palette.scoreColor(game.score), maxLines = 1,
+                    )
+                } else if (game.playing) {
+                    // Playing: a play icon with the hours played so far.
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Rounded.PlayCircle,
+                        contentDescription = "Horas jogadas",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        " " + formatHours(game.hours ?: 0.0),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary, maxLines = 1,
                     )
                 } else if (!game.played && (game.timeToBeat ?: 0.0) > 0.0) {
                     androidx.compose.material3.Icon(

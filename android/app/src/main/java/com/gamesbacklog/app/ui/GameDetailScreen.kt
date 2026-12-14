@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -139,37 +138,29 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 // Each status puts first what is used most in it; platform and status always go last.
                 when {
                     game.playing -> {
-                        SectionCard("Tempo de jogo") { PlayingProgress(game, update) }
+                        SectionCard("Tempo de jogo") { ProgressFields(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
                         info?.let { GameAboutCard(it) }
                         GameRatingsCard(info, game.timeToBeat)
                     }
                     game.played -> {
                         ScoreCard(game, update)
-                        SectionCard("Campanha") {
-                            TimeToBeatLine(game)
-                            Spacer(Modifier.height(8.dp))
-                            ProgressFields(game, update)
-                        }
+                        SectionCard("Campanha") { ProgressFields(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
                         GameRatingsCard(info, game.timeToBeat)
                         info?.let { GameAboutCard(it) }
                     }
                     awaited -> {
                         ReleaseBanner(igdbId)
-                        GameRatingsCard(info, game.timeToBeat)
-                        GameAboutCard(info) {
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ReviewButton(game.title, Modifier.weight(1f), trailer = true)
-                                ReviewButton(game.title, Modifier.weight(1f))
-                            }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReviewButton(game.title, Modifier.weight(1f), trailer = true)
+                            ReviewButton(game.title, Modifier.weight(1f))
                         }
+                        GameRatingsCard(info, game.timeToBeat)
+                        info?.let { GameAboutCard(it) }
                     }
                     else -> {
-                        GameRatingsCard(info, game.timeToBeat)
-                        GameAboutCard(info) {
-                            ReviewButton(game.title, Modifier.fillMaxWidth().padding(top = 8.dp))
-                        }
+                        // Actions together at the top, cards below without loose buttons in between.
                         Button(
                             onClick = {
                                 val started = game.withStatus(PlayStatus.PLAYING)
@@ -181,7 +172,12 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
                             Text("  Começar a jogar")
                         }
-                        PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReviewButton(game.title, Modifier.weight(1f))
+                            PriceButton(game.title, game.platform, Modifier.weight(1f))
+                        }
+                        GameRatingsCard(info, game.timeToBeat)
+                        info?.let { GameAboutCard(it) }
                     }
                 }
                 GameCollectionsSection(
@@ -272,32 +268,5 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 }
             }
         }
-    }
-}
-
-/** IGDB time to beat as plain text, then the editable hours. */
-@Composable
-private fun PlayingProgress(game: Game, onChange: (Game) -> Unit) {
-    if (game.timeToBeat?.takeIf { it > 0.0 } != null) {
-        TimeToBeatLine(game)
-        Spacer(Modifier.height(8.dp))
-    }
-    ProgressFields(game, onChange)
-}
-
-/** IGDB average time to beat, compared with the hours the user logged. */
-@Composable
-private fun TimeToBeatLine(game: Game) {
-    val ttb = game.timeToBeat?.takeIf { it > 0.0 } ?: return
-    fun h(v: Double) = formatHours(Math.round(v).toDouble().coerceAtLeast(1.0))
-    val played = game.hours?.takeIf { it > 0.0 }
-    val text = when {
-        game.played && played != null -> "Você levou ${formatHours(played)}. Média para zerar: ${h(ttb)}"
-        played != null && played < ttb -> "Média para zerar: ${h(ttb)}. Faltam cerca de ${h(ttb - played)}"
-        else -> "Média para zerar: ${h(ttb)} (história principal)"
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Schedule, null, Modifier.padding(end = 6.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
