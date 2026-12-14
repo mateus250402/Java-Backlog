@@ -75,6 +75,19 @@ object Recommender {
         " soundtrack", " artbook", " skin pack", " pass ", " pack",
     )
 
+    /**
+     * Re-releases of the same game with DLC bundled (Ultimate, GOTY, Enhanced Edition...). Matched at the end of
+     * the name, or anywhere as "... Edition", so titles like "Marvel Ultimate Alliance" are kept.
+     */
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
+
+    private val EDITION_NAME = Regex(
+        "\\bedition\\b|\\b(ultimate|deluxe|gold|complete|definitive|enhanced|premium|royal|goty|game of the year|directors cut|director s cut)$"
+    )
+
+    fun isEdition(name: String): Boolean =
+        EDITION_NAME.containsMatchIn(NON_ALNUM.replace(name.lowercase().replace("'", "").replace("’", ""), " ").trim())
+
     private val EDITION_PHRASES = listOf(
         "game of the year edition", "game of the year", "directors cut", "director s cut", "wild hunt",
     )
@@ -153,7 +166,7 @@ object Recommender {
         val novelty = HashMap<String, Novelty>()
         fun noveltyOf(g: GameResult) = novelty.getOrPut(g.name) { index.novelty(g.name) }
         val visible = { g: GameResult ->
-            key(g.name) !in ignored && !isSecondary(g.name) && noveltyOf(g) != Novelty.Owned && !isAndroidOnly(g)
+            key(g.name) !in ignored && !isSecondary(g.name) && !isEdition(g.name) && noveltyOf(g) != Novelty.Owned && !isAndroidOnly(g)
         }
 
         val recommended = forYou(owned, profile, sources, visible, ::noveltyOf, recentlyShown.map { it.lowercase() }.toSet(), random)
@@ -336,7 +349,6 @@ object Recommender {
         }
     }
 
-    private val NON_ALNUM = Regex("[^a-z0-9]+")
     private val PHRASE_REGEXES by lazy { EDITION_PHRASES.map { Regex("\\b$it\\b") } }
 
     private fun words(name: String): List<String> {

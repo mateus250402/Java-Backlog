@@ -49,6 +49,18 @@ class CoreTest {
     }
 
     @Test
+    fun skipsEditionsOfTheSameGame() {
+        listOf("Divinity: Original Sin - Enhanced Edition", "Mortal Kombat 11 Ultimate", "Borderlands GOTY",
+            "Fallout 3: Game of the Year Edition", "Death Stranding Director's Cut", "Persona 5 Royal")
+            .forEach { assertTrue(Recommender.isEdition(it), it) }
+        listOf("Marvel Ultimate Alliance", "Ultimate Chicken Horse", "Golden Sun", "Hollow Knight")
+            .forEach { assertFalse(Recommender.isEdition(it), it) }
+        val result = Recommender.buildResult(emptyList(), emptyList(), Recommender.profile(emptyList()),
+            RecommendationSources(trending = listOf(GameResult("Mortal Kombat 11 Ultimate"), GameResult("Hades"))))
+        assertEquals(listOf("Hades"), result.trending.map { it.name })
+    }
+
+    @Test
     fun shortOwnedTitlesNoLongerHideOtherGames() {
         assertTrue(Recommender.isNewGame(listOf("Rime"), GameResult("Metroid Prime")))
         assertTrue(Recommender.isNewGame(listOf("Ori"), GameResult("Horizon Zero Dawn")))
