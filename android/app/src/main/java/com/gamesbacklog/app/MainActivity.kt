@@ -94,6 +94,7 @@ object Routes {
     const val GAME = "game/{id}"
     const val STATS = "stats"
     const val COMPARE = "compare"
+    const val UPCOMING = "upcoming"
     const val SHARED = "shared?n={n}&id={id}"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
@@ -204,6 +205,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.STATS -> "Estatísticas"
                             Routes.COMPARE -> "Comparar com amigo"
                             Routes.CONFIG_SECTION -> ConfigSection.from(backStack?.arguments?.getString("section"))?.title ?: "Ajustes"
+                            Routes.UPCOMING -> "Aguardados"
                             else -> "Ajustes"
                         }
                         Text(title, fontWeight = FontWeight.Bold)
@@ -253,6 +255,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     onImport = { nav.navigate(Routes.config(ConfigSection.IMPORT)) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
                     onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
+                    onOpenUpcoming = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } },
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -339,6 +342,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(Routes.COMPARE) { CompareScreen() }
+            composable(Routes.UPCOMING) { com.gamesbacklog.app.ui.UpcomingScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
         }
     }
 }

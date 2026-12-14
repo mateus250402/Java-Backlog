@@ -132,6 +132,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 )
                 TimeToBeatLine(game)
                 if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
+                if (!game.played) ReleaseBanner(game.igdbId ?: info?.id)
                 GameEditor(game) { draft = it }
                 if (!game.wishlist) GameSessionsCard(game) { showSessionSheet = true }
                 info?.let { GameInfoCard(it) }
