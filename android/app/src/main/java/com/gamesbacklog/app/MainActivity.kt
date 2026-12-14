@@ -242,7 +242,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         nav.popBackStack()
                         scope.launch {
                             repo.delete(game.id)
-                            val r = snackbar.showSnackbar("\"${game.title}\" removido", "Desfazer")
+                            val r = snackbar.showSnackbar("\"${game.title}\" removido", "Desfazer", duration = androidx.compose.material3.SnackbarDuration.Long)
                             if (r == SnackbarResult.ActionPerformed) repo.restore(game)
                         }
                     },

@@ -166,7 +166,7 @@ fun AddGameScreen(
                 vm.add(final) {
                     if (fromRecommendation) onBack()
                     scope.launch {
-                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog", "Ver backlog")
+                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog", "Ver backlog", duration = androidx.compose.material3.SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) onOpenBacklog()
                     }
                 }

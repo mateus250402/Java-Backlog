@@ -99,7 +99,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     fun ignore(game: GameResult) {
         vm.ignore(game)
         scope.launch {
-            val r = snackbar.showSnackbar("\"${game.name}\" não será mais recomendado", "Desfazer")
+            val r = snackbar.showSnackbar("\"${game.name}\" não será mais recomendado", "Desfazer", duration = androidx.compose.material3.SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) vm.unignore(game)
         }
     }
