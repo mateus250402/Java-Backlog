@@ -137,7 +137,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Dica: segure um card para adicionar sem sair daqui.",
+                    "Dica: toque num card para adicionar sem sair daqui; segure para abrir a tela completa.",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -233,10 +233,10 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: 
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().combinedClickable(
-            onClickLabel = "Adicionar ${game.name}",
-            onLongClickLabel = "Adicionar direto",
-            onLongClick = onQuickAdd,
-            onClick = onAdd,
+            onClickLabel = "Adicionar ${game.name} direto",
+            onLongClickLabel = "Abrir tela de adicionar",
+            onLongClick = onAdd,
+            onClick = onQuickAdd,
         ),
     ) {
         Row {
