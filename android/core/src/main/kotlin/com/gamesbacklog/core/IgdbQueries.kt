@@ -53,7 +53,7 @@ object IgdbQueries {
     ): String {
         val genreIds = genres.mapNotNull { GENRE_MAP[it.name] }
         val themeIds = themes.mapNotNull { THEME_MAP[it.name] }
-        return FIELDS + "where total_rating >= 70 & total_rating_count > 25" +
+        return FIELDS + "where total_rating >= 70 & total_rating_count > 25 & version_parent = null" +
             prefFilter(genreIds, themeIds) + minDate(minYear) + maxDate(maxYear) +
             "; limit $limit; offset $offset; sort total_rating desc;"
     }
@@ -62,7 +62,7 @@ object IgdbQueries {
     fun gems(genres: List<WeightedEntry>, themes: List<WeightedEntry>, minYear: Int?, maxYear: Int?, offset: Int = 0): String {
         val genreIds = genres.mapNotNull { GENRE_MAP[it.name] }
         val themeIds = themes.mapNotNull { THEME_MAP[it.name] }
-        return FIELDS + "where total_rating >= 80 & total_rating_count >= 8 & total_rating_count <= 120" +
+        return FIELDS + "where total_rating >= 80 & total_rating_count >= 8 & total_rating_count <= 120 & version_parent = null" +
             prefFilter(genreIds, themeIds) + minDate(minYear) + maxDate(maxYear) +
             "; limit 200; offset $offset; sort total_rating desc;"
     }
@@ -92,11 +92,11 @@ object IgdbQueries {
     }
 
     fun trending(minYear: Int?, maxYear: Int?): String =
-        FIELDS + "where first_release_date > 1640995200 & total_rating_count > 10" +
+        FIELDS + "where first_release_date > 1640995200 & total_rating_count > 10 & version_parent = null" +
             minDate(minYear) + maxDate(maxYear) + "; limit 200; sort total_rating_count desc;"
 
     fun acclaimed(minYear: Int?, maxYear: Int?): String =
-        FIELDS + "where total_rating >= 85 & total_rating_count > 300" +
+        FIELDS + "where total_rating >= 85 & total_rating_count > 300 & version_parent = null" +
             minDate(minYear) + maxDate(maxYear) + "; limit 300; sort total_rating desc;"
 
     private fun prefFilter(genreIds: List<String>, themeIds: List<String>): String = when {
