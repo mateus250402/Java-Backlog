@@ -68,13 +68,20 @@ import com.gamesbacklog.core.PLATFORMS
 import com.gamesbacklog.core.SortOrder
 
 @Composable
-fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Long) -> Unit, onOpenStats: () -> Unit) {
+fun BacklogScreen(
+    onAdd: (String) -> Unit,
+    onImport: () -> Unit,
+    onOpenGame: (Long) -> Unit,
+    onOpenStats: () -> Unit,
+    onOpenUpcoming: () -> Unit,
+) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
     val games by vm.games.collectAsState()
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val upcoming = rememberUpcoming().orEmpty()
 
     // Download every cover once so the backlog works offline.
     androidx.compose.runtime.LaunchedEffect(all?.size) {
@@ -99,6 +106,9 @@ fun BacklogScreen(onAdd: (String) -> Unit, onImport: () -> Unit, onOpenGame: (Lo
                 items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
                     PlayingCard(game) { onOpenGame(game.id) }
                 }
+            }
+            if (upcoming.isNotEmpty() && filter.isDefault) {
+                item(key = "upcoming", span = { GridItemSpan(maxLineSpan) }) { UpcomingSection(upcoming, onOpenGame, onOpenUpcoming) }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
         }
