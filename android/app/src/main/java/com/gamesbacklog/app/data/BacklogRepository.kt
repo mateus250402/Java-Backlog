@@ -15,6 +15,8 @@ import com.gamesbacklog.core.ImportMerge
 import com.gamesbacklog.core.ImportPlan
 import com.gamesbacklog.core.PlaySession
 import com.gamesbacklog.core.RecommendationResult
+import com.gamesbacklog.core.Release
+import com.gamesbacklog.core.Releases
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
 import com.gamesbacklog.core.ShareLink
@@ -272,6 +274,36 @@ class BacklogRepository(
         )
         settings.setRecentRecommendations((result.recommended.map { it.name } + result.retro.map { it.name } + recent).distinct().take(100))
         result
+    }
+
+    suspend fun allGames(): List<Game> = withContext(Dispatchers.IO) { dao.all().map { it.toGame() } }
+
+    /**
+     * IGDB ids of unfinished games that may still be unreleased: release date in the future, unknown (-1)
+     * or not looked up yet. Released games are skipped, so the check stays one small request.
+     */
+    fun releaseCandidates(games: List<Game>): Set<Long> {
+        val yesterday = System.currentTimeMillis() / 1000 - 86_400
+        return games.filter { !it.played }
+            .filter { val d = it.releaseDate; d == null || d < 0 || d > yesterday }
+            .mapNotNull { it.igdbId?.takeIf { id -> id > 0 } }
+            .toSet()
+    }
+
+    /** Current IGDB release data of [releaseCandidates]; dates move (delays), so it is asked again each check. */
+    suspend fun releaseInfo(): List<Release> = withContext(Dispatchers.IO) {
+        val ids = releaseCandidates(dao.all().map { it.toGame() })
+        if (ids.isEmpty()) return@withContext emptyList()
+        val client = igdb()
+        val fresh = ids.chunked(500).flatMap { chunk -> Releases.parse(client.raw(Releases.query(chunk))) }
+        // Keep the backlog's own release date in step with IGDB (delays, dates announced).
+        val byId = fresh.associateBy { it.igdbId }
+        dao.all().forEach { e ->
+            val r = e.igdbId?.let { byId[it] } ?: return@forEach
+            val date = r.date ?: NO_RELEASE_DATE
+            if (e.releaseDate != date) dao.setReleaseDate(e.id, date)
+        }
+        fresh
     }
 
     suspend fun refreshMetadata(): Int = withContext(Dispatchers.IO) {
