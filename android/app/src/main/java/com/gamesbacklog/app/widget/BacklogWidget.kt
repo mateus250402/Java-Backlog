@@ -42,6 +42,7 @@ import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.graphics.Color
 import com.gamesbacklog.app.BacklogApp
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.Sessions
 
 /** "Jogando agora": one line by default; grows into a cover poster when the widget is made taller. */
 class BacklogWidget : GlanceAppWidget() {
@@ -52,7 +53,10 @@ class BacklogWidget : GlanceAppWidget() {
         val repo = (context.applicationContext as BacklogApp).repository
         provideContent {
             val games by repo.games.collectAsState(initial = null)
-            GlanceTheme { NowPlaying(games) }
+            val sessions by repo.sessions.collectAsState(initial = emptyList())
+            val today = java.time.LocalDate.now().toEpochDay()
+            val todayByGame = sessions.filter { it.day == today }.groupBy { it.gameId }.mapValues { (_, s) -> s.sumOf { it.minutes } }
+            GlanceTheme { NowPlaying(games, todayByGame) }
         }
     }
 
@@ -68,7 +72,7 @@ class BacklogWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun NowPlaying(games: List<Game>?) {
+private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
     val playing = games.orEmpty().nowPlaying()
     val game = playing.firstOrNull()
     val size = LocalSize.current
@@ -77,6 +81,8 @@ private fun NowPlaying(games: List<Game>?) {
     val open = WidgetLinks.openGame(game?.id)
     val extra = if (playing.size > 1) " +${playing.size - 1}" else ""
     val title = game?.title ?: if (games == null) "Carregando..." else "Nenhum jogo em andamento"
+    val log = WidgetLinks.logSession(game?.id)
+    val todayMinutes = game?.let { todayByGame[it.id] }
 
     when {
         size.height >= BacklogWidget.POSTER.height -> Box(
@@ -89,8 +95,16 @@ private fun NowPlaying(games: List<Game>?) {
             Column(
                 GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC000000))).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text("▶ Jogando agora$extra", style = TextStyle(color = ColorProvider(Color(0xFFDDE3EE)), fontSize = 11.sp))
+                Text(
+                    "▶ Jogando agora$extra" + (todayMinutes?.let { " · hoje " + Sessions.formatMinutes(it) } ?: ""),
+                    style = TextStyle(color = ColorProvider(Color(0xFFDDE3EE)), fontSize = 11.sp),
+                )
                 Text(title, maxLines = 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+            }
+            if (game != null) {
+                Box(GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.TopEnd) {
+                    LogButton(log, 36.dp)
+                }
             }
         }
 
@@ -115,11 +129,30 @@ private fun NowPlaying(games: List<Game>?) {
             Column(GlanceModifier.defaultWeight().padding(horizontal = 10.dp)) {
                 Text(title, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                 Text(
-                    if (game != null) "Jogando agora$extra · ${game.platform}" else "Toque para abrir o backlog",
+                    when {
+                        game == null -> "Toque para abrir o backlog"
+                        todayMinutes != null -> "Hoje: ${Sessions.formatMinutes(todayMinutes)}$extra"
+                        else -> "Jogando agora$extra · ${game.platform}"
+                    },
                     maxLines = 1,
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
                 )
             }
+            if (game != null && size.width >= 160.dp) {
+                LogButton(log, 32.dp)
+                Spacer(GlanceModifier.width(6.dp))
+            }
         }
+    }
+}
+
+/** "+" that opens "Registrar sessão" for the game shown. */
+@Composable
+private fun LogButton(action: androidx.glance.action.Action, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        GlanceModifier.width(size).height(size).cornerRadius(size / 2).background(GlanceTheme.colors.primaryContainer).clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("+", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 20.sp, fontWeight = FontWeight.Bold))
     }
 }

@@ -404,6 +404,10 @@ fun formatHours(hours: Double): String = formatScore(hours) + " h"
 private fun ProgressFields(game: Game, onChange: (Game) -> Unit) {
     var pickingDate by remember { mutableStateOf(false) }
     var hoursText by remember(game.id) { mutableStateOf(game.hours?.let { formatScore(it) }.orEmpty()) }
+    // Hours also change when a session is logged: show the new total unless it is what is being typed.
+    androidx.compose.runtime.LaunchedEffect(game.hours) {
+        if (hoursText.replace(',', '.').toDoubleOrNull() != game.hours) hoursText = game.hours?.let { formatScore(it) }.orEmpty()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (game.played) {
             androidx.compose.material3.OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {

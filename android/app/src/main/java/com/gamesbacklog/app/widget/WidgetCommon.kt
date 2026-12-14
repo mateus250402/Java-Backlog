@@ -39,12 +39,19 @@ object WidgetLinks {
     const val GAME_ID = "widget_game_id"
     const val TAB = "widget_tab"
     const val TAB_DRAW = "draw"
+    /** Opens the "Registrar sessão" sheet; value = game id, 0 to choose. */
+    const val LOG_SESSION = "log_session_game_id"
+    const val ACTION_LOG_SESSION = "com.gamesbacklog.app.LOG_SESSION"
 
     private val gameKey = ActionParameters.Key<Long>(GAME_ID)
     private val tabKey = ActionParameters.Key<String>(TAB)
 
     fun openGame(id: Long?): Action =
         if (id == null) openApp() else actionStartActivity<MainActivity>(actionParametersOf(gameKey to id))
+
+    private val sessionKey = ActionParameters.Key<Long>(LOG_SESSION)
+
+    fun logSession(id: Long?): Action = actionStartActivity<MainActivity>(actionParametersOf(sessionKey to (id ?: 0L)))
 
     fun openDraw(): Action = actionStartActivity<MainActivity>(actionParametersOf(tabKey to TAB_DRAW))
 

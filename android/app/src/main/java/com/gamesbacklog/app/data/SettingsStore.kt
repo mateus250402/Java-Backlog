@@ -57,6 +57,15 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[recentKey] = titles.joinToString("\n") }
     }
 
+    private val reminderKey = androidx.datastore.preferences.core.intPreferencesKey("session_reminder_hour")
+
+    /** Hour of the daily "Jogou hoje?" notification, or null when it is off (default). */
+    val sessionReminder: Flow<Int?> = context.dataStore.data.map { it[reminderKey]?.takeIf { h -> h in 0..23 } }
+
+    suspend fun setSessionReminder(hour: Int?) {
+        context.dataStore.edit { if (hour == null) it.remove(reminderKey) else it[reminderKey] = hour }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {
