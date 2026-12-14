@@ -34,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -140,10 +139,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 // Each status puts first what is used most in it; platform and status always go last.
                 when {
                     game.playing -> {
-                        SectionCard("Progresso") { PlayingProgress(game, update) }
+                        SectionCard("Tempo de jogo") { PlayingProgress(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
                         info?.let { GameAboutCard(it) }
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                     }
                     game.played -> {
                         ScoreCard(game, update)
@@ -153,11 +152,12 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             ProgressFields(game, update)
                         }
                         GameSessionsCard(game) { showSessionSheet = true }
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                         info?.let { GameAboutCard(it) }
                     }
                     awaited -> {
                         ReleaseBanner(igdbId)
+                        GameRatingsCard(info, game.timeToBeat)
                         GameAboutCard(info) {
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ReviewButton(game.title, Modifier.weight(1f), trailer = true)
@@ -166,8 +166,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         }
                     }
                     else -> {
-                        TimeToBeatLine(game)
-                        info?.let { GameRatingsCard(it) }
+                        GameRatingsCard(info, game.timeToBeat)
                         GameAboutCard(info) {
                             ReviewButton(game.title, Modifier.fillMaxWidth().padding(top = 8.dp))
                         }
@@ -276,22 +275,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     }
 }
 
-/** Hours played against the IGDB time to beat, with a bar, then the editable hours. */
+/** IGDB time to beat as plain text, then the editable hours. */
 @Composable
 private fun PlayingProgress(game: Game, onChange: (Game) -> Unit) {
-    val ttb = game.timeToBeat?.takeIf { it > 0.0 }
-    val played = game.hours ?: 0.0
-    if (ttb != null) {
-        val fraction = (played / ttb).toFloat().coerceIn(0f, 1f)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${Math.round(fraction * 100)}%", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.width(12.dp))
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.weight(1f).height(8.dp).clip(MaterialTheme.shapes.small),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+    if (game.timeToBeat?.takeIf { it > 0.0 } != null) {
         TimeToBeatLine(game)
         Spacer(Modifier.height(8.dp))
     }

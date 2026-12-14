@@ -126,6 +126,12 @@ class BacklogRepository(
         if (shared.name.isBlank()) null else IgdbQueries.bestMatch(client.search(shared.name), shared.name)
     }
 
+    /** Time to beat (hours) of a game outside the backlog: IGDB, else HowLongToBeat; null when unknown. */
+    suspend fun timeToBeatOf(info: GameResult): Double? = withContext(Dispatchers.IO) {
+        val ttb = info.id?.let { id -> runCatching { igdb().timeToBeat(listOf(id)) }.getOrNull() }
+        resolveTimeToBeat(info.id?.let { ttb?.get(it)?.main }, ttb != null, info.name).value?.takeIf { it > 0.0 }
+    }
+
     /** The game in this backlog with any of these titles (case, accents and symbols ignored). */
     suspend fun findByTitle(vararg titles: String?): Game? = withContext(Dispatchers.IO) {
         val keys = titles.filterNotNull().map(ShareLink::titleKey).filter { it.isNotEmpty() }.toSet()

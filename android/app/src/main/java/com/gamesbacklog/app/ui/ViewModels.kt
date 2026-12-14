@@ -334,7 +334,7 @@ sealed interface SharedState {
     data object Loading : SharedState
     /** Already in this backlog: the screen jumps to its details. */
     data class Owned(val id: Long) : SharedState
-    data class NotOwned(val info: GameResult?, val error: String?) : SharedState
+    data class NotOwned(val info: GameResult?, val error: String?, val timeToBeat: Double? = null) : SharedState
 }
 
 class SharedGameViewModel(
@@ -359,6 +359,10 @@ class SharedGameViewModel(
         // The friend's IGDB name may differ a bit from the one in the link (accents, subtitles).
         repo.findByTitle(info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
         state.value = SharedState.NotOwned(info, result.exceptionOrNull()?.message)
+        if (info != null) {
+            val ttb = runCatching { repo.timeToBeatOf(info) }.getOrNull()
+            (state.value as? SharedState.NotOwned)?.let { if (ttb != null) state.value = it.copy(timeToBeat = ttb) }
+        }
     }
 
     /** Every game opened from a friend's link goes to "Indicados por amigos" (once per screen). */
