@@ -171,6 +171,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
     val link by widgetLink.collectAsState()
     // "Joguei hoje" from the widget, the reminder notification or the launcher shortcut (0 = choose the game).
     var sessionFor by remember { mutableStateOf<Long?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(link) {
         val l = link ?: return@LaunchedEffect
         widgetLink.value = null
@@ -189,6 +190,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 nav.navigate(Routes.game(l.gameId))
             }
             l.logSession != null -> sessionFor = l.logSession
+            l.toggleTimer -> launch { snackbar.showSnackbar(com.gamesbacklog.app.notify.PlayTimer.toggle(context)) }
             l.tab == WidgetLinks.TAB_DRAW -> nav.switchTab(Routes.TOURNAMENT)
         }
     }
@@ -386,6 +388,7 @@ data class WidgetLink(
     val shared: SharedGame? = null,
     val friend: com.gamesbacklog.core.FriendBacklog? = null,
     val logSession: Long? = null,
+    val toggleTimer: Boolean = false,
 ) {
     companion object {
         fun from(intent: Intent?): WidgetLink? {
@@ -399,6 +402,7 @@ data class WidgetLink(
                     if (friend != null) return WidgetLink(null, null, friend = friend)
                 }
             }
+            if (intent?.action == WidgetLinks.ACTION_TOGGLE_TIMER) return WidgetLink(null, null, toggleTimer = true)
             if (intent?.action == WidgetLinks.ACTION_LOG_SESSION) {
                 return WidgetLink(null, null, logSession = intent.getLongExtra(WidgetLinks.LOG_SESSION, 0L))
             }

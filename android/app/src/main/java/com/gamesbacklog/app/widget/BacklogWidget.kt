@@ -43,6 +43,9 @@ import androidx.compose.ui.graphics.Color
 import com.gamesbacklog.app.BacklogApp
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.Sessions
+import com.gamesbacklog.app.data.RunningTimer
+import com.gamesbacklog.app.notify.PlayTimer
+import androidx.glance.appwidget.action.actionSendBroadcast
 
 /** "Jogando agora": one line by default; grows into a cover poster when the widget is made taller. */
 class BacklogWidget : GlanceAppWidget() {
@@ -56,7 +59,8 @@ class BacklogWidget : GlanceAppWidget() {
             val sessions by repo.sessions.collectAsState(initial = emptyList())
             val today = java.time.LocalDate.now().toEpochDay()
             val todayByGame = sessions.filter { it.day == today }.groupBy { it.gameId }.mapValues { (_, s) -> s.sumOf { it.minutes } }
-            GlanceTheme { NowPlaying(games, todayByGame) }
+            val timer by repo.timer.collectAsState(initial = null)
+            GlanceTheme { NowPlaying(games, todayByGame, timer) }
         }
     }
 
@@ -72,9 +76,11 @@ class BacklogWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
+private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: RunningTimer?) {
     val playing = games.orEmpty().nowPlaying()
-    val game = playing.firstOrNull()
+    // While the stopwatch runs, show its game even if it is not marked "Jogando".
+    val timed = timer?.let { t -> games.orEmpty().firstOrNull { it.id == t.gameId } }
+    val game = timed ?: playing.firstOrNull()
     val size = LocalSize.current
     val context = LocalContext.current
     val cover by produceState<Bitmap?>(null, game?.coverUrl) { value = loadCover(context, game?.coverUrl) }
@@ -83,6 +89,9 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
     val title = game?.title ?: if (games == null) "Carregando..." else "Nenhum jogo em andamento"
     val log = WidgetLinks.logSession(game?.id)
     val todayMinutes = game?.let { todayByGame[it.id] }
+    val running = timed != null
+    val since = timer?.let { "desde " + java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(HOUR) }
+    val timerAction = actionSendBroadcast(PlayTimer.widgetIntent(context, game?.id, stop = running))
 
     when {
         size.height >= BacklogWidget.POSTER.height -> Box(
@@ -96,14 +105,18 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
                 GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC000000))).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text(
-                    "▶ Jogando agora$extra" + (todayMinutes?.let { " · hoje " + Sessions.formatMinutes(it) } ?: ""),
+                    if (running) "Cronômetro $since" else "▶ Jogando agora$extra" + (todayMinutes?.let { " · hoje " + Sessions.formatMinutes(it) } ?: ""),
                     style = TextStyle(color = ColorProvider(Color(0xFFDDE3EE)), fontSize = 11.sp),
                 )
                 Text(title, maxLines = 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
             }
             if (game != null) {
                 Box(GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.TopEnd) {
-                    LogButton(log, 36.dp)
+                    Row {
+                        RoundButton(timerAction, 36.dp, if (running) "■" else "▶", highlight = running)
+                        Spacer(GlanceModifier.width(6.dp))
+                        RoundButton(log, 36.dp, "+")
+                    }
                 }
             }
         }
@@ -131,6 +144,7 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
                 Text(
                     when {
                         game == null -> "Toque para abrir o backlog"
+                        running -> "Cronômetro $since"
                         todayMinutes != null -> "Hoje: ${Sessions.formatMinutes(todayMinutes)}$extra"
                         else -> "Jogando agora$extra · ${game.platform}"
                     },
@@ -139,20 +153,35 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>) {
                 )
             }
             if (game != null && size.width >= 160.dp) {
-                LogButton(log, 32.dp)
+                RoundButton(timerAction, 32.dp, if (running) "■" else "▶", highlight = running)
+                Spacer(GlanceModifier.width(6.dp))
+            }
+            if (game != null && size.width >= 230.dp) {
+                RoundButton(log, 32.dp, "+")
                 Spacer(GlanceModifier.width(6.dp))
             }
         }
     }
 }
 
-/** "+" that opens "Registrar sessão" for the game shown. */
+private val HOUR = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
+/** "▶"/"■" starts or stops the stopwatch; "+" opens "Registrar sessão" for the game shown. */
 @Composable
-private fun LogButton(action: androidx.glance.action.Action, size: androidx.compose.ui.unit.Dp) {
+private fun RoundButton(action: androidx.glance.action.Action, size: androidx.compose.ui.unit.Dp, label: String, highlight: Boolean = false) {
     Box(
-        GlanceModifier.width(size).height(size).cornerRadius(size / 2).background(GlanceTheme.colors.primaryContainer).clickable(action),
+        GlanceModifier.width(size).height(size).cornerRadius(size / 2)
+            .background(if (highlight) GlanceTheme.colors.primary else GlanceTheme.colors.primaryContainer)
+            .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+        Text(
+            label,
+            style = TextStyle(
+                color = if (highlight) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onPrimaryContainer,
+                fontSize = if (label == "+") 20.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
     }
 }

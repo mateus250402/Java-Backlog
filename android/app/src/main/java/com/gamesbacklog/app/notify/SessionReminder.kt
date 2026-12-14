@@ -74,7 +74,7 @@ object SessionReminder {
     /** Called by the alarm: asks only when a game is in progress and nothing was logged today. */
     suspend fun fire(context: Context) {
         val repo = (context.applicationContext as BacklogApp).repository
-        if (!canNotify(context) || repo.playedToday()) return
+        if (!canNotify(context) || repo.playedToday() || repo.timer.first() != null) return
         val playing = repo.games.first().filter { it.playing }
         val game = playing.firstOrNull() ?: return
         ensureChannel(context)
@@ -156,6 +156,7 @@ class SessionReminderReceiver : BroadcastReceiver() {
                     else -> {
                         val repo = (context.applicationContext as BacklogApp).repository
                         SessionReminder.schedule(context, repo.sessionReminder.first())
+                        PlayTimer.showNotification(context)
                     }
                 }
             } finally {

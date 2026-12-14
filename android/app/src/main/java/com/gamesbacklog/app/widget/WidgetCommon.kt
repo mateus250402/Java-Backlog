@@ -42,6 +42,7 @@ object WidgetLinks {
     /** Opens the "Registrar sessão" sheet; value = game id, 0 to choose. */
     const val LOG_SESSION = "log_session_game_id"
     const val ACTION_LOG_SESSION = "com.gamesbacklog.app.LOG_SESSION"
+    const val ACTION_TOGGLE_TIMER = "com.gamesbacklog.app.TOGGLE_TIMER"
 
     private val gameKey = ActionParameters.Key<Long>(GAME_ID)
     private val tabKey = ActionParameters.Key<String>(TAB)

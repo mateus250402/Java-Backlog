@@ -67,4 +67,23 @@ class SessionsTest {
         val withSessions = Backup(games = listOf(Game(title = "Celeste")), sessions = listOf(BackupSession("Celeste", 5, 45)))
         assertEquals(withSessions.sessions, Backup.decode(Backup.encode(withSessions)).sessions)
     }
+
+    @Test
+    fun spreadsWeekOverDays() {
+        val spread = Sessions.spread(300, today = 100)
+        assertEquals(300, spread.sumOf { it.second })
+        assertEquals((94L..100L).toList(), spread.map { it.first })
+        // 60 units of 5 min over 7 days: 8 each, the last 4 days get one more.
+        assertEquals(listOf(40, 40, 40, 45, 45, 45, 45), spread.map { it.second })
+        assertEquals(listOf(99L to 5, 100L to 5), Sessions.spread(10, 100))
+        assertEquals(emptyList(), Sessions.spread(0, 100))
+    }
+
+    @Test
+    fun timerRoundsToMinutes() {
+        assertEquals(0, Sessions.timerMinutes(0, 20_000))
+        assertEquals(1, Sessions.timerMinutes(0, 45_000))
+        assertEquals(65, Sessions.timerMinutes(0, 65 * 60_000L + 10_000))
+        assertEquals(24 * 60, Sessions.timerMinutes(0, 3 * 86_400_000L))
+    }
 }

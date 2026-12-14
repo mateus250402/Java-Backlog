@@ -2,6 +2,9 @@
     <string name="app_name">Games Backlog</string>
     <string name="widget_name">Jogando agora</string>
     <string name="widget_description">Uma linha com o jogo que você está jogando e um botão para registrar a sessão. Aumente a altura para ver a capa.</string>
+    <string name="tile_timer">Começar a jogar</string>
+    <string name="shortcut_timer">Começar a jogar</string>
+    <string name="shortcut_timer_long">Cronômetro do jogo em andamento</string>
     <string name="shortcut_log_session">Joguei hoje</string>
     <string name="shortcut_log_session_long">Registrar sessão de jogo</string>
     <string name="draw_widget_name">Sortear jogo</string>

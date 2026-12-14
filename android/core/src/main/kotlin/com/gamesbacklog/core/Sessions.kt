@@ -30,6 +30,29 @@ object Sessions {
     /** Durations offered in the sheet and in the reminder notification. */
     val QUICK_MINUTES = listOf(30, 60, 90, 120, 180)
 
+    /** Totals offered for "Últimos 7 dias" (spread over the days). */
+    val QUICK_WEEK_MINUTES = listOf(120, 300, 600, 900)
+
+    /**
+     * "Joguei umas 5 h esta semana": splits [totalMinutes] over the [days] ending at [today], in 5-minute
+     * steps, the leftover going to the most recent days. Days that would get nothing are skipped.
+     */
+    fun spread(totalMinutes: Int, today: Long, days: Int = 7): List<Pair<Long, Int>> {
+        if (totalMinutes <= 0 || days <= 0) return emptyList()
+        val units = (totalMinutes + 4) / 5
+        val base = units / days
+        val extra = units % days
+        return (0 until days).mapNotNull { i ->
+            val day = today - (days - 1 - i)
+            val u = base + if (i >= days - extra) 1 else 0
+            if (u == 0) null else day to u * 5
+        }
+    }
+
+    /** Minutes for a stopwatch run: rounded to the nearest minute, at most a day. */
+    fun timerMinutes(startedAt: Long, now: Long): Int =
+        (((now - startedAt).coerceAtLeast(0) + 30_000) / 60_000).toInt().coerceAtMost(24 * 60)
+
     fun summary(sessions: List<PlaySession>, today: Long): ActivitySummary {
         val byDay = sessions.groupBy { it.day }.mapValues { (_, list) -> list.sumOf { it.minutes } }
         val days = byDay.keys.sorted()

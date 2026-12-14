@@ -12,6 +12,8 @@ data class IgdbCredentials(val clientId: String = "", val clientSecret: String =
     val isComplete: Boolean get() = clientId.isNotBlank() && clientSecret.isNotBlank()
 }
 
+data class RunningTimer(val gameId: Long, val startedAt: Long)
+
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
 class SettingsStore(private val context: Context) {
@@ -103,6 +105,28 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setIgdbRematchDone() {
         context.dataStore.edit { it[igdbRematchKey] = true }
+    }
+
+    private val timerGameKey = androidx.datastore.preferences.core.longPreferencesKey("timer_game_id")
+    private val timerStartKey = androidx.datastore.preferences.core.longPreferencesKey("timer_started_at")
+
+    /** Running stopwatch ("Começar a jogar agora"), or null. Kept here so it survives the app being closed. */
+    val timer: Flow<RunningTimer?> = context.dataStore.data.map { prefs ->
+        val game = prefs[timerGameKey]
+        val start = prefs[timerStartKey]
+        if (game != null && start != null) RunningTimer(game, start) else null
+    }
+
+    suspend fun setTimer(timer: RunningTimer?) {
+        context.dataStore.edit {
+            if (timer == null) {
+                it.remove(timerGameKey)
+                it.remove(timerStartKey)
+            } else {
+                it[timerGameKey] = timer.gameId
+                it[timerStartKey] = timer.startedAt
+            }
+        }
     }
 
     suspend fun current(): IgdbCredentials = credentials.first()

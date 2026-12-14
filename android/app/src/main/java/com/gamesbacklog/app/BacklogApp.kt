@@ -13,6 +13,7 @@ import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.ReleaseTracker
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
+import com.gamesbacklog.app.notify.PlayTimer
 import com.gamesbacklog.app.notify.SessionReminder
 import com.gamesbacklog.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,13 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         val db = AppDatabase.create(this)
         repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao(), db.collectionDao())
         appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
+        appScope.launch {
+            repository.timer.collect {
+                runCatching { Widgets.refreshAll(this@BacklogApp) }
+                PlayTimer.refreshTile(this@BacklogApp)
+                if (it != null) runCatching { PlayTimer.showNotification(this@BacklogApp) }
+            }
+        }
         appScope.launch {
             repository.sessionReminder.collect { runCatching { SessionReminder.schedule(this@BacklogApp, it) } }
         }
