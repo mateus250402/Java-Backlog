@@ -43,6 +43,8 @@ object IgdbQueries {
         return FIELDS + "search \"" + clean + "\"; limit 20;"
     }
 
+    fun byId(id: Long): String = FIELDS + "where id = $id; limit 1;"
+
     fun preferred(
         genres: List<WeightedEntry>,
         themes: List<WeightedEntry>,

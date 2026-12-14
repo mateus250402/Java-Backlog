@@ -13,6 +13,8 @@ import com.gamesbacklog.core.ImportPlan
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
+import com.gamesbacklog.core.ShareLink
+import com.gamesbacklog.core.SharedGame
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +64,19 @@ class BacklogRepository(
 
     suspend fun info(title: String): GameResult? = withContext(Dispatchers.IO) {
         IgdbQueries.bestMatch(igdb().search(title), title)
+    }
+
+    /** IGDB data for a game a friend shared: exact by id when the link has one, else by name. */
+    suspend fun sharedInfo(shared: SharedGame): GameResult? = withContext(Dispatchers.IO) {
+        val client = igdb()
+        shared.igdbId?.let { id -> client.query(IgdbQueries.byId(id)).firstOrNull()?.let { return@withContext it } }
+        if (shared.name.isBlank()) null else IgdbQueries.bestMatch(client.search(shared.name), shared.name)
+    }
+
+    /** The game in this backlog with any of these titles (case, accents and symbols ignored). */
+    suspend fun findByTitle(vararg titles: String?): Game? = withContext(Dispatchers.IO) {
+        val keys = titles.filterNotNull().map(ShareLink::titleKey).filter { it.isNotEmpty() }.toSet()
+        if (keys.isEmpty()) null else dao.all().firstOrNull { ShareLink.titleKey(it.title) in keys }?.toGame()
     }
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {

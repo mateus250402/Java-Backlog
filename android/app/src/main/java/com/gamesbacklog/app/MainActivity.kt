@@ -67,6 +67,9 @@ import com.gamesbacklog.app.ui.LocalDarkTheme
 import com.gamesbacklog.app.ui.RecommendationScreen
 import com.gamesbacklog.app.ui.ThemeMode
 import com.gamesbacklog.app.ui.SpecialTheme
+import com.gamesbacklog.app.ui.SharedGameScreen
+import com.gamesbacklog.core.ShareLink
+import com.gamesbacklog.core.SharedGame
 import com.gamesbacklog.app.ui.TournamentScreen
 import com.gamesbacklog.app.ui.UpdateDialog
 import com.gamesbacklog.app.widget.WidgetLinks
@@ -86,11 +89,14 @@ object Routes {
     const val GAME = "game/{id}"
     const val STATS = "stats"
     const val COMPARE = "compare"
+    const val SHARED = "shared?n={n}&id={id}"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
 
     fun game(id: Long) = "game/$id"
+
+    fun shared(game: SharedGame) = "shared?n=${android.net.Uri.encode(game.name)}&id=${game.igdbId ?: 0L}"
 }
 
 private data class Tab(
@@ -155,6 +161,10 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
         val l = link ?: return@LaunchedEffect
         widgetLink.value = null
         when {
+            l.shared != null -> {
+                nav.switchTab(Routes.BACKLOG)
+                nav.navigate(Routes.shared(l.shared))
+            }
             l.gameId != null -> {
                 nav.switchTab(Routes.BACKLOG)
                 nav.navigate(Routes.game(l.gameId))
@@ -167,7 +177,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val isDetail = current == Routes.GAME
+    val isDetail = current == Routes.GAME || current == Routes.SHARED
     val tab = tabs.firstOrNull { it.route == current }
 
     Scaffold(
@@ -249,6 +259,32 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(
+                Routes.SHARED,
+                arguments = listOf(
+                    navArgument("n") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("id") { type = NavType.LongType; defaultValue = 0L },
+                ),
+            ) { entry ->
+                val shared = SharedGame(
+                    entry.arguments?.getString("n").orEmpty(),
+                    entry.arguments?.getLong("id")?.takeIf { it > 0 },
+                )
+                fun openGame(id: Long) = nav.navigate(Routes.game(id)) { popUpTo(Routes.SHARED) { inclusive = true } }
+                SharedGameScreen(
+                    shared = shared,
+                    onBack = { nav.popBackStack() },
+                    onOwned = { id ->
+                        openGame(id)
+                        scope.launch { snackbar.showSnackbar("Esse jogo já está no seu backlog") }
+                    },
+                    onAdded = { id ->
+                        openGame(id)
+                        scope.launch { snackbar.showSnackbar("Adicionado ao backlog") }
+                    },
+                    onOpenConfig = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
+                )
+            }
+            composable(
                 Routes.ADD,
                 arguments = listOf(
                     navArgument("name") { type = NavType.StringType; defaultValue = "" },
@@ -285,9 +321,16 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
     }
 }
 
-data class WidgetLink(val gameId: Long?, val tab: String?) {
+data class WidgetLink(val gameId: Long?, val tab: String?, val shared: SharedGame? = null) {
     companion object {
         fun from(intent: Intent?): WidgetLink? {
+            // Link a friend shared (https App Link or gamesbacklog://game).
+            intent?.data?.let { uri ->
+                if (intent.action == Intent.ACTION_VIEW) {
+                    val shared = ShareLink.parse(uri.scheme, uri.host, uri.path, uri.encodedQuery)
+                    if (shared != null) return WidgetLink(null, null, shared)
+                }
+            }
             val extras = intent?.extras ?: return null
             val id = extras.getLong(WidgetLinks.GAME_ID, -1L).takeIf { it > 0 }
             val tab = extras.getString(WidgetLinks.TAB)
