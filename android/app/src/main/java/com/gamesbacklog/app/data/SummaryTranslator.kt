@@ -39,8 +39,9 @@ object SummaryTranslator {
             }
         }
         // Translate paragraph by paragraph: keeps line breaks and avoids truncation on long texts.
-        text.split("\n").joinToString("\n") { line ->
+        val lines = text.split("\n").map { line ->
             if (line.isBlank()) line else translator.translate(line).await()
-        }.also { cache.put(text, it) }
+        }
+        lines.joinToString("\n").also { cache.put(text, it) }
     }.getOrNull()
 }
