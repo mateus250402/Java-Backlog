@@ -148,11 +148,15 @@ object Recommender {
         recentlyShown: Collection<String> = emptyList(),
         random: Random = Random.Default,
     ): RecommendationResult {
-        val ownedTitles = owned.map { it.title }
+        val index = TitleIndex(owned.map { it.title })
         val ignored = ignoredTitles.map { key(it) }.toSet()
-        val visible = { g: GameResult -> key(g.name) !in ignored && isNewGame(ownedTitles, g) && !isAndroidOnly(g) }
+        val novelty = HashMap<String, Novelty>()
+        fun noveltyOf(g: GameResult) = novelty.getOrPut(g.name) { index.novelty(g.name) }
+        val visible = { g: GameResult ->
+            key(g.name) !in ignored && !isSecondary(g.name) && noveltyOf(g) != Novelty.Owned && !isAndroidOnly(g)
+        }
 
-        val recommended = forYou(owned, profile, sources, visible, recentlyShown.map { it.lowercase() }.toSet(), random)
+        val recommended = forYou(owned, profile, sources, visible, ::noveltyOf, recentlyShown.map { it.lowercase() }.toSet(), random)
         val trending = sources.trending.filter(visible).distinctBy { it.name.lowercase() }.shuffled(random).take(18)
         val shown = (recommended + trending).map { it.name.lowercase() }.toSet()
         val acclaimed = sources.acclaimed.filter(visible).filter { it.name.lowercase() !in shown }
@@ -174,6 +178,7 @@ object Recommender {
         profile: TasteProfile,
         sources: RecommendationSources,
         visible: (GameResult) -> Boolean,
+        noveltyOf: (GameResult) -> Novelty,
         recent: Set<String>,
         random: Random,
     ): List<GameResult> {
@@ -190,7 +195,7 @@ object Recommender {
             val match = (matches.getValue(game) / maxMatch).coerceIn(-1.0, 1.0)
             val quality = (((game.totalRating ?: 75.0) - 70.0) / 30.0).coerceIn(0.0, 1.0)
             val similarTo = game.id?.let { sources.similarSources[it] }.orEmpty()
-            val series = novelty(owned.map { it.title }, game.name) as? Novelty.Series
+            val series = noveltyOf(game) as? Novelty.Series
             val seriesGame = series?.let { ownedByTitle[it.of.lowercase()] }
             val seriesAdj = when {
                 seriesGame == null -> 0.0
@@ -291,40 +296,54 @@ object Recommender {
 
     // ---------- novelty ----------
 
-    fun isNewGame(excludeTitles: List<String>, candidate: GameResult): Boolean {
-        if (SECONDARY_CONTENT.any { candidate.name.lowercase().contains(it) }) return false
-        return novelty(excludeTitles, candidate.name) != Novelty.Owned
+    fun isNewGame(excludeTitles: List<String>, candidate: GameResult): Boolean =
+        !isSecondary(candidate.name) && novelty(excludeTitles, candidate.name) != Novelty.Owned
+
+    private fun isSecondary(name: String): Boolean {
+        val lower = name.lowercase()
+        return SECONDARY_CONTENT.any { lower.contains(it) }
     }
 
     /**
      * Compares whole words, not substrings: owning "Rime" no longer hides "Metroid Prime", and owning
      * "Portal" makes "Portal 2" a sequel instead of hiding it. Editions and remasters count as owned.
      */
-    fun novelty(ownedTitles: List<String>, name: String): Novelty {
-        val cand = words(name)
-        if (cand.isEmpty()) return Novelty.New
-        var series: Novelty.Series? = null
-        for (title in ownedTitles) {
-            val own = words(title)
-            if (own.isEmpty()) continue
-            if (own == cand || title.equals(name, ignoreCase = true)) return Novelty.Owned
-            if (series != null) continue
-            val ownText = own.joinToString(" ")
+    fun novelty(ownedTitles: List<String>, name: String): Novelty = TitleIndex(ownedTitles).novelty(name)
+
+    /** Owned titles split into words once, grouped by first word, so each lookup only scans same-start titles. */
+    class TitleIndex(titles: List<String>) {
+        private val lowerTitles = titles.map { it.lowercase() }.toSet()
+        private val entries = titles.map { it to words(it) }.filter { it.second.isNotEmpty() }
+        private val exact = entries.map { it.second }.toSet()
+        private val byFirst = entries.groupBy { it.second.first() }
+
+        fun novelty(name: String): Novelty {
+            if (name.lowercase() in lowerTitles) return Novelty.Owned
+            val cand = words(name)
+            if (cand.isEmpty()) return Novelty.New
+            if (cand in exact) return Novelty.Owned
+            val group = byFirst[cand.first()] ?: return Novelty.New
             val candText = cand.joinToString(" ")
-            if (cand.size > own.size && cand.subList(0, own.size) == own && ownText.length >= 3) {
-                series = Novelty.Series(title, sequel = true)
-            } else if (own.size > cand.size && own.subList(0, cand.size) == cand && candText.length >= 4) {
-                series = Novelty.Series(title, sequel = false)
+            for ((title, own) in group) {
+                if (cand.size > own.size && cand.subList(0, own.size) == own && own.joinToString(" ").length >= 3) {
+                    return Novelty.Series(title, sequel = true)
+                }
+                if (own.size > cand.size && own.subList(0, cand.size) == cand && candText.length >= 4) {
+                    return Novelty.Series(title, sequel = false)
+                }
             }
+            return Novelty.New
         }
-        return series ?: Novelty.New
     }
+
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
+    private val PHRASE_REGEXES by lazy { EDITION_PHRASES.map { Regex("\\b$it\\b") } }
 
     private fun words(name: String): List<String> {
         var text = FormatUtil.removeAccents(name.lowercase())
             .replace("'", "").replace("’", "")
-            .replace(Regex("[^a-z0-9]+"), " ")
-        for (phrase in EDITION_PHRASES) text = text.replace(Regex("\\b$phrase\\b"), " ")
+            .replace(NON_ALNUM, " ")
+        for (regex in PHRASE_REGEXES) text = regex.replace(text, " ")
         return text.split(" ").filter { it.isNotBlank() && it !in EDITION_WORDS }
     }
 
