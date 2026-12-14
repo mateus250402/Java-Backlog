@@ -4,6 +4,10 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brightness7
 import androidx.compose.material.icons.rounded.Casino
@@ -30,7 +34,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
-/** Color palettes inspired by each The Game Awards Game of the Year winner. Colors only, no game art. */
+/**
+ * Color palettes: one per supported platform (year 0) and one per The Game Awards Game of the Year winner.
+ * Colors and original motifs only, no logos or game art.
+ */
 enum class SpecialTheme(
     val year: Int,
     val game: String,
@@ -80,10 +87,32 @@ enum class SpecialTheme(
         Color(0xFF100E12), Color(0xFFE8DCC4), Color(0xFFC8323F), Color(0xFFD1A84E), Color(0xFFEDE7DD)),
     // Vice City night: neon pink, sunset orange, turquoise water.
     GOTY_2026(2026, "GTA VI", "Neon, pôr do sol e mar turquesa", true,
-        Color(0xFF150D20), Color(0xFFFF5FA8), Color(0xFFFF9A3D), Color(0xFF2ECFCF), Color(0xFFF3E9F5));
+        Color(0xFF150D20), Color(0xFFFF5FA8), Color(0xFFFF9A3D), Color(0xFF2ECFCF), Color(0xFFF3E9F5)),
+
+    // Platform themes. Built from each platform's card colors.
+    // Dark desk setup: steel grey, terminal green, RGB violet.
+    PLATFORM_PC(0, "PC", "Grafite, verde terminal e RGB", true,
+        Color(0xFF0E1013), Color(0xFFB8C0CC), Color(0xFF3DDC97), Color(0xFF8C7CFF), Color(0xFFE4E7EC)),
+    // Deep navy with the classic button-face pink and green.
+    PLATFORM_PLAYSTATION(0, "PlayStation", "Azul profundo, rosa e verde", true,
+        Color(0xFF0B1226), Color(0xFF4C86FF), Color(0xFFE86A92), Color(0xFF41C9A4), Color(0xFFE6ECFA)),
+    // Near-black with console green and a lime glow.
+    PLATFORM_XBOX(0, "Xbox", "Preto, verde e brilho lima", true,
+        Color(0xFF0C120D), Color(0xFF3FB25A), Color(0xFFB7F34A), Color(0xFFB8C4BA), Color(0xFFE3EBE4)),
+    // Bright and playful: red, neon blue, sunny yellow.
+    PLATFORM_NINTENDO(0, "Nintendo", "Vermelho, azul neon e amarelo", false,
+        Color(0xFFFFF5F4), Color(0xFFE60012), Color(0xFF0096C8), Color(0xFFE0A100), Color(0xFF2A1416)),
+    // Amber CRT glow on a brown cassette shell, label stripes in orange and red.
+    PLATFORM_RETRO(0, "Retro", "Fita cassete, CRT âmbar e listras", true,
+        Color(0xFF17130E), Color(0xFFF2A541), Color(0xFFE0664A), Color(0xFF4FB3A9), Color(0xFFEFE6D4));
+
+    val isPlatform: Boolean get() = year == 0
+
+    /** Title shown on the theme picker. */
+    val label: String get() = if (isPlatform) game else "GOTY $year"
 
     /** Display font (bundled, SIL OFL), used for titles and headings only so body text stays readable. */
-    private val fontRes: Int
+    private val fontRes: Int?
         get() = when (this) {
             GOTY_2014 -> R.font.theme_cinzel
             GOTY_2015 -> R.font.theme_medievalsharp
@@ -98,17 +127,29 @@ enum class SpecialTheme(
             GOTY_2024 -> R.font.theme_lilita
             GOTY_2025 -> R.font.theme_playfair
             GOTY_2026 -> R.font.theme_pacifico
+            PLATFORM_PC -> R.font.theme_teko
+            PLATFORM_PLAYSTATION, PLATFORM_XBOX -> null
+            PLATFORM_NINTENDO -> R.font.theme_fredoka
+            PLATFORM_RETRO -> R.font.theme_vt323
         }
 
-    val fontFamily: FontFamily by lazy { FontFamily(Font(fontRes)) }
+    val fontFamily: FontFamily by lazy { fontRes?.let { FontFamily(Font(it)) } ?: FontFamily.Default }
 
     private val scriptFont: Boolean get() = this == GOTY_2018 || this == GOTY_2019 || this == GOTY_2026
+
+    /** Pixel font is narrow and small: keep it to big headings, not card titles or labels. */
+    private val headingsOnly: Boolean get() = this == PLATFORM_RETRO
 
     val typography: Typography by lazy {
         val base = Typography()
         // Note: inside a TextStyle extension, a bare `fontFamily` would be the style's own (default) font.
         val themeFont = this@SpecialTheme.fontFamily
         fun TextStyle.themed() = copy(fontFamily = themeFont)
+        if (headingsOnly) return@lazy base.copy(
+            displayLarge = base.displayLarge.themed(), displayMedium = base.displayMedium.themed(), displaySmall = base.displaySmall.themed(),
+            headlineLarge = base.headlineLarge.themed(), headlineMedium = base.headlineMedium.themed(), headlineSmall = base.headlineSmall.themed(),
+            titleLarge = base.titleLarge.themed(),
+        )
         base.copy(
             displayLarge = base.displayLarge.themed(), displayMedium = base.displayMedium.themed(), displaySmall = base.displaySmall.themed(),
             headlineLarge = base.headlineLarge.themed(), headlineMedium = base.headlineMedium.themed(), headlineSmall = base.headlineSmall.themed(),
@@ -135,6 +176,10 @@ enum class SpecialTheme(
             GOTY_2024 -> Icons.Rounded.SmartToy
             GOTY_2025 -> Icons.Rounded.LocalFlorist
             GOTY_2026 -> Icons.Rounded.DirectionsCar
+            PLATFORM_PC -> Icons.Rounded.Computer
+            PLATFORM_PLAYSTATION, PLATFORM_XBOX -> Icons.Rounded.SportsEsports
+            PLATFORM_NINTENDO -> Icons.Rounded.VideogameAsset
+            PLATFORM_RETRO -> Icons.Rounded.Album
         }
 
     /** Corner style: sharp for grim worlds, cut for Overwatch, extra round for the playful ones. */
@@ -143,7 +188,8 @@ enum class SpecialTheme(
             GOTY_2016 -> Shapes(small = CutCornerShape(6.dp), medium = CutCornerShape(12.dp), large = CutCornerShape(16.dp))
             GOTY_2014, GOTY_2015, GOTY_2018, GOTY_2019, GOTY_2022, GOTY_2023 ->
                 Shapes(small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(10.dp))
-            GOTY_2021, GOTY_2024 ->
+            PLATFORM_RETRO -> Shapes(small = RoundedCornerShape(2.dp), medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(6.dp))
+            GOTY_2021, GOTY_2024, PLATFORM_NINTENDO ->
                 Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(24.dp), large = RoundedCornerShape(32.dp))
             else -> Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp))
         }
@@ -164,6 +210,8 @@ enum class SpecialTheme(
             GOTY_2024 -> primary // PlayStation blue
             GOTY_2025 -> secondary // petal red
             GOTY_2026 -> primary // neon pink
+            PLATFORM_PC -> secondary // terminal green
+            PLATFORM_PLAYSTATION, PLATFORM_XBOX, PLATFORM_NINTENDO, PLATFORM_RETRO -> primary
         }
 
     val colorScheme: ColorScheme by lazy { if (dark) darkScheme() else lightScheme() }

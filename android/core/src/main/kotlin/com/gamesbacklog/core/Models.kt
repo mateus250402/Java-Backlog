@@ -55,4 +55,6 @@ data class StatEntry(val name: String, val count: Int, val scoreSum: Double)
 
 data class WeightedEntry(val name: String, val weight: Double)
 
-val PLATFORMS = listOf("PC", "PlayStation", "Xbox", "Nintendo")
+const val RETRO = "Retro"
+
+val PLATFORMS = listOf("PC", "PlayStation", "Xbox", "Nintendo", RETRO)

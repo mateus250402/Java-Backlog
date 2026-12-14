@@ -39,6 +39,16 @@ class CoreTest {
     }
 
     @Test
+    fun unscoredFinishedGamesDoNotDiluteTaste() {
+        val loved = List(3) { Game(title = "Loved $it", played = true, score = 9.5, genres = "Metroidvania") }
+        val forgotten = List(10) { Game(title = "Old $it", played = true, score = 0.0, genres = "Metroidvania") }
+        val other = List(3) { Game(title = "Ok $it", played = true, score = 8.5, genres = "Racing") }
+        val withForgotten = Recommender.profile(loved + forgotten + other).genres.getValue("Metroidvania")
+        val without = Recommender.profile(loved + other).genres.getValue("Metroidvania")
+        assertTrue(withForgotten >= without)
+    }
+
+    @Test
     fun excludesOwnedAndDlc() {
         assertFalse(Recommender.isNewGame(listOf("The Witcher 3"), GameResult("The Witcher 3: Wild Hunt")))
         assertFalse(Recommender.isNewGame(listOf("Persona 5"), GameResult("Persona 5 Royal")))

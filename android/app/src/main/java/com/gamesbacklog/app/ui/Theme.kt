@@ -124,6 +124,7 @@ fun platformColors(platform: String, played: Boolean, platinumed: Boolean): Plat
             "Nintendo" -> Color(0xFF341D23) to Color(0xFFF0545B)
             "PC" -> Color(0xFF242833) to Color(0xFF9AA0AE)
             "Xbox" -> Color(0xFF1A3024) to Color(0xFF3FB25A)
+            "Retro" -> Color(0xFF2E2419) to Color(0xFFF2A541)
             else -> Color(0xFF222839) to Color(0xFF8A90A3)
         }
     } else {
@@ -132,6 +133,7 @@ fun platformColors(platform: String, played: Boolean, platinumed: Boolean): Plat
             "Nintendo" -> Color(0xFFFFEAEA) to Color(0xFFE60012)
             "PC" -> Color(0xFFE6E6E6) to Color(0xFF303030)
             "Xbox" -> Color(0xFFEAFAF1) to Color(0xFF107C10)
+            "Retro" -> Color(0xFFF6EBDA) to Color(0xFFD9822B)
             else -> Color(0xFFF8F9FA) to Color(0xFF6C757D)
         }
     }

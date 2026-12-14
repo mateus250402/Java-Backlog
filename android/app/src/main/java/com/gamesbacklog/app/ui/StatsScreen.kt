@@ -74,13 +74,6 @@ fun StatsScreen() {
                 HorizontalBars(s.topGenres) { color }
             }
         }
-        SectionCard("Terminados por ano") {
-            if (s.finishedPerYear.isEmpty()) {
-                Hint("Marque a data de término nos jogos jogados para ver este gráfico.")
-            } else {
-                ColumnBars(s.finishedPerYear, MaterialTheme.colorScheme.tertiary)
-            }
-        }
         SectionCard("Distribuição das suas notas") {
             if (s.scoreDistribution.all { it.value == 0.0 }) {
                 Hint("Dê nota aos jogos jogados para ver este gráfico.")
