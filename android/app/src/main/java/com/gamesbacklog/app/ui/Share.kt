@@ -40,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,30 +52,72 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
 
-/** Opens the Android share sheet (WhatsApp, copy, ...) with the game's name and link. */
-fun shareGame(context: Context, name: String, igdbId: Long?) {
+/**
+ * Opens the Android share sheet (WhatsApp, copy, ...) with the cover as a photo and the name + link as
+ * its caption. Without a cover (no URL, offline and not cached) it shares only the text.
+ */
+suspend fun shareGame(context: Context, name: String, igdbId: Long?, coverUrl: String?) {
     val text = ShareLink.message(SharedGame(name, igdbId))
+    val image = coverFile(context, coverUrl)?.let {
+        runCatching { FileProvider.getUriForFile(context, "${context.packageName}.updates", it) }.getOrNull()
+    }
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
         putExtra(Intent.EXTRA_TITLE, name)
+        if (image != null) {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, image)
+            clipData = android.content.ClipData.newRawUri(name, image)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else {
+            type = "text/plain"
+        }
     }
     context.startActivity(Intent.createChooser(send, "Compartilhar $name"))
 }
 
+/** Writes the cover (from the offline cache when possible) to a shareable JPEG. */
+private suspend fun coverFile(context: Context, url: String?): File? {
+    val bitmap = com.gamesbacklog.app.widget.loadCover(context, coverUrl(url, hiRes = false), 528, 704) ?: return null
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, "capa-${System.currentTimeMillis()}.jpg").also { file ->
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            }
+        }.getOrNull()
+    }
+}
+
 @Composable
-fun ShareIconButton(name: String, igdbId: Long?, filled: Boolean = false) {
+fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Boolean = false) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val onClick: () -> Unit = {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                try { shareGame(context, name, igdbId, coverUrl) } finally { busy = false }
+            }
+        }
+    }
     if (filled) {
-        FilledTonalIconButton(onClick = { shareGame(context, name, igdbId) }) { Icon(Icons.Rounded.Share, "Compartilhar") }
+        FilledTonalIconButton(onClick = onClick) { Icon(Icons.Rounded.Share, "Compartilhar") }
     } else {
-        androidx.compose.material3.IconButton(onClick = { shareGame(context, name, igdbId) }) {
+        androidx.compose.material3.IconButton(onClick = onClick) {
             Icon(Icons.Rounded.Share, "Compartilhar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -161,7 +204,7 @@ fun SharedGameScreen(
         ) {
             FilledTonalIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar") }
             Spacer(Modifier.weight(1f))
-            ShareIconButton(name, info?.id ?: shared.igdbId, filled = true)
+            ShareIconButton(name, info?.id ?: shared.igdbId, info?.coverUrl, filled = true)
         }
     }
 
