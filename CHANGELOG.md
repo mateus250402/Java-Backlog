@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.318 (14/12/2026)
+- Coleções personalizadas
+
 ## 1.3.309 (14/12/2026)
 - Comparar backlog com amigo por link ou QR + Indicados por amigos
 
