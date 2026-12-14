@@ -26,6 +26,22 @@ class MoodTest {
     }
 
     @Test
+    fun relaxingExcludesActionGames() {
+        val kcd2 = game("Role-playing (RPG), Adventure", "Action, Historical, Open world, Sandbox")
+        val indy = game("Puzzle, Adventure", "Action, Historical, Stealth, Comedy")
+        val acb = game("Adventure", "Action, Historical, Stealth, Sandbox, Open world")
+        val obraDinn = game("Puzzle, Adventure, Indie", "Historical, Mystery")
+        val spiritfarer = game("Simulator, Adventure, Indie", "Fantasy, Drama")
+        val neva = game("Platform, Adventure, Indie", "Fantasy")
+        listOf(kcd2, indy, acb).forEach { assertFalse(Mood.RELAXING.matches(it)) }
+        listOf(obraDinn, spiritfarer, neva).forEach { assertTrue(Mood.RELAXING.matches(it)) }
+        listOf(kcd2, indy, acb).forEach { assertTrue(Mood.ACTION.matches(it)) }
+        assertTrue(Mood.STORY.matches(kcd2))
+        assertTrue(Mood.STORY.matches(obraDinn))
+        assertFalse(Mood.SHORT.matches(game("Platform, Adventure, Indie")))
+    }
+
+    @Test
     fun gamesWithoutTagsMatchNothing() {
         assertTrue(Mood.entries.none { it.matches(game(null)) })
     }
