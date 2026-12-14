@@ -40,14 +40,17 @@ class IgdbClient(
 
     fun query(query: String): List<GameResult> = IgdbQueries.parse(raw(query))
 
-    /** Runs a games query and returns the raw JSON body. Retries briefly when IGDB rate limits (4 req/s). */
-    fun raw(query: String): String {
+    /** Runs up to 10 named games queries in a single request. */
+    fun multi(queries: List<Pair<String, String>>) = IgdbQueries.parseMulti(raw(IgdbQueries.multi(queries), MULTI_URL))
+
+    /** Runs a query and returns the raw JSON body. Retries briefly when IGDB rate limits (4 req/s). */
+    fun raw(query: String, url: String = GAMES_URL): String {
         val bearer = authenticate()
         val headers = mapOf("Client-ID" to clientId, "Authorization" to "Bearer $bearer", "Content-Type" to "text/plain")
         var attempt = 0
         while (true) {
             try {
-                return post(GAMES_URL, query, headers)
+                return post(url, query, headers)
             } catch (e: IgdbException) {
                 if (e.message != "Erro 429 da IGDB" || attempt >= 3) throw e
                 attempt++
@@ -87,5 +90,6 @@ class IgdbClient(
     companion object {
         private const val OAUTH_URL = "https://id.twitch.tv/oauth2/token"
         private const val GAMES_URL = "https://api.igdb.com/v4/games"
+        private const val MULTI_URL = "https://api.igdb.com/v4/multiquery"
     }
 }

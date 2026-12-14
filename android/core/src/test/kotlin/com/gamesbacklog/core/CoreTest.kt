@@ -93,6 +93,21 @@ class CoreTest {
     }
 
     @Test
+    fun parsesMultiqueryWithSimilarGames() {
+        val query = IgdbQueries.multi(listOf("similar" to IgdbQueries.similarOf(listOf("Hollow Knight"))))
+        assertTrue(query.startsWith("query games \"similar\" { fields name, similar_games.id, similar_games.name"))
+        assertTrue(query.contains("where name ~ \"Hollow Knight\"; limit 50; };"))
+        val body = """[{"name":"similar","result":[{"id":1,"name":"Hollow Knight",
+            "similar_games":[{"id":7,"name":"Blasphemous","genres":[{"id":8,"name":"Platform"}],"total_rating":82.5}]}]},
+            {"name":"trending","result":[{"id":3,"name":"Hades"}]}]"""
+        val res = IgdbQueries.parseMulti(body)
+        val (name, games) = IgdbQueries.parseSimilar(res.getValue("similar")).single()
+        assertEquals("Hollow Knight", name)
+        assertEquals(GameResult("Blasphemous", genres = listOf("Platform"), id = 7, totalRating = 82.5), games.single())
+        assertEquals("Hades", IgdbQueries.parse(res.getValue("trending")).single().name)
+    }
+
+    @Test
     fun parsesIgdbResponse() {
         val body = """[{"id":1,"name":"Hades","first_release_date":1600300800,
             "cover":{"id":2,"url":"//images.igdb.com/igdb/image/upload/t_thumb/co1.jpg"},
