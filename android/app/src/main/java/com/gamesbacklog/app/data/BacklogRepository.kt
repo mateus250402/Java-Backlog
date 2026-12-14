@@ -127,6 +127,8 @@ class BacklogRepository(
             if (favorites.isNotEmpty()) add("similar" to IgdbQueries.similarOf(favorites))
             add("trending" to IgdbQueries.trending(minYear, maxYear))
             add("acclaimed" to IgdbQueries.acclaimed(minYear, maxYear))
+            add("retro" to IgdbQueries.retro(genres, themes, offset()))
+            add("retroTop" to IgdbQueries.retroClassics(offset().coerceAtMost(200)))
         }
         val res = client.multi(queries)
         fun list(name: String) = res.games(name)
@@ -148,14 +150,15 @@ class BacklogRepository(
         val gems = list("gems")
         val trending = list("trending")
         val acclaimed = list("acclaimed")
+        val retro = list("retro") + list("retroTop")
 
         val recent = settings.recentRecommendations()
         val result = Recommender.buildResult(
             owned, dao.ignoredTitles(), profile,
-            RecommendationSources(pool, similar, similarSources, gems, trending, acclaimed),
+            RecommendationSources(pool, similar, similarSources, gems, trending, acclaimed, retro),
             recent, random,
         )
-        settings.setRecentRecommendations((result.recommended.map { it.name } + recent).distinct().take(63))
+        settings.setRecentRecommendations((result.recommended.map { it.name } + result.retro.map { it.name } + recent).distinct().take(100))
         result
     }
 

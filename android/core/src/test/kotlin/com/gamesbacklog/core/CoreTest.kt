@@ -59,6 +59,29 @@ class CoreTest {
     }
 
     @Test
+    fun retroTabUsesTasteAndSkipsOwnedAndForYouPicks() {
+        val library = listOf(Game(title = "Chrono Trigger", played = true, score = 10.0, genres = "Role-playing (RPG)"))
+        val retro = List(30) { GameResult("Old RPG $it", platforms = listOf("PlayStation"), genres = listOf("Role-playing (RPG)"), totalRating = 85.0) } +
+            GameResult("Chrono Trigger", platforms = listOf("Super Nintendo Entertainment System")) +
+            GameResult("Final Fantasy IX: Ultimate", platforms = listOf("PlayStation"))
+        val similar = listOf(
+            GameResult("Chrono Cross", id = 1, platforms = listOf("PlayStation"), genres = listOf("Role-playing (RPG)"), totalRating = 88.0),
+            GameResult("Sea of Stars", id = 2, platforms = listOf("PC"), genres = listOf("Role-playing (RPG)"), totalRating = 88.0),
+        )
+        val sources = RecommendationSources(similar = similar, similarSources = mapOf(1L to listOf("Chrono Trigger"), 2L to listOf("Chrono Trigger")), retro = retro)
+        val result = Recommender.buildResult(library, emptyList(), Recommender.profile(library), sources)
+        val names = result.retro.map { it.name }
+        assertEquals(Recommender.FOR_YOU_SIZE, names.size)
+        assertFalse("Chrono Trigger" in names)
+        assertFalse(names.any { "Ultimate" in it })
+        assertFalse("Sea of Stars" in names) // not on a retro platform
+        assertTrue(names.none { it in result.recommended.map(GameResult::name) })
+        assertTrue(RetroPlatforms.isRetro("Nintendo DS"))
+        assertFalse(RetroPlatforms.isRetro("Nintendo 3DS"))
+        assertFalse(RetroPlatforms.isRetro("PlayStation 3"))
+    }
+
+    @Test
     fun skipsEditionsOfTheSameGame() {
         listOf("Divinity: Original Sin - Enhanced Edition", "Mortal Kombat 11 Ultimate", "Borderlands GOTY",
             "Fallout 3: Game of the Year Edition", "Death Stranding Director's Cut", "Persona 5 Royal")

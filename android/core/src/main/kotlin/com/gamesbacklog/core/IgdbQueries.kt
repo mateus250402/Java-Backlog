@@ -91,6 +91,20 @@ object IgdbQueries {
         }.toMap()
     }
 
+    /** Retro games matching the user's top genres/themes, at a random depth of the ranking. */
+    fun retro(genres: List<WeightedEntry>, themes: List<WeightedEntry>, offset: Int = 0): String {
+        val genreIds = genres.mapNotNull { GENRE_MAP[it.name] }
+        val themeIds = themes.mapNotNull { THEME_MAP[it.name] }
+        return FIELDS + "where platforms = (${RetroPlatforms.IDS.joinToString(",")}) & total_rating >= 70" +
+            " & total_rating_count > 10 & version_parent = null" + prefFilter(genreIds, themeIds) +
+            "; limit 200; offset $offset; sort total_rating desc;"
+    }
+
+    /** Best rated retro classics regardless of taste, for variety. */
+    fun retroClassics(offset: Int = 0): String =
+        FIELDS + "where platforms = (${RetroPlatforms.IDS.joinToString(",")}) & total_rating >= 80" +
+            " & total_rating_count > 40 & version_parent = null; limit 100; offset $offset; sort total_rating desc;"
+
     fun trending(minYear: Int?, maxYear: Int?): String =
         FIELDS + "where first_release_date > 1640995200 & total_rating_count > 10 & version_parent = null" +
             minDate(minYear) + maxDate(maxYear) + "; limit 200; sort total_rating_count desc;"
