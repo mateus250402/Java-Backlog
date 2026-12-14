@@ -64,6 +64,8 @@ import com.gamesbacklog.app.ui.BacklogTheme
 import com.gamesbacklog.app.ui.CompareScreen
 import com.gamesbacklog.app.ui.StatsScreen
 import com.gamesbacklog.app.ui.ConfigScreen
+import com.gamesbacklog.app.ui.ConfigSection
+import com.gamesbacklog.app.ui.ConfigSectionScreen
 import com.gamesbacklog.app.ui.GameDetailScreen
 import com.gamesbacklog.app.ui.LocalDarkTheme
 import com.gamesbacklog.app.ui.RecommendationScreen
@@ -88,6 +90,7 @@ object Routes {
     const val RECOMMEND = "recommend"
     const val TOURNAMENT = "tournament"
     const val CONFIG = "config"
+    const val CONFIG_SECTION = "config/{section}"
     const val GAME = "game/{id}"
     const val STATS = "stats"
     const val COMPARE = "compare"
@@ -97,6 +100,8 @@ object Routes {
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
 
     fun game(id: Long) = "game/$id"
+
+    fun config(section: ConfigSection) = "config/${section.key}"
 
     fun shared(game: SharedGame) = "shared?n=${android.net.Uri.encode(game.name)}&id=${game.igdbId ?: 0L}"
 }
@@ -198,6 +203,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         val title = tab?.title ?: when (current) {
                             Routes.STATS -> "Estatísticas"
                             Routes.COMPARE -> "Comparar com amigo"
+                            Routes.CONFIG_SECTION -> ConfigSection.from(backStack?.arguments?.getString("section"))?.title ?: "Ajustes"
                             else -> "Ajustes"
                         }
                         Text(title, fontWeight = FontWeight.Bold)
@@ -208,7 +214,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         }
                     },
                     actions = {
-                        if (current != Routes.CONFIG) {
+                        if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
                             IconButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
                                 Icon(Icons.Rounded.Settings, "Ajustes")
                             }
@@ -244,7 +250,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
             composable(Routes.BACKLOG) {
                 BacklogScreen(
                     onAdd = { name -> if (name.isBlank()) nav.switchTab(Routes.add()) else nav.openAdd(name) },
-                    onImport = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
+                    onImport = { nav.navigate(Routes.config(ConfigSection.IMPORT)) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
                     onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
                 )
@@ -290,7 +296,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         openGame(id)
                         scope.launch { snackbar.showSnackbar("Adicionado ao backlog") }
                     },
-                    onOpenConfig = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } },
+                    onOpenConfig = { nav.navigate(Routes.config(ConfigSection.IGDB)) { launchSingleTop = true } },
                 )
             }
             composable(
@@ -305,20 +311,25 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     fromRecommendation = entry.arguments?.getBoolean("fromRecommendation") ?: false,
                     onBack = { nav.switchTab(Routes.RECOMMEND) },
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
-                    onOpenConfig = { nav.navigate(Routes.CONFIG) },
+                    onOpenConfig = { nav.navigate(Routes.config(ConfigSection.IGDB)) },
                 )
             }
             composable(Routes.RECOMMEND) {
                 RecommendationScreen(
                     onAdd = { name -> nav.openAdd(name, fromRecommendation = true) },
-                    onOpenConfig = { nav.navigate(Routes.CONFIG) },
+                    onOpenConfig = { nav.navigate(Routes.config(ConfigSection.IGDB)) },
                 )
             }
             composable(Routes.TOURNAMENT) {
                 TournamentScreen(onOpenGame = { nav.navigate(Routes.game(it)) }, onAdd = { nav.switchTab(Routes.add()) })
             }
             composable(Routes.CONFIG) {
-                ConfigScreen(
+                ConfigScreen(themeMode = themeMode, onOpenSection = { nav.navigate(Routes.config(it)) { launchSingleTop = true } })
+            }
+            composable(Routes.CONFIG_SECTION) { entry ->
+                val section = ConfigSection.from(entry.arguments?.getString("section")) ?: ConfigSection.APPEARANCE
+                ConfigSectionScreen(
+                    section = section,
                     themeMode = themeMode,
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
                     onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
