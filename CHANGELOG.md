@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.364 (14/12/2026)
+- Sessões: cronômetro, painel rápido, play/stop no widget e registro da semana
+
 ## 1.3.363 (14/12/2026)
 - Blocos de "Em números" com tamanho padronizado
 - Média para zerar não se repete mais no topo dos detalhes
