@@ -96,6 +96,20 @@ object Releases {
         }
     }
 
+    /**
+     * Compact countdown to the nearest exact release, for the calendar icon: "12D", "3M", "1Y", "Hoje".
+     * Null when no awaited game has an exact date.
+     */
+    fun badge(releases: List<Release>, today: LocalDate): String? {
+        val days = releases.mapNotNull { daysUntil(it, today) }.filter { it >= 0 }.minOrNull() ?: return null
+        return when {
+            days == 0L -> "Hoje"
+            days < 31 -> "${days}D"
+            days < 365 -> "${days / 30}M"
+            else -> "${days / 365}Y"
+        }
+    }
+
     /** Full date in Portuguese: "19 nov. 2026"; the period when the day is unknown. */
     fun dateLabel(release: Release): String {
         val d = day(release) ?: return "Sem data anunciada"
