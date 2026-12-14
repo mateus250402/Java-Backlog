@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,9 @@ import com.gamesbacklog.core.Bar
 
 @Composable
 fun StatsScreen() {
+    var logging by remember { mutableStateOf(false) }
+    val logSession = rememberSessionLogger()
+    if (logging) SessionSheet(gameId = null, onDismiss = { logging = false }, onConfirm = logSession)
     val repo = LocalRepository.current
     val vm: StatsViewModel = viewModel { StatsViewModel(repo) }
     val stats by vm.stats.collectAsState()
@@ -62,6 +68,7 @@ fun StatsScreen() {
                 BigNumber("${s.platinumed}", "platinas", Modifier.weight(1f), small = true)
             }
         }
+        ActivityCard(onLog = { logging = true })
         if (s.byPlatform.isNotEmpty()) {
             SectionCard("Jogos por plataforma") {
                 val colors = s.byPlatform.associate { it.label to platformColors(it.label, played = true, platinumed = false).border }
