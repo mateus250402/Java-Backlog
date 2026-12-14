@@ -278,8 +278,8 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
 
     init {
         viewModelScope.launch {
-            val title = repo.game(id).first()?.title ?: return@launch
-            info.value = runCatching { repo.info(title) }.getOrNull()
+            val game = repo.game(id).first() ?: return@launch
+            info.value = runCatching { repo.info(game) }.getOrNull()
         }
     }
 

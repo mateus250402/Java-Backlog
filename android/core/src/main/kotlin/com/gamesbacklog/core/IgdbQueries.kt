@@ -169,8 +169,26 @@ object IgdbQueries {
         )
     }
 
-    fun bestMatch(results: List<GameResult>, title: String): GameResult? =
-        results.firstOrNull { it.name.equals(title, ignoreCase = true) } ?: results.firstOrNull()
+    /**
+     * The search result that is this game. Same-name games (God of War 2005 vs 2018) are told apart by
+     * the cover saved when the game was added, then by platform (Retro = released up to [RETRO_LAST_YEAR]).
+     */
+    fun bestMatch(results: List<GameResult>, title: String, coverUrl: String? = null, platform: String? = null): GameResult? {
+        coverKey(coverUrl)?.let { key -> results.firstOrNull { coverKey(it.coverUrl) == key }?.let { return it } }
+        val named = results.filter { it.name.equals(title, ignoreCase = true) }.ifEmpty { return results.firstOrNull() }
+        val byPlatform = when (platform) {
+            null -> null
+            RETRO -> named.firstOrNull { it.year != null && it.year <= RETRO_LAST_YEAR }
+            else -> named.firstOrNull { r -> r.platforms.any { it.contains(platform, ignoreCase = true) } }
+        }
+        return byPlatform ?: named.first()
+    }
+
+    /** IGDB image id from a cover URL, ignoring size (t_thumb, t_cover_big...) and extension. */
+    fun coverKey(url: String?): String? =
+        url?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+
+    const val RETRO_LAST_YEAR = 2006
 }
 
 /** A parsed multiquery response; keeps the JSON types inside core. */
