@@ -80,6 +80,9 @@ fun formatDay(day: Long, today: Long = LocalDate.now().toEpochDay()): String = w
     }
 }
 
+/** "Day" passed by the sheet for "Últimos 7 dias": the time is spread over the week. */
+const val SPREAD_WEEK = Long.MIN_VALUE
+
 /** Logs a session and offers "Desfazer"; runs in the caller's scope, so it outlives the sheet. */
 @Composable
 fun rememberSessionLogger(): (Game, Int, Long) -> Unit {
@@ -89,6 +92,13 @@ fun rememberSessionLogger(): (Game, Int, Long) -> Unit {
     return remember(repo, snackbar, scope) {
         { game, minutes, day ->
             scope.launch {
+                if (day == SPREAD_WEEK) {
+                    val saved = repo.logSessions(game.id, Sessions.spread(minutes, LocalDate.now().toEpochDay()))
+                    if (saved.isEmpty()) return@launch
+                    val r = snackbar.showSnackbar("${Sessions.formatMinutes(minutes)} em ${game.title} nos últimos 7 dias", "Desfazer")
+                    if (r == SnackbarResult.ActionPerformed) saved.forEach { repo.deleteSession(it) }
+                    return@launch
+                }
                 val session = repo.logSession(game.id, minutes, day) ?: return@launch
                 val when_ = if (day == LocalDate.now().toEpochDay()) "hoje" else formatDay(day).lowercase()
                 val r = snackbar.showSnackbar("${Sessions.formatMinutes(minutes)} em ${game.title} ($when_)", "Desfazer")
@@ -154,9 +164,11 @@ fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Lo
                 }
             }
 
-            SheetLabel("Tempo")
+            val week = day == SPREAD_WEEK
+            val step = if (week) 30 else 15
+            SheetLabel(if (week) "Tempo total na semana" else "Tempo")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { minutes = (minutes - 15).coerceAtLeast(15) }) { Icon(Icons.Rounded.Remove, "Menos 15 minutos") }
+                FilledTonalIconButton(onClick = { minutes = (minutes - step).coerceAtLeast(step) }) { Icon(Icons.Rounded.Remove, "Menos $step minutos") }
                 Text(
                     Sessions.formatMinutes(minutes),
                     style = MaterialTheme.typography.headlineSmall,
@@ -164,17 +176,32 @@ fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Lo
                     modifier = Modifier.weight(1f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                FilledTonalIconButton(onClick = { minutes = (minutes + 15).coerceAtMost(24 * 60) }) { Icon(Icons.Rounded.Add, "Mais 15 minutos") }
+                FilledTonalIconButton(onClick = { minutes = (minutes + step).coerceAtMost(if (week) 7 * 24 * 60 else 24 * 60) }) {
+                    Icon(Icons.Rounded.Add, "Mais $step minutos")
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Sessions.QUICK_MINUTES.forEach { m -> ToggleChip(Sessions.formatMinutes(m), minutes == m) { minutes = m } }
+                (if (week) Sessions.QUICK_WEEK_MINUTES else Sessions.QUICK_MINUTES).forEach { m ->
+                    ToggleChip(Sessions.formatMinutes(m), minutes == m) { minutes = m }
+                }
             }
 
             SheetLabel("Quando")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToggleChip("Hoje", day == today) { day = today }
-                ToggleChip("Ontem", day == today - 1) { day = today - 1 }
-                ToggleChip(if (day < today - 1) formatDay(day, today) else "Outro dia", day < today - 1) { pickingDate = true }
+                ToggleChip("Hoje", day == today) { day = today; minutes = minutes.coerceAtMost(24 * 60) }
+                ToggleChip("Ontem", day == today - 1) { day = today - 1; minutes = minutes.coerceAtMost(24 * 60) }
+                ToggleChip(if (!week && day < today - 1) formatDay(day, today) else "Outro dia", !week && day < today - 1) { pickingDate = true }
+                ToggleChip("Últimos 7 dias", week) {
+                    day = SPREAD_WEEK
+                    if (minutes < 120) minutes = 300
+                }
+            }
+            if (week) {
+                Text(
+                    "Para quando você esquece de registrar: o tempo é dividido entre os últimos 7 dias.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Button(
@@ -189,7 +216,7 @@ fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Lo
 
     if (pickingDate) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = LocalDate.ofEpochDay(day).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            initialSelectedDateMillis = LocalDate.ofEpochDay(if (day == SPREAD_WEEK) today else day).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
             selectableDates = object : androidx.compose.material3.SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= today
             },
@@ -199,7 +226,10 @@ fun SessionSheet(gameId: Long?, onDismiss: () -> Unit, onConfirm: (Game, Int, Lo
             confirmButton = {
                 TextButton(onClick = {
                     pickingDate = false
-                    state.selectedDateMillis?.let { day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }
+                    state.selectedDateMillis?.let {
+                        day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                        minutes = minutes.coerceAtMost(24 * 60)
+                    }
                 }) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
@@ -255,9 +285,79 @@ fun GameSessionsCard(game: Game, onLog: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        FilledTonalButton(onClick = onLog, modifier = Modifier.fillMaxWidth()) {
+        TimerControls(game)
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.OutlinedButton(onClick = onLog, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+            Text("  Registrar tempo jogado")
+        }
+    }
+}
+
+/** Stopwatch: "Começar a jogar agora", live time while running, "Parar e registrar". */
+@Composable
+private fun TimerControls(game: Game) {
+    val repo = LocalRepository.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    val timer by repo.timer.collectAsState(initial = null)
+    val start: () -> Unit = { scope.launch { com.gamesbacklog.app.notify.PlayTimer.start(context, game.id) } }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { start() }
+    val t = timer
+    if (t != null && t.gameId == game.id) {
+        var now by remember { mutableStateOf(System.currentTimeMillis()) }
+        androidx.compose.runtime.LaunchedEffect(t.startedAt) {
+            while (true) {
+                now = System.currentTimeMillis()
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+        val elapsed = ((now - t.startedAt) / 1000).coerceAtLeast(0)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Jogando há", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "%d:%02d:%02d".format(elapsed / 3600, elapsed / 60 % 60, elapsed % 60),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            TextButton(onClick = { scope.launch { com.gamesbacklog.app.notify.PlayTimer.stop(context, save = false) } }) { Text("Descartar") }
+        }
+        Button(
+            onClick = {
+                scope.launch {
+                    val minutes = com.gamesbacklog.app.notify.PlayTimer.stop(context, save = true)
+                    snackbar.showSnackbar(if (minutes > 0) "Registrado: ${Sessions.formatMinutes(minutes)}" else "Menos de 1 minuto: nada registrado")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp))
-            Text("  Joguei hoje")
+            Text("  Parar e registrar")
+        }
+    } else {
+        if (t != null) {
+            val other by remember(t.gameId) { repo.game(t.gameId) }.collectAsState(initial = null)
+            Text(
+                "O cronômetro está ligado em ${other?.title ?: "outro jogo"}. Começar aqui para e registra aquele.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        FilledTonalButton(
+            onClick = {
+                if (com.gamesbacklog.app.notify.SessionReminder.canNotify(context)) start()
+                else permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp))
+            Text("  Começar a jogar agora")
         }
     }
 }
@@ -464,7 +564,7 @@ fun SessionReminderSection() {
             )
         }
         Text(
-            "Também dá para registrar pelo botão + do widget Jogando agora, nos detalhes do jogo ou segurando o ícone do app (atalho \"Joguei hoje\").",
+            "Para não precisar lembrar das horas, use o cronômetro: \"Começar a jogar agora\" nos detalhes do jogo, o botão ▶ do widget Jogando agora, o botão \"Começar a jogar\" no painel rápido do Android (puxe a barra de cima e edite os botões) ou segure o ícone do app.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

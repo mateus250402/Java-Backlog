@@ -358,6 +358,18 @@ class BacklogRepository(
         session.copy(id = id)
     }
 
+    /** Several sessions at once ("Últimos 7 dias"), hours added once. */
+    suspend fun logSessions(gameId: Long, sessions: List<Pair<Long, Int>>): List<PlaySession> = withContext(Dispatchers.IO) {
+        val game = dao.all().firstOrNull { it.id == gameId } ?: return@withContext emptyList()
+        val saved = sessions.map { (day, minutes) ->
+            val s = PlaySession(gameId = gameId, day = day, minutes = minutes)
+            s.copy(id = sessionDao.insert(SessionEntity.from(s)))
+        }
+        val total = saved.sumOf { it.minutes }
+        dao.update(game.copy(hours = Sessions.addHours(game.hours, total), playing = game.playing || (!game.played && !game.wishlist)))
+        saved
+    }
+
     suspend fun deleteSession(session: PlaySession) = withContext(Dispatchers.IO) {
         sessionDao.delete(session.id)
         dao.all().firstOrNull { it.id == session.gameId }?.let { dao.update(it.copy(hours = Sessions.addHours(it.hours, -session.minutes))) }
@@ -369,6 +381,12 @@ class BacklogRepository(
     }
 
     suspend fun playedToday(): Boolean = withContext(Dispatchers.IO) { sessionDao.countOn(LocalDate.now().toEpochDay()) > 0 }
+
+    val timer: Flow<RunningTimer?> = settings.timer
+
+    suspend fun setTimer(timer: RunningTimer?) = settings.setTimer(timer)
+
+    suspend fun gameTitle(id: Long): String? = withContext(Dispatchers.IO) { dao.all().firstOrNull { it.id == id }?.title }
 
     val sessionReminder: Flow<Int?> = settings.sessionReminder
 
