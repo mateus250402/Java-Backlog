@@ -89,6 +89,7 @@ fun BackupSection(onCompare: () -> Unit) {
         Icon(Icons.Rounded.CompareArrows, null)
         Text("  Comparar com o backlog de um amigo")
     }
+    AutoBackupSection()
 }
 
 @Composable

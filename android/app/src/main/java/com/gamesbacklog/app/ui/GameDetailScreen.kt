@@ -78,7 +78,21 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     val scroll = rememberScrollState()
     // A barra superior ganha fundo e título quando a capa sai de vista, para não cobrir o conteúdo.
     val barSolid by remember { derivedStateOf { scroll.value > 700 } }
-    LaunchedEffect(stored) { if (draft == null) draft = stored }
+    var showSessionSheet by remember { mutableStateOf(false) }
+    val logSession = rememberSessionLogger()
+    var lastStored by remember { mutableStateOf<Game?>(null) }
+    LaunchedEffect(stored) {
+        val s = stored ?: return@LaunchedEffect
+        val d = draft
+        val prev = lastStored
+        draft = when {
+            d == null || d == prev -> s
+            // A session changed hours/progress in the database: keep the user's other unsaved edits.
+            prev != null && (prev.hours != s.hours || prev.playing != s.playing) -> d.copy(hours = s.hours, playing = s.playing)
+            else -> d
+        }
+        lastStored = s
+    }
     val game = draft ?: return Loading()
     val changed = stored != null && game != stored
 
@@ -119,6 +133,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 TimeToBeatLine(game)
                 if (game.status() == PlayStatus.WANT) PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
                 GameEditor(game) { draft = it }
+                if (!game.wishlist) GameSessionsCard(game) { showSessionSheet = true }
                 info?.let { GameInfoCard(it) }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
@@ -167,6 +182,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             ) { Text("Salvar alterações") }
         }
     }
+    }
+
+    if (showSessionSheet) {
+        SessionSheet(gameId = id, onDismiss = { showSessionSheet = false }, onConfirm = logSession)
     }
 
     if (confirmDelete) {

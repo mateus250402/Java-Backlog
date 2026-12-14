@@ -96,14 +96,15 @@ interface GameDao {
     suspend fun ignoredTitles(): List<String>
 }
 
-@Database(entities = [GameEntity::class, IgnoredEntity::class], version = 4)
+@Database(entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class], version = 5)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
+    abstract fun sessionDao(): SessionDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -122,7 +123,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_3_4 = object : Migration(3, 4) {
+        /** Sessões de jogo: só cria a tabela nova, nada nos jogos muda. */
+        private val MIGRATION_SESSIONS = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(SessionEntity.CREATE_SQL)
+                db.execSQL(SessionEntity.INDEX_SQL)
+            }
+        }
+
+        /** IGDB id, tempo para zerar e data de lançamento. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN igdb_id INTEGER")
                 db.execSQL("ALTER TABLE games ADD COLUMN time_to_beat REAL")

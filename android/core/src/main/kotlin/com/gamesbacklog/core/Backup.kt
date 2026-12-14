@@ -10,6 +10,8 @@ data class Backup(
     val exportedAt: Long = 0,
     val games: List<Game> = emptyList(),
     val ignored: List<String> = emptyList(),
+    /** Play sessions ("joguei hoje"), by game title. Missing in backups made before this existed. */
+    val sessions: List<BackupSession> = emptyList(),
 ) {
     companion object {
         const val APP = "games-backlog"

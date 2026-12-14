@@ -1,6 +1,7 @@
 package com.gamesbacklog.app.data
 
 import com.gamesbacklog.core.Backup
+import com.gamesbacklog.core.BackupSession
 import com.gamesbacklog.core.Compare
 import com.gamesbacklog.core.NO_RELEASE_DATE
 import com.gamesbacklog.core.NamedQuery
@@ -12,11 +13,14 @@ import com.gamesbacklog.core.IgdbException
 import com.gamesbacklog.core.IgdbQueries
 import com.gamesbacklog.core.ImportMerge
 import com.gamesbacklog.core.ImportPlan
+import com.gamesbacklog.core.PlaySession
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
 import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
+import com.gamesbacklog.core.Sessions
+import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,6 +31,7 @@ import kotlinx.coroutines.withContext
 class BacklogRepository(
     private val dao: GameDao,
     private val settings: SettingsStore,
+    private val sessionDao: SessionDao,
 ) {
     private var client: IgdbClient? = null
 
@@ -160,13 +165,53 @@ class BacklogRepository(
     }
 
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
-        Backup.encode(Backup(exportedAt = System.currentTimeMillis(), games = dao.all().map { it.toGame() }, ignored = dao.ignoredTitles()))
+        val games = dao.all().map { it.toGame() }
+        val titles = games.associate { it.id to it.title }
+        val sessions = sessionDao.all().mapNotNull { s -> titles[s.gameId]?.let { BackupSession(it, s.day, s.minutes) } }
+        Backup.encode(Backup(exportedAt = System.currentTimeMillis(), games = games, ignored = dao.ignoredTitles(), sessions = sessions))
     }
 
     suspend fun restoreBackup(text: String): ImportPlan {
         val backup = withContext(Dispatchers.Default) { Backup.decode(text) }
-        return import(backup.games, backup.ignored)
+        val plan = import(backup.games, backup.ignored)
+        // Games in the backup already carry their hours, so restored sessions don't add to them again.
+        withContext(Dispatchers.IO) {
+            val restored = Sessions.restore(backup.sessions, dao.all().map { it.toGame() }, sessionDao.all().map { it.toSession() })
+            sessionDao.insertAll(restored.map { SessionEntity.from(it) })
+        }
+        return plan
     }
+
+    // Sessões de jogo ("joguei hoje"). Each session also adds its time to the game's hours.
+
+    val sessions: Flow<List<PlaySession>> = sessionDao.observeAll().map { list -> list.map { it.toSession() } }
+
+    fun sessionsFor(gameId: Long): Flow<List<PlaySession>> = sessionDao.observeFor(gameId).map { list -> list.map { it.toSession() } }
+
+    suspend fun logSession(gameId: Long, minutes: Int, day: Long = LocalDate.now().toEpochDay()): PlaySession? = withContext(Dispatchers.IO) {
+        val game = dao.all().firstOrNull { it.id == gameId } ?: return@withContext null
+        val session = PlaySession(gameId = gameId, day = day, minutes = minutes)
+        val id = sessionDao.insert(SessionEntity.from(session))
+        // Logging play means the game is in progress (unless it was already finished).
+        dao.update(game.copy(hours = Sessions.addHours(game.hours, minutes), playing = game.playing || (!game.played && !game.wishlist)))
+        session.copy(id = id)
+    }
+
+    suspend fun deleteSession(session: PlaySession) = withContext(Dispatchers.IO) {
+        sessionDao.delete(session.id)
+        dao.all().firstOrNull { it.id == session.gameId }?.let { dao.update(it.copy(hours = Sessions.addHours(it.hours, -session.minutes))) }
+    }
+
+    suspend fun restoreSession(session: PlaySession) = withContext(Dispatchers.IO) {
+        sessionDao.insert(SessionEntity.from(session))
+        dao.all().firstOrNull { it.id == session.gameId }?.let { dao.update(it.copy(hours = Sessions.addHours(it.hours, session.minutes))) }
+    }
+
+    suspend fun playedToday(): Boolean = withContext(Dispatchers.IO) { sessionDao.countOn(LocalDate.now().toEpochDay()) > 0 }
+
+    val sessionReminder: Flow<Int?> = settings.sessionReminder
+
+    suspend fun setSessionReminder(hour: Int?) = settings.setSessionReminder(hour)
 
     suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {
         val friend = Backup.decode(text).games.filter { !it.wishlist }
