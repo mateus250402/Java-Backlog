@@ -60,6 +60,7 @@ import com.gamesbacklog.app.ui.AddGameScreen
 import com.gamesbacklog.app.ui.BacklogScreen
 import com.gamesbacklog.app.ui.BacklogTheme
 import com.gamesbacklog.app.ui.CompareScreen
+import com.gamesbacklog.app.ui.FriendPicksScreen
 import com.gamesbacklog.app.ui.StatsScreen
 import com.gamesbacklog.app.ui.ConfigScreen
 import com.gamesbacklog.app.ui.GameDetailScreen
@@ -89,14 +90,16 @@ object Routes {
     const val GAME = "game/{id}"
     const val STATS = "stats"
     const val COMPARE = "compare"
-    const val SHARED = "shared?n={n}&id={id}"
+    const val SHARED = "shared?n={n}&id={id}&de={de}&rec={rec}"
+    const val PICKS = "picks"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
 
     fun game(id: Long) = "game/$id"
 
-    fun shared(game: SharedGame) = "shared?n=${android.net.Uri.encode(game.name)}&id=${game.igdbId ?: 0L}"
+    fun shared(game: SharedGame, record: Boolean = true) =
+        "shared?n=${android.net.Uri.encode(game.name)}&id=${game.igdbId ?: 0L}&de=${android.net.Uri.encode(game.from.orEmpty())}&rec=$record"
 }
 
 private data class Tab(
@@ -161,6 +164,11 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
         val l = link ?: return@LaunchedEffect
         widgetLink.value = null
         when {
+            l.friend != null -> {
+                com.gamesbacklog.app.ui.FriendInbox.pending.value = l.friend
+                nav.switchTab(Routes.BACKLOG)
+                nav.navigate(Routes.COMPARE) { launchSingleTop = true }
+            }
             l.shared != null -> {
                 nav.switchTab(Routes.BACKLOG)
                 nav.navigate(Routes.shared(l.shared))
@@ -189,6 +197,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         val title = tab?.title ?: when (current) {
                             Routes.STATS -> "Estatísticas"
                             Routes.COMPARE -> "Comparar com amigo"
+                            Routes.PICKS -> "Indicados por amigos"
                             else -> "Ajustes"
                         }
                         Text(title, fontWeight = FontWeight.Bold)
@@ -263,16 +272,20 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 arguments = listOf(
                     navArgument("n") { type = NavType.StringType; defaultValue = "" },
                     navArgument("id") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("de") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("rec") { type = NavType.BoolType; defaultValue = true },
                 ),
             ) { entry ->
                 val shared = SharedGame(
                     entry.arguments?.getString("n").orEmpty(),
                     entry.arguments?.getLong("id")?.takeIf { it > 0 },
+                    entry.arguments?.getString("de")?.takeIf { it.isNotBlank() },
                 )
                 fun openGame(id: Long) = nav.navigate(Routes.game(id)) { popUpTo(Routes.SHARED) { inclusive = true } }
                 SharedGameScreen(
                     shared = shared,
                     onBack = { nav.popBackStack() },
+                    record = entry.arguments?.getBoolean("rec") ?: true,
                     onOwned = { id ->
                         openGame(id)
                         scope.launch { snackbar.showSnackbar("Esse jogo já está no seu backlog") }
@@ -313,15 +326,28 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     themeMode = themeMode,
                     onOpenBacklog = { nav.switchTab(Routes.BACKLOG) },
                     onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
+                    onOpenPicks = { nav.navigate(Routes.PICKS) { launchSingleTop = true } },
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
-            composable(Routes.COMPARE) { CompareScreen() }
+            composable(Routes.COMPARE) { CompareScreen(onOpenPicks = { nav.navigate(Routes.PICKS) { launchSingleTop = true } }) }
+            composable(Routes.PICKS) {
+                FriendPicksScreen(
+                    onOpenGame = { nav.navigate(Routes.game(it)) },
+                    onOpenShared = { nav.navigate(Routes.shared(SharedGame(it.title, it.igdbId, it.from.ifBlank { null }), record = false)) },
+                    onCompare = { nav.navigate(Routes.COMPARE) { launchSingleTop = true } },
+                )
+            }
         }
     }
 }
 
-data class WidgetLink(val gameId: Long?, val tab: String?, val shared: SharedGame? = null) {
+data class WidgetLink(
+    val gameId: Long?,
+    val tab: String?,
+    val shared: SharedGame? = null,
+    val friend: com.gamesbacklog.core.FriendBacklog? = null,
+) {
     companion object {
         fun from(intent: Intent?): WidgetLink? {
             // Link a friend shared (https App Link or gamesbacklog://game).
@@ -329,6 +355,9 @@ data class WidgetLink(val gameId: Long?, val tab: String?, val shared: SharedGam
                 if (intent.action == Intent.ACTION_VIEW) {
                     val shared = ShareLink.parse(uri.scheme, uri.host, uri.path, uri.encodedQuery)
                     if (shared != null) return WidgetLink(null, null, shared)
+                    // A friend's backlog summary (https …/c/#payload or gamesbacklog://compare?d=payload).
+                    val friend = com.gamesbacklog.core.FriendLink.parse(uri.scheme, uri.host, uri.path, uri.encodedQuery, uri.encodedFragment)
+                    if (friend != null) return WidgetLink(null, null, friend = friend)
                 }
             }
             val extras = intent?.extras ?: return null

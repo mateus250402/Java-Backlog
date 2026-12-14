@@ -296,19 +296,35 @@ sealed interface SharedState {
     data class NotOwned(val info: GameResult?, val error: String?) : SharedState
 }
 
-class SharedGameViewModel(private val repo: BacklogRepository, private val shared: com.gamesbacklog.core.SharedGame) : ViewModel() {
+class SharedGameViewModel(
+    private val repo: BacklogRepository,
+    private val shared: com.gamesbacklog.core.SharedGame,
+    private var recorded: Boolean = false,
+) : ViewModel() {
     val state = MutableStateFlow<SharedState>(SharedState.Loading)
 
     init { load() }
 
     fun load() = viewModelScope.launch {
         state.value = SharedState.Loading
-        repo.findByTitle(shared.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
+        repo.findByTitle(shared.name)?.let {
+            record(it.title, it.coverUrl, shared.igdbId)
+            state.value = SharedState.Owned(it.id)
+            return@launch
+        }
         val result = runCatching { repo.sharedInfo(shared) }
         val info = result.getOrNull()
+        record(info?.name ?: shared.name, info?.coverUrl, info?.id ?: shared.igdbId)
         // The friend's IGDB name may differ a bit from the one in the link (accents, subtitles).
         repo.findByTitle(info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
         state.value = SharedState.NotOwned(info, result.exceptionOrNull()?.message)
+    }
+
+    /** Every game opened from a friend's link goes to "Indicados por amigos" (once per screen). */
+    private suspend fun record(title: String, coverUrl: String?, igdbId: Long?) {
+        if (recorded || title.isBlank()) return
+        recorded = true
+        repo.addFriendPick(com.gamesbacklog.core.FriendPick(title, shared.from.orEmpty(), coverUrl, igdbId))
     }
 
     fun add(game: Game, onDone: (Long) -> Unit) = viewModelScope.launch {
@@ -357,46 +373,6 @@ class BackupViewModel(
 fun readText(context: android.content.Context, uri: android.net.Uri): String =
     context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
         ?: error("Não foi possível abrir o arquivo.")
-
-sealed interface CompareUiState {
-    data object Idle : CompareUiState
-    data object Loading : CompareUiState
-    data class Ready(val comparison: com.gamesbacklog.core.Comparison) : CompareUiState
-    data class Error(val message: String) : CompareUiState
-}
-
-class CompareViewModel(
-    private val repo: BacklogRepository,
-    private val context: android.content.Context,
-) : ViewModel() {
-
-    val state = MutableStateFlow<CompareUiState>(CompareUiState.Idle)
-    val added = MutableStateFlow<Set<String>>(emptySet())
-
-    fun open(uri: android.net.Uri) {
-        state.value = CompareUiState.Loading
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            state.value = runCatching { repo.compareWith(readText(context, uri)) }.fold(
-                onSuccess = { CompareUiState.Ready(it) },
-                onFailure = { CompareUiState.Error(it.message ?: "Não foi possível ler o arquivo.") },
-            )
-        }
-    }
-
-    fun add(game: Game) {
-        added.update { it + game.title }
-        viewModelScope.launch {
-            repo.add(
-                Game(title = game.title, coverUrl = game.coverUrl, platform = game.platform, genres = game.genres, themes = game.themes),
-            )
-        }
-    }
-
-    fun reset() {
-        state.value = CompareUiState.Idle
-        added.value = emptySet()
-    }
-}
 
 class StatsViewModel(repo: BacklogRepository) : ViewModel() {
     val stats: StateFlow<com.gamesbacklog.core.BacklogStats?> = repo.games

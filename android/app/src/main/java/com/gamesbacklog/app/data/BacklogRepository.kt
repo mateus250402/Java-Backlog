@@ -18,6 +18,7 @@ import com.gamesbacklog.core.SharedGame
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -118,9 +119,31 @@ class BacklogRepository(
     }
 
     suspend fun compareWith(text: String): Comparison = withContext(Dispatchers.IO) {
-        val friend = Backup.decode(text).games.filter { !it.wishlist }
-        Compare.of(dao.all().map { it.toGame() }.filter { !it.wishlist }, friend)
+        compareWith(Backup.decode(text).games)
     }
+
+    suspend fun compareWith(friend: List<Game>): Comparison = withContext(Dispatchers.IO) {
+        Compare.of(dao.all().map { it.toGame() }.filter { !it.wishlist }, friend.filter { !it.wishlist })
+    }
+
+    val profileName: Flow<String> = settings.profileName
+
+    suspend fun setProfileName(name: String) = settings.setProfileName(name)
+
+    suspend fun currentProfileName(): String = settings.profileName.first()
+
+    /** Link with a summary of this backlog, trimmed to [maxChars] (smaller for QR codes). */
+    suspend fun friendLink(maxChars: Int): String = withContext(Dispatchers.Default) {
+        com.gamesbacklog.core.FriendLink.url(currentProfileName(), dao.all().map { it.toGame() }, maxChars)
+    }
+
+    val friendPicks: Flow<List<com.gamesbacklog.core.FriendPick>> = settings.friendPicks
+
+    suspend fun addFriendPick(pick: com.gamesbacklog.core.FriendPick) =
+        settings.updateFriendPicks { com.gamesbacklog.core.FriendPick.add(it, pick.copy(at = System.currentTimeMillis())) }
+
+    suspend fun removeFriendPick(pick: com.gamesbacklog.core.FriendPick) =
+        settings.updateFriendPicks { list -> list.filterNot { it == pick } }
 
     suspend fun recommendations(minYear: Int?, maxYear: Int?): RecommendationResult = withContext(Dispatchers.IO) {
         val client = igdb()

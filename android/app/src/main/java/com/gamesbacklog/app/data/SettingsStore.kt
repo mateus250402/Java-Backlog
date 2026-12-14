@@ -57,6 +57,27 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[recentKey] = titles.joinToString("\n") }
     }
 
+    private val profileNameKey = stringPreferencesKey("profile_name")
+
+    /** Name sent along with shared links, so the friend knows who it came from. */
+    val profileName: Flow<String> = context.dataStore.data.map { it[profileNameKey].orEmpty() }
+
+    suspend fun setProfileName(name: String) {
+        context.dataStore.edit { it[profileNameKey] = name.trim().take(40) }
+    }
+
+    private val picksKey = stringPreferencesKey("friend_picks")
+
+    /** Games friends recommended, newest first (JSON list of FriendPick). */
+    val friendPicks: Flow<List<com.gamesbacklog.core.FriendPick>> =
+        context.dataStore.data.map { com.gamesbacklog.core.FriendPick.decodeList(it[picksKey]) }
+
+    suspend fun updateFriendPicks(change: (List<com.gamesbacklog.core.FriendPick>) -> List<com.gamesbacklog.core.FriendPick>) {
+        context.dataStore.edit {
+            it[picksKey] = com.gamesbacklog.core.FriendPick.encodeList(change(com.gamesbacklog.core.FriendPick.decodeList(it[picksKey])))
+        }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {
