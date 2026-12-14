@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.339 (14/12/2026)
+- Dados dos jogos: rebusca no IGDB e limite do HowLongToBeat
+
 ## 1.3.330 (14/12/2026)
 - Sua nota aparece resumida nos detalhes; toque para ver os critérios ou editar
 
