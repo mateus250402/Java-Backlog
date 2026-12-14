@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.370 (14/12/2026)
+- Widget Jogando agora: botões de sessão no layout de 1 linha
+
 ## 1.3.367 (14/12/2026)
 - Calendário: contagem discreta ao lado do ícone
 
