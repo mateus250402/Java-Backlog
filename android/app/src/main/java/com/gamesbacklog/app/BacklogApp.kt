@@ -53,7 +53,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         // Time to beat and release date for games added before they existed (or while offline).
         appScope.launch {
             kotlinx.coroutines.delay(4_000)
-            runCatching { repository.backfillIgdb() }
+            repository.startBackfill()
         }
         // Awaited games: daily check (dates + launch-day notification), plus a check when the backlog
         // gains a game that may be unreleased.

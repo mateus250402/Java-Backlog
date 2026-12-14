@@ -24,7 +24,13 @@ import com.gamesbacklog.core.SharedGame
 import com.gamesbacklog.core.Sessions
 import java.time.LocalDate
 import kotlin.random.Random
+import com.gamesbacklog.core.HltbClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -99,54 +105,132 @@ class BacklogRepository(
         val lookup = runCatching { matchFor(game) }
         val match = lookup.getOrNull()
         val id = match?.id
-        val ttb = if (id != null) runCatching { igdb().timeToBeat(listOf(id))[id] }.getOrNull() else null
+        val igdbTtb = if (id != null) runCatching { igdb().timeToBeat(listOf(id)) }.getOrNull() else emptyMap()
         val enriched = stamped.copy(
             genres = match?.genres?.joinToString(","),
             themes = match?.themes?.joinToString(","),
-            // null = IGDB not reached: the background backfill tries again later.
+            // null = IGDB not reached: the background update tries again later.
             igdbId = id ?: if (lookup.isSuccess) 0L else null,
-            timeToBeat = if (id != null) ttb?.main ?: 0.0 else null,
+            timeToBeat = resolveTimeToBeat(id?.let { igdbTtb?.get(it)?.main }, igdbTtb != null, match?.name ?: game.title).value,
             releaseDate = match?.let { it.releaseDate ?: NO_RELEASE_DATE },
         )
         dao.insert(GameEntity.from(enriched))
     }
 
+    private val hltb = HltbClient()
+
+    private class Resolved(val value: Double?, val error: String?)
+
     /**
-     * Fills IGDB id, time to beat and release date of games added before those existed.
-     * Ten games per round: one multiquery with ten searches, then one time-to-beat request.
+     * IGDB first, HowLongToBeat as fallback. 0.0 = both answered and neither knows the game;
+     * null = a source could not be reached, so it is tried again later.
      */
-    suspend fun backfillIgdb(maxRounds: Int = 30): Int = withContext(Dispatchers.IO) {
-        if (!settings.current().isComplete) return@withContext 0
-        val client = igdb()
-        var filled = 0
-        val pending = dao.all().map { it.toGame() }.filter { it.igdbId == null || ((it.igdbId ?: 0L) > 0L && it.timeToBeat == null) }
-        for (batch in pending.chunked(10).take(maxRounds)) {
-            val searches = batch.mapIndexed { i, g ->
-                val known = g.igdbId ?: 0L
-                if (known > 0L) NamedQuery("s$i", IgdbQueries.byId(known))
-                else NamedQuery("s$i", IgdbQueries.search(g.title))
+    private fun resolveTimeToBeat(igdbHours: Double?, igdbAnswered: Boolean, name: String): Resolved {
+        if (igdbHours != null && igdbHours > 0) return Resolved(igdbHours, null)
+        // HowLongToBeat down or changed: stop asking for the rest of this run.
+        if (hltbFailures >= 3) return Resolved(null, null)
+        val h = runCatching { hltb.mainHours(name) }
+        if (h.isSuccess) hltbFailures = 0 else hltbFailures++
+        h.getOrNull()?.let { return Resolved(it, null) }
+        val error = h.exceptionOrNull()?.let { "HowLongToBeat: " + (it.message ?: it.javaClass.simpleName) }
+        return Resolved(if (h.isSuccess && igdbAnswered) 0.0 else null, error)
+    }
+
+    @Volatile private var hltbFailures = 0
+
+    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncMutex = Mutex()
+
+    /** Progress of the IGDB / HowLongToBeat update, shown in Ajustes. */
+    val syncState = MutableStateFlow(SyncState())
+
+    /** Runs [backfillIgdb] in the background, outliving the screen that asked for it. */
+    fun startBackfill(force: Boolean = false) {
+        syncScope.launch { runCatching { backfillIgdb(force) } }
+    }
+
+    /**
+     * Fills IGDB id, release date and time to beat of games added before those existed (or while offline).
+     * IGDB: exact-name lookups in one multiquery per 10 games, then search for the rest; time to beat
+     * from IGDB, else HowLongToBeat. Each failure is recorded and skipped, never stops the whole run.
+     * [force] also retries games where nothing was found before.
+     */
+    suspend fun backfillIgdb(force: Boolean = false): Int = withContext(Dispatchers.IO) {
+        if (!syncMutex.tryLock()) return@withContext 0
+        try {
+            val configured = settings.current().isComplete
+            // Games checked before HowLongToBeat existed here (0.0 from IGDB only) get one more look.
+            val retryEmpty = force || !settings.hltbPassDone()
+            val pending = dao.all().map { it.toGame() }.filter { g ->
+                (configured && (g.igdbId == null || (force && g.igdbId == 0L))) ||
+                    g.timeToBeat == null || (retryEmpty && g.timeToBeat == 0.0)
             }
-            val res = client.multiOn(searches)
-            val matches = batch.mapIndexed { i, g ->
-                g to IgdbQueries.bestMatch(res.games("s$i"), g.title, g.coverUrl, g.platform)
+            syncState.value = SyncState(running = true, total = pending.size)
+            hltbFailures = 0
+            var errors = 0
+            var lastError: String? = null
+            fun fail(e: Throwable, source: String) {
+                errors++
+                val detail = (e as? IgdbException)?.detail?.let { " ($it)" }.orEmpty()
+                lastError = source + ": " + (e.message ?: e.javaClass.simpleName) + detail
             }
-            val ids = matches.mapNotNull { it.second?.id }
-            val ttb = client.timeToBeat(ids)
-            for ((g, m) in matches) {
-                val id = m?.id
-                dao.setIgdbData(
-                    id = g.id,
-                    igdbId = id ?: 0L,
-                    timeToBeat = if (id != null) ttb[id]?.main ?: 0.0 else null,
-                    releaseDate = m?.let { it.releaseDate ?: NO_RELEASE_DATE },
-                    genres = m?.genres?.joinToString(","),
-                    themes = m?.themes?.joinToString(","),
-                )
-                filled++
+            var found = 0
+            val client = if (configured) runCatching { igdb() }.onFailure { fail(it, "IGDB") }.getOrNull() else null
+            for (batch in pending.chunked(10)) {
+                // 1. IGDB match (games never looked up).
+                val toMatch = if (client == null) emptyList() else batch.filter { it.igdbId == null || (force && it.igdbId == 0L) }
+                val matches = HashMap<Long, GameResult?>()
+                if (toMatch.isNotEmpty() && client != null) {
+                    runCatching {
+                        val res = client.multiOn(toMatch.mapIndexed { i, g -> NamedQuery("n$i", IgdbQueries.byName(g.title)) })
+                        toMatch.forEachIndexed { i, g ->
+                            IgdbQueries.bestMatch(res.games("n$i"), g.title, g.coverUrl, g.platform)?.let { matches[g.id] = it }
+                        }
+                    }.onFailure { fail(it, "IGDB") }
+                    for (g in toMatch.filter { it.id !in matches }) {
+                        delay(260) // IGDB allows 4 requests per second.
+                        runCatching { client.search(g.title) }
+                            .onSuccess { matches[g.id] = IgdbQueries.bestMatch(it, g.title, g.coverUrl, g.platform) }
+                            .onFailure { fail(it, "IGDB") }
+                    }
+                }
+                for ((gameId, m) in matches) {
+                    dao.setIgdbMatch(
+                        gameId, m?.id ?: 0L, m?.let { it.releaseDate ?: NO_RELEASE_DATE },
+                        m?.genres?.joinToString(","), m?.themes?.joinToString(","),
+                    )
+                }
+                // 2. Time to beat.
+                val needTtb = batch.filter { it.timeToBeat == null || (retryEmpty && it.timeToBeat == 0.0) }
+                fun idOf(g: com.gamesbacklog.core.Game): Long? =
+                    (if (g.id in matches) matches[g.id]?.id else g.igdbId)?.takeIf { it > 0 }
+                val ids = needTtb.mapNotNull(::idOf)
+                val igdbTtb = if (client == null) null else if (ids.isEmpty()) emptyMap() else {
+                    delay(260)
+                    runCatching { client.timeToBeat(ids) }.onFailure { fail(it, "IGDB tempo") }.getOrNull()
+                }
+                for (g in needTtb) {
+                    val id = idOf(g)
+                    val name = matches[g.id]?.name ?: g.title
+                    // Not matched because IGDB failed: "no time" is not final yet.
+                    val matchFailed = client != null && g.igdbId == null && g.id !in matches
+                    val r = resolveTimeToBeat(id?.let { igdbTtb?.get(it)?.main }, igdbTtb != null && !matchFailed, name)
+                    r.error?.let { errors++; lastError = it }
+                    if (r.value != null) dao.setTimeToBeat(g.id, r.value)
+                    if ((r.value ?: 0.0) > 0) found++
+                    if (id == null || igdbTtb?.get(id) == null) delay(400) // HowLongToBeat was asked: be gentle.
+                }
+                syncState.value = syncState.value.copy(done = (syncState.value.done + batch.size).coerceAtMost(pending.size), error = lastError)
             }
-            delay(400) // IGDB allows 4 requests per second.
+            if (errors == 0) settings.setHltbPassDone()
+            syncState.value = SyncState(
+                running = false, total = pending.size, done = pending.size, found = found,
+                error = lastError, finishedAt = System.currentTimeMillis(),
+            )
+            found
+        } finally {
+            syncMutex.unlock()
         }
-        filled
     }
 
     suspend fun update(game: Game) = dao.update(GameEntity.from(game))
@@ -349,3 +433,13 @@ class BacklogRepository(
         updated
     }
 }
+
+/** State of the background IGDB / HowLongToBeat update. */
+data class SyncState(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val found: Int = 0,
+    val error: String? = null,
+    val finishedAt: Long? = null,
+)

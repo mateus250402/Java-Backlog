@@ -45,6 +45,12 @@ object IgdbQueries {
 
     fun byId(id: Long): String = FIELDS + "where id = $id; limit 1;"
 
+    /** Games named exactly [title] (case ignored). Works inside multiquery, unlike some search forms. */
+    fun byName(title: String): String {
+        val clean = title.replace("\\", "").replace("\"", "")
+        return FIELDS + "where name ~ \"$clean\"; limit 10;"
+    }
+
     fun preferred(
         genres: List<WeightedEntry>,
         themes: List<WeightedEntry>,

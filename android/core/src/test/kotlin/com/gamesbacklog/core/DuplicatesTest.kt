@@ -61,3 +61,17 @@ class DuplicatesTest {
         assertEquals("query game_time_to_beats \"t\" { fields game_id, hastily, normally, completely, count; where game_id = (1,2); limit 500; };", multi)
     }
 }
+
+class HltbTest {
+    @Test
+    fun findsSearchPathAndParses() {
+        val js = """a=1;let r=await fetch("/api/seek/".concat("abc"),{method:"POST",headers:h,body:JSON.stringify(e)});"""
+        assertEquals("api/seek", HltbClient.searchPathIn(js))
+        val body = """{"data":[{"game_name":"Papers, Please","comp_main":18000,"comp_plus":36000,"comp_100":0},{"game_name":"Other"}]}"""
+        val list = HltbClient.parse(body)
+        assertEquals(5.0, list.first().main)
+        assertNull(list.first().full)
+        assertEquals("Papers, Please", HltbClient.pick(list, "Papers Please")?.name)
+        assertNull(HltbClient.pick(list, "Hades"))
+    }
+}

@@ -9,7 +9,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-class IgdbException(message: String) : Exception(message)
+/** [detail] holds the start of IGDB's response body, shown in Ajustes to explain failures. */
+class IgdbException(message: String, val detail: String? = null) : Exception(message)
 
 class IgdbClient(
     private val clientId: String,
@@ -79,7 +80,7 @@ class IgdbClient(
             val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) {
                 if (url == OAUTH_URL) return text
-                throw IgdbException("Erro $code da IGDB")
+                throw IgdbException("Erro $code da IGDB", text.take(300).ifBlank { null })
             }
             return text
         } catch (e: IgdbException) {
