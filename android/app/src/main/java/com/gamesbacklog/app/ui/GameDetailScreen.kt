@@ -152,19 +152,15 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     }
                     awaited -> {
                         ReleaseBanner(igdbId)
-                        GameRatingsCard(info, game.timeToBeat)
-                        GameAboutCard(info) {
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ReviewButton(game.title, Modifier.weight(1f), trailer = true)
-                                ReviewButton(game.title, Modifier.weight(1f))
-                            }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReviewButton(game.title, Modifier.weight(1f), trailer = true)
+                            ReviewButton(game.title, Modifier.weight(1f))
                         }
+                        GameRatingsCard(info, game.timeToBeat)
+                        info?.let { GameAboutCard(it) }
                     }
                     else -> {
-                        GameRatingsCard(info, game.timeToBeat)
-                        GameAboutCard(info) {
-                            ReviewButton(game.title, Modifier.fillMaxWidth().padding(top = 8.dp))
-                        }
+                        // Actions together at the top, cards below without loose buttons in between.
                         Button(
                             onClick = {
                                 val started = game.withStatus(PlayStatus.PLAYING)
@@ -176,7 +172,12 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
                             Text("  Começar a jogar")
                         }
-                        PriceButton(game.title, game.platform, Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReviewButton(game.title, Modifier.weight(1f))
+                            PriceButton(game.title, game.platform, Modifier.weight(1f))
+                        }
+                        GameRatingsCard(info, game.timeToBeat)
+                        info?.let { GameAboutCard(it) }
                     }
                 }
                 GameCollectionsSection(

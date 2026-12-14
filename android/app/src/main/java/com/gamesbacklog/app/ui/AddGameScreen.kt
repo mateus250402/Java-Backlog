@@ -241,12 +241,12 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, in
                     Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            GameRatingsCard(info, timeToBeat)
-            info?.let { GameAboutCard(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReviewButton(initial.title, Modifier.weight(1f))
                 if (game.status() == PlayStatus.WANT) PriceButton(initial.title, game.platform, Modifier.weight(1f))
             }
+            GameRatingsCard(info, timeToBeat)
+            info?.let { GameAboutCard(it) }
             GameEditor(game) { game = it }
             Button(onClick = { onConfirm(game) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Adicionar") }
         }

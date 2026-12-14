@@ -189,10 +189,12 @@ fun SharedGameScreen(
                         TextButton(onClick = { vm.load() }) { Text("Tentar novamente") }
                     }
                 }
-                GameRatingsCard(info, s.timeToBeat)
-                GameAboutCard(info) {
-                    ReviewButton(name, Modifier.fillMaxWidth().padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReviewButton(name, Modifier.weight(1f))
+                    PriceButton(name, info?.let(::guessPlatform) ?: "PC", Modifier.weight(1f))
                 }
+                GameRatingsCard(info, s.timeToBeat)
+                info?.let { GameAboutCard(it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = {
