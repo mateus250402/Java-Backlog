@@ -4,6 +4,13 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.363 (14/12/2026)
+- Blocos de "Em números" com tamanho padronizado
+- Média para zerar não se repete mais no topo dos detalhes
+- Botões Review e Consultar preço ficam no topo, sem quebrar os cards
+- Cards de jogos em andamento mostram um play com as horas que você já jogou
+- https://claude.ai/code/session019Jd18BdcaCDvGdxsRbekfS
+
 ## 1.3.359 (14/12/2026)
 - Calendário e widget com contagem do próximo lançamento
 
