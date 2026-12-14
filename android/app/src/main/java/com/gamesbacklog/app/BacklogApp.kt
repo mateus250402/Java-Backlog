@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.request.crossfade
 import com.gamesbacklog.app.data.AppDatabase
+import com.gamesbacklog.app.data.AutoBackup
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
@@ -37,6 +38,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         val db = AppDatabase.create(this)
         repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao())
+        appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
         appScope.launch {
             repository.sessionReminder.collect { runCatching { SessionReminder.schedule(this@BacklogApp, it) } }
         }
