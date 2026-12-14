@@ -1,6 +1,7 @@
 package com.gamesbacklog.core
 
 import kotlin.math.ln
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 data class RecommendationResult(
@@ -18,52 +19,268 @@ data class RecommendationResult(
     }
 }
 
+/**
+ * How much the user likes each genre and theme. A positive weight means the user rates games with that tag
+ * above their own average (or keeps them in the queue); a negative one means below it.
+ */
+data class TasteProfile(
+    val genres: Map<String, Double>,
+    val themes: Map<String, Double>,
+) {
+    fun topGenres(n: Int = 5): List<WeightedEntry> = top(genres, n)
+    fun topThemes(n: Int = 5): List<WeightedEntry> = top(themes, n)
+
+    private fun top(map: Map<String, Double>, n: Int) =
+        map.entries.filter { it.value > 0 }.sortedByDescending { it.value }.take(n).map { WeightedEntry(it.key, it.value) }
+}
+
+/** Raw IGDB lists the recommender mixes. [similarSources] maps an IGDB id to the owned titles it is similar to. */
+data class RecommendationSources(
+    val pool: List<GameResult> = emptyList(),
+    val similar: List<GameResult> = emptyList(),
+    val similarSources: Map<Long, List<String>> = emptyMap(),
+    val gems: List<GameResult> = emptyList(),
+    val trending: List<GameResult> = emptyList(),
+    val acclaimed: List<GameResult> = emptyList(),
+)
+
+/** How a candidate relates to the games the user already has. */
+sealed interface Novelty {
+    data object Owned : Novelty
+    data object New : Novelty
+    /** Same series as [of]; [sequel] when the candidate extends the owned title (Portal → Portal 2). */
+    data class Series(val of: String, val sequel: Boolean) : Novelty
+}
+
 object Recommender {
+
+    const val FOR_YOU_SIZE = 21
+    private const val EXPLORE_SLOTS = 4
+    private const val PER_GENRE_CAP = 3
+    /** Slots reserved for IGDB "similar games" of the user's favorites, at most 2 per favorite. */
+    private const val SIMILAR_SLOTS = 7
+    private const val PER_SOURCE_CAP = 2
+
+    /** Score bump for a game kept in the queue (not yet played): it signals interest. */
+    private const val INTEREST = 0.4
+    /** Shrinks tags seen in few games towards zero. */
+    private const val SHRINK = 2.0
+    /** Small bonus for how many games the user has with a tag; kept low so volume does not dominate. */
+    private const val VOLUME = 0.25
+    /** Randomness when picking; higher means more variety and less precision. */
+    private const val TEMPERATURE = 0.08
 
     private val SECONDARY_CONTENT = listOf(
         " dlc", " bundle", " expansion", " season pass",
         " soundtrack", " artbook", " skin pack", " pass ", " pack",
     )
 
-    fun preferences(games: List<Game>): Pair<List<WeightedEntry>, List<WeightedEntry>> {
-        val processed = games.map { if (it.played) it else it.copy(score = 7.5) }
-        val genres = rankByPreference(processStats(processed) { it.genres }).take(5)
-        val themes = rankByPreference(processStats(processed) { it.themes }).take(5)
-        return genres to themes
+    private val EDITION_PHRASES = listOf(
+        "game of the year edition", "game of the year", "directors cut", "director s cut", "wild hunt",
+    )
+    private val EDITION_WORDS = setOf(
+        "edition", "definitive", "remastered", "remaster", "deluxe", "gold", "complete", "goty", "hd",
+        "royal", "ultimate", "enhanced", "special", "anthology", "the",
+    )
+
+    /** Genres too broad to say anything about a game; skipped when picking its main genre. */
+    private val BROAD_GENRES = setOf("Indie", "Adventure", "Arcade")
+
+    // ---------- taste ----------
+
+    fun profile(games: List<Game>): TasteProfile {
+        val rated = games.filter { it.played && it.score > 0 }
+        // Baseline halfway between the user's own average and a neutral 7: relative (what they like more
+        // than usual) without punishing someone who rates everything high.
+        val mean = if (rated.isEmpty()) 7.0 else rated.map { it.score }.average()
+        val baseline = (mean + 7.0) / 2
+        fun weights(field: (Game) -> String?): Map<String, Double> {
+            val acc = LinkedHashMap<String, DoubleArray>()
+            for (game in games.filter { !it.wishlist }) {
+                val signal = when {
+                    !game.played -> INTEREST
+                    game.score > 0 -> game.score - baseline
+                    else -> 0.0
+                }
+                for (tag in tags(field(game))) {
+                    val entry = acc.getOrPut(tag) { DoubleArray(2) }
+                    entry[0] += signal
+                    entry[1] += 1.0
+                }
+            }
+            return acc.filterKeys { !it.equals("action", ignoreCase = true) }
+                .mapValues { (_, v) -> v[0] / (v[1] + SHRINK) + VOLUME * ln(1 + v[1]) }
+        }
+        return TasteProfile(weights { it.genres }, weights { it.themes })
     }
+
+    /** Kept for callers that only need the top tags. */
+    fun preferences(games: List<Game>): Pair<List<WeightedEntry>, List<WeightedEntry>> =
+        profile(games).let { it.topGenres() to it.topThemes() }
+
+    /** Tag affinity, normalized so games with many tags do not win just for having more of them. */
+    fun matchScore(game: GameResult, profile: TasteProfile): Double {
+        val values = game.genres.map { profile.genres[it.trim()] ?: 0.0 } + game.themes.map { profile.themes[it.trim()] ?: 0.0 }
+        if (values.isEmpty()) return 0.0
+        return values.sum() / sqrt(values.size.toDouble())
+    }
+
+    /** Titles whose IGDB "similar games" seed the recommendations: a random slice of the best rated, for variety. */
+    fun favorites(games: List<Game>, random: Random = Random.Default, count: Int = 10): List<String> {
+        val rated = games.filter { it.played && it.score > 0 }.sortedByDescending { it.score }
+        val pick = if (rated.isNotEmpty()) {
+            val mean = rated.map { it.score }.average()
+            val loved = rated.filter { it.score >= maxOf(8.0, mean) }.ifEmpty { rated.take(count) }
+            loved.take(25).shuffled(random)
+        } else {
+            games.filter { !it.played && !it.wishlist }.shuffled(random)
+        }
+        return pick.take(count).map { it.title }
+    }
+
+    // ---------- result ----------
 
     fun buildResult(
         owned: List<Game>,
         ignoredTitles: List<String>,
-        rawPreferred: List<GameResult>,
-        rawTrending: List<GameResult>,
-        genres: List<WeightedEntry>,
-        themes: List<WeightedEntry>,
-        rawAcclaimed: List<GameResult> = emptyList(),
+        profile: TasteProfile,
+        sources: RecommendationSources,
+        recentlyShown: Collection<String> = emptyList(),
         random: Random = Random.Default,
     ): RecommendationResult {
-        val exclude = owned.map { it.title } + ignoredTitles
-        val visible = { g: GameResult -> isNewGame(exclude, g) && !isAndroidOnly(g) }
+        val ownedTitles = owned.map { it.title }
+        val ignored = ignoredTitles.map { key(it) }.toSet()
+        val visible = { g: GameResult -> key(g.name) !in ignored && isNewGame(ownedTitles, g) && !isAndroidOnly(g) }
 
-        val recommended = rawPreferred.filter(visible)
-            .sortedByDescending { matchScore(it, genres, themes) }
-            .take(30)
-            .shuffled(random)
-            .take(21)
-        val trending = rawTrending.filter(visible).shuffled(random).take(18)
-        val shown = (recommended + trending).map { it.name }.toSet()
-        val acclaimed = rawAcclaimed.filter(visible).filter { it.name !in shown }.take(40).shuffled(random).take(12)
+        val recommended = forYou(owned, profile, sources, visible, recentlyShown.map { it.lowercase() }.toSet(), random)
+        val trending = sources.trending.filter(visible).distinctBy { it.name.lowercase() }.shuffled(random).take(18)
+        val shown = (recommended + trending).map { it.name.lowercase() }.toSet()
+        val acclaimed = sources.acclaimed.filter(visible).filter { it.name.lowercase() !in shown }
+            .distinctBy { it.name.lowercase() }.take(60).shuffled(random).take(12)
         return RecommendationResult(trending, recommended, acclaimed)
     }
+
+    private class Candidate(
+        val game: GameResult,
+        val genre: String,
+        val score: Double,
+        var reason: String?,
+        val source: String?,
+        val fits: Boolean,
+    )
+
+    private fun forYou(
+        owned: List<Game>,
+        profile: TasteProfile,
+        sources: RecommendationSources,
+        visible: (GameResult) -> Boolean,
+        recent: Set<String>,
+        random: Random,
+    ): List<GameResult> {
+        val ownedByTitle = owned.associateBy { it.title.lowercase() }
+        val gemNames = sources.gems.map { it.name.lowercase() }.toSet()
+        val all = (sources.similar + sources.pool + sources.gems).filter(visible).distinctBy { it.name.lowercase() }
+        if (all.isEmpty()) return emptyList()
+
+        val matches = all.associateWith { matchScore(it, profile) }
+        val maxMatch = matches.values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+        val topGenres = profile.topGenres().map { it.name }.toSet()
+
+        val candidates = all.map { game ->
+            val match = (matches.getValue(game) / maxMatch).coerceIn(-1.0, 1.0)
+            val quality = (((game.totalRating ?: 75.0) - 70.0) / 30.0).coerceIn(0.0, 1.0)
+            val similarTo = game.id?.let { sources.similarSources[it] }.orEmpty()
+            val series = novelty(owned.map { it.title }, game.name) as? Novelty.Series
+            val seriesGame = series?.let { ownedByTitle[it.of.lowercase()] }
+            val seriesAdj = when {
+                seriesGame == null -> 0.0
+                !seriesGame.played || seriesGame.score >= 8 -> 0.2
+                seriesGame.score in 0.1..5.9 -> -0.5
+                else -> 0.0
+            }
+            val isGem = game.name.lowercase() in gemNames
+            var score = 0.45 * match + 0.25 * quality + 0.35 * minOf(1.0, similarTo.size / 2.0) + seriesAdj +
+                (if (isGem) 0.05 else 0.0) - (if (game.name.lowercase() in recent) 0.4 else 0.0)
+            score += TEMPERATURE * gumbel(random)
+
+            val bestSource = similarTo.maxByOrNull { ownedByTitle[it.lowercase()]?.score ?: 0.0 }
+            val reason = when {
+                bestSource != null && ownedByTitle[bestSource.lowercase()]?.played == false -> "Parecido com $bestSource, do seu backlog"
+                bestSource != null -> "Porque você curtiu $bestSource"
+                series != null && seriesAdj >= 0 -> if (series.sequel) "Continuação de ${series.of}" else "Da mesma série de ${series.of}"
+                isGem -> "Joia escondida: nota ${game.totalRating?.toInt() ?: "alta"}, pouca gente jogou"
+                else -> matchedTags(game, profile).takeIf { it.isNotEmpty() }?.let { "Combina com: " + it.joinToString(", ") }
+                    ?: game.totalRating?.let { "Bem avaliado: nota ${it.toInt()}" }
+            }
+            val fits = bestSource != null || seriesAdj > 0 || match > 0
+            Candidate(game, mainGenre(game), score, reason, bestSource, fits)
+        }.sortedByDescending { it.score }
+
+        // 1) Similar to favorites, spread across different favorites.
+        val main = ArrayList<Candidate>()
+        val perSource = HashMap<String, Int>()
+        for (c in candidates) {
+            if (main.size >= SIMILAR_SLOTS) break
+            val src = c.source ?: continue
+            val n = perSource[src] ?: 0
+            if (n >= PER_SOURCE_CAP) continue
+            perSource[src] = n + 1
+            main += c
+        }
+        // 2) Taste matches, at most PER_GENRE_CAP per main genre.
+        val perGenre = HashMap<String, Int>()
+        val mainSize = FOR_YOU_SIZE - EXPLORE_SLOTS
+        for (c in candidates) {
+            if (main.size >= mainSize) break
+            if (c in main || !c.fits) continue
+            val n = perGenre[c.genre] ?: 0
+            if (n >= PER_GENRE_CAP) continue
+            perGenre[c.genre] = n + 1
+            main += c
+        }
+        main.sortByDescending { it.score }
+
+        // Exploration: well rated games outside the user's usual genres.
+        val explore = candidates.filter { it !in main && it.genre !in topGenres && it.genre != "?" && (it.game.totalRating ?: 0.0) >= 80 }
+            .distinctBy { it.genre }
+            .take(EXPLORE_SLOTS)
+            .onEach { it.reason = "Para variar: ${it.genre}" }
+
+        // Fill what is left when the caps or the exploration came up short.
+        val picked = (main + explore).toMutableList()
+        for (c in candidates) {
+            if (picked.size >= FOR_YOU_SIZE) break
+            if (c !in picked) picked += c
+        }
+
+        val ordered = main.toMutableList()
+        explore.forEachIndexed { i, c -> ordered.add(minOf(ordered.size, 3 + i * 5), c) }
+        picked.filter { it !in ordered }.forEach { ordered += it }
+        return ordered.take(FOR_YOU_SIZE).map { it.game.copy(reason = it.reason) }
+    }
+
+    private fun matchedTags(game: GameResult, profile: TasteProfile): List<String> =
+        (game.genres.map { it to (profile.genres[it] ?: 0.0) } + game.themes.map { it to (profile.themes[it] ?: 0.0) })
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .take(2)
+            .map { it.first }
+
+    private fun mainGenre(game: GameResult): String =
+        game.genres.firstOrNull { it !in BROAD_GENRES } ?: game.genres.firstOrNull() ?: "?"
+
+    private fun gumbel(random: Random): Double {
+        val u = random.nextDouble().coerceIn(1e-9, 1 - 1e-9)
+        return -ln(-ln(u))
+    }
+
+    private fun tags(value: String?): List<String> =
+        value?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
     fun processStats(games: List<Game>, field: (Game) -> String?): List<StatEntry> {
         val stats = LinkedHashMap<String, DoubleArray>()
         for (game in games) {
-            val value = field(game)
-            if (value.isNullOrBlank()) continue
-            for (item in value.split(",")) {
-                val name = item.trim()
-                if (name.isEmpty()) continue
+            for (name in tags(field(game))) {
                 val entry = stats.getOrPut(name) { DoubleArray(2) }
                 entry[0] += 1.0
                 entry[1] += game.score
@@ -72,48 +289,49 @@ object Recommender {
         return stats.map { (k, v) -> StatEntry(k, v[0].toInt(), v[1]) }.sortedByDescending { it.count }
     }
 
-    fun rankByPreference(stats: List<StatEntry>): List<WeightedEntry> = stats.map { s ->
-        val avg = if (s.count > 0) s.scoreSum / s.count else 0.0
-        val volume = ln(s.count + 1.0) / ln(2.0) * 3.0
-        val weight = if (s.name.trim().equals("action", ignoreCase = true)) 0.0 else volume + avg * 1.2
-        WeightedEntry(s.name, weight)
-    }.sortedByDescending { it.weight }
-
-    fun matchScore(game: GameResult, genres: List<WeightedEntry>, themes: List<WeightedEntry>): Double {
-        fun score(values: List<String>, weights: List<WeightedEntry>) = values.sumOf { v ->
-            weights.filter { it.name.equals(v.trim(), ignoreCase = true) }.sumOf { it.weight }
-        }
-        return score(game.genres, genres) + score(game.themes, themes)
-    }
+    // ---------- novelty ----------
 
     fun isNewGame(excludeTitles: List<String>, candidate: GameResult): Boolean {
-        val recName = candidate.name.lowercase()
-        if (SECONDARY_CONTENT.any { recName.contains(it) }) return false
-        val recBase = cleanName(recName)
-        for (owned in excludeTitles) {
-            val ownedLower = owned.lowercase()
-            val ownedBase = cleanName(ownedLower)
-            if (recName == ownedLower) return false
-            if (recBase.length > 5 && recBase == ownedBase) return false
-            if (ownedBase.length > 5 && ownedBase.contains(recBase)) return false
-            if (recBase.length > 5 && recBase.contains(ownedBase)) return false
-        }
-        return true
+        if (SECONDARY_CONTENT.any { candidate.name.lowercase().contains(it) }) return false
+        return novelty(excludeTitles, candidate.name) != Novelty.Owned
     }
+
+    /**
+     * Compares whole words, not substrings: owning "Rime" no longer hides "Metroid Prime", and owning
+     * "Portal" makes "Portal 2" a sequel instead of hiding it. Editions and remasters count as owned.
+     */
+    fun novelty(ownedTitles: List<String>, name: String): Novelty {
+        val cand = words(name)
+        if (cand.isEmpty()) return Novelty.New
+        var series: Novelty.Series? = null
+        for (title in ownedTitles) {
+            val own = words(title)
+            if (own.isEmpty()) continue
+            if (own == cand || title.equals(name, ignoreCase = true)) return Novelty.Owned
+            if (series != null) continue
+            val ownText = own.joinToString(" ")
+            val candText = cand.joinToString(" ")
+            if (cand.size > own.size && cand.subList(0, own.size) == own && ownText.length >= 3) {
+                series = Novelty.Series(title, sequel = true)
+            } else if (own.size > cand.size && own.subList(0, cand.size) == cand && candText.length >= 4) {
+                series = Novelty.Series(title, sequel = false)
+            }
+        }
+        return series ?: Novelty.New
+    }
+
+    private fun words(name: String): List<String> {
+        var text = FormatUtil.removeAccents(name.lowercase())
+            .replace("'", "").replace("’", "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+        for (phrase in EDITION_PHRASES) text = text.replace(Regex("\\b$phrase\\b"), " ")
+        return text.split(" ").filter { it.isNotBlank() && it !in EDITION_WORDS }
+    }
+
+    private fun key(title: String) = title.trim().lowercase()
 
     fun isAndroidOnly(game: GameResult): Boolean {
         val platforms = game.platforms.map { it.lowercase() }
         return platforms.isNotEmpty() && platforms.all { it == "android" }
     }
-
-    private fun cleanName(name: String): String = name
-        .replace(": wild hunt", "").replace("wild hunt", "")
-        .replace(" edition", "").replace(" definitive", "")
-        .replace(" remastered", "").replace(" remaster", "")
-        .replace(" anthology", "").replace(" special", "")
-        .replace(" deluxe", "").replace(" gold", "")
-        .replace(" complete", "").replace(" game of the year", "")
-        .replace(" - ", " ").replace(":", "")
-        .replace(" goty", "")
-        .trim()
 }

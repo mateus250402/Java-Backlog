@@ -110,7 +110,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
         Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
     )
-    val subtitles = listOf("Populares dos últimos anos", "Combinam com o que você mais curte", "Os mais bem avaliados de todos os tempos")
+    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos")
     var tab by rememberSaveable { mutableIntStateOf(1) }
 
     Column(Modifier.fillMaxSize()) {
@@ -132,7 +132,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         item {
             Column {
                 Text(
-                    subtitles[tab] + if (tab == 1) ", com base nos gêneros e temas que você mais joga e melhor avalia." else ".",
+                    subtitles[tab] + if (tab == 1) ": parecidos com seus favoritos, continuações, joias escondidas e algo diferente para variar." else ".",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -247,6 +247,16 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: 
                         Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         RatingPills(game, Modifier.padding(top = 4.dp))
+                        game.reason?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                     IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }

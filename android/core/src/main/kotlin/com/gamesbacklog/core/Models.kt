@@ -42,6 +42,13 @@ data class GameResult(
     /** IGDB players score, 0–100. */
     val userRating: Double? = null,
     val userCount: Int? = null,
+    /** IGDB id, when known. */
+    val id: Long? = null,
+    /** IGDB combined critics + players score, 0–100. */
+    val totalRating: Double? = null,
+    val totalRatingCount: Int? = null,
+    /** Why this game was recommended, shown on the card. */
+    val reason: String? = null,
 )
 
 data class StatEntry(val name: String, val count: Int, val scoreSum: Double)
