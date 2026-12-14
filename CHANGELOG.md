@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.297 (14/12/2026)
+- O aviso de atualização agora mostra o que muda na versão nova
+- Depois de atualizar, o app mostra uma vez as novidades da versão
+- Histórico de novidades no GitHub (CHANGELOG.md e página da release)
+
 ## 14/12/2026 (antes do changelog automático)
 - Sessões de jogo: "joguei hoje", calendário de atividade e soma de horas
 - "O que jogar?" com sorteio por humor (curto, relaxante, história, desafio...)
