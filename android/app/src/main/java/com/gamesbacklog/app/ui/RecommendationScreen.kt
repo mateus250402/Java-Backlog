@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -106,6 +108,22 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         }
     }
 
+    // "+ Quero jogar": adds right away with the guessed platform; the snackbar offers undo.
+    fun quickAddNow(game: GameResult) {
+        val platform = guessPlatform(game)
+        vm.quickAdd(com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = platform)) { id ->
+            scope.launch {
+                if (id == null) {
+                    vm.undoQuickAdd(null)
+                    snackbar.showSnackbar("Não foi possível adicionar \"${game.name}\"")
+                    return@launch
+                }
+                val r = snackbar.showSnackbar("\"${game.name}\" em Quero jogar · $platform", "Desfazer", duration = androidx.compose.material3.SnackbarDuration.Long)
+                if (r == SnackbarResult.ActionPerformed) vm.undoQuickAdd(id)
+            }
+        }
+    }
+
     val result = state.result
     val tabs = listOf(
         Triple(Icons.Rounded.LocalFireDepartment, "Em alta", result?.trending.orEmpty()),
@@ -140,7 +158,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Dica: toque num card para adicionar sem sair daqui; segure para abrir a tela completa.",
+                    "Dica: \"Quero jogar\" adiciona na hora; toque no card para escolher plataforma e status.",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -196,7 +214,8 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             RecommendationCard(
                 game,
                 onAdd = { onAdd(game.name) },
-                onQuickAdd = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onOpenSheet = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onQuickAdd = { quickAddNow(game) },
                 onIgnore = { ignore(game) },
             )
         }
@@ -229,60 +248,73 @@ private fun YearField(label: String, value: String, placeholder: String, onChang
     )
 }
 
+/** Compact card with a fixed height: cover on the left, info on the right, actions pinned to the bottom. */
 @Composable
-private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onQuickAdd: () -> Unit, onIgnore: () -> Unit) {
+private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onOpenSheet: () -> Unit, onQuickAdd: () -> Unit, onIgnore: () -> Unit) {
     val uri = LocalUriHandler.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().combinedClickable(
-            onClickLabel = "Adicionar ${game.name} direto",
+            onClickLabel = "Escolher plataforma e status",
             onLongClickLabel = "Abrir tela de adicionar",
             onLongClick = onAdd,
-            onClick = onQuickAdd,
+            onClick = onOpenSheet,
         ),
     ) {
-        Row {
-            Cover(game.coverUrl, Modifier.width(104.dp).aspectRatio(3f / 4f))
-            Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp)) {
+        Row(Modifier.height(CardHeight)) {
+            Cover(game.coverUrl, Modifier.width(120.dp).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 10.dp, bottom = 6.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                        Text(game.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        game.year?.let { Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        RatingPills(game, Modifier.padding(top = 4.dp))
-                        game.reason?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                    Column {
-                        IconButton(onClick = onIgnore) { Icon(Icons.Rounded.Close, "Não recomendar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        ShareIconButton(game.name, game.id, game.coverUrl)
+                    Text(
+                        game.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onIgnore, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, "Não recomendar", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    game.genres.take(2).forEach { Pill(it, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) }
-                    game.themes.take(1).forEach { Pill(it, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    game.year?.let {
+                        Text(it.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    RatingPills(game)
                 }
+                val tags = (game.genres.take(2) + game.themes.take(1)).joinToString(" · ")
+                (game.reason ?: tags.ifEmpty { null })?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (game.reason != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onAdd) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                        Text(" Adicionar")
+                    IconButton(onClick = { uri.openUri(youtubeReviewUrl(game.name)) }) {
+                        Icon(Icons.Rounded.PlayCircleOutline, "Ver review", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = {
-                        uri.openUri(youtubeReviewUrl(game.name))
-                    }) {
-                        Icon(Icons.Rounded.PlayCircleOutline, null, Modifier.size(18.dp))
-                        Text(" Review")
+                    ShareIconButton(game.name, game.id, game.coverUrl)
+                    Spacer(Modifier.weight(1f))
+                    FilledTonalButton(
+                        onClick = onQuickAdd,
+                        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                        Text(" Quero jogar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                 }
             }
         }
     }
 }
+
+private val CardHeight = 164.dp
