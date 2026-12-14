@@ -8,15 +8,41 @@ data class RecommendationResult(
     val trending: List<GameResult>,
     val recommended: List<GameResult>,
     val acclaimed: List<GameResult> = emptyList(),
+    val retro: List<GameResult> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = trending.isEmpty() && recommended.isEmpty() && acclaimed.isEmpty()
+    val isEmpty: Boolean get() = trending.isEmpty() && recommended.isEmpty() && acclaimed.isEmpty() && retro.isEmpty()
 
-    fun without(game: GameResult) = RecommendationResult(trending - game, recommended - game, acclaimed - game)
+    fun without(game: GameResult) = RecommendationResult(trending - game, recommended - game, acclaimed - game, retro - game)
 
     fun withoutTitle(title: String): RecommendationResult {
         val keep: (GameResult) -> Boolean = { !it.name.equals(title, ignoreCase = true) }
-        return RecommendationResult(trending.filter(keep), recommended.filter(keep), acclaimed.filter(keep))
+        return RecommendationResult(trending.filter(keep), recommended.filter(keep), acclaimed.filter(keep), retro.filter(keep))
     }
+}
+
+/** Retro = consoles up to the PS2 / GameCube / Dreamcast / Xbox generation, plus Game Boy, GBA and DS (not 3DS). */
+object RetroPlatforms {
+    /** IGDB platform ids. */
+    val IDS = listOf(
+        18, 19, 4, 21, 33, 22, 24, 20, 87, // NES, SNES, N64, GameCube, GB, GBC, GBA, DS, Virtual Boy
+        7, 8, 11, // PlayStation, PS2, Xbox
+        23, 32, 29, 64, 78, 30, 35, // Dreamcast, Saturn, Mega Drive, Master System, Sega CD, 32X, Game Gear
+        59, 80, 86, 52, // Atari 2600, Neo Geo AES, TurboGrafx-16, Arcade
+    )
+
+    private val NAME_HINTS = listOf(
+        "nintendo entertainment system", "famicom", "super nintendo", "nintendo 64", "gamecube", "game boy",
+        "virtual boy", "sega", "mega drive", "genesis", "master system", "game gear", "dreamcast", "saturn", "atari",
+        "neo geo", "turbografx", "pc engine", "arcade", "playstation 2",
+    )
+
+    fun isRetro(platform: String): Boolean {
+        val n = platform.lowercase().trim()
+        return n == "playstation" || n == "xbox" || n == "nintendo ds" || n == "nintendo dsi" || NAME_HINTS.any { it in n }
+    }
+
+    /** Released on at least one retro platform. */
+    fun has(game: GameResult): Boolean = game.platforms.any(::isRetro)
 }
 
 /**
@@ -42,6 +68,8 @@ data class RecommendationSources(
     val gems: List<GameResult> = emptyList(),
     val trending: List<GameResult> = emptyList(),
     val acclaimed: List<GameResult> = emptyList(),
+    /** Retro pool: taste-filtered and top classics on [RetroPlatforms]. */
+    val retro: List<GameResult> = emptyList(),
 )
 
 /** How a candidate relates to the games the user already has. */
@@ -174,12 +202,23 @@ object Recommender {
             key(g.name) !in ignored && !isSecondary(g.name) && !isEdition(g.name) && noveltyOf(g) != Novelty.Owned && !isAndroidOnly(g)
         }
 
-        val recommended = forYou(owned, profile, sources, visible, ::noveltyOf, recentlyShown.map { it.lowercase() }.toSet(), random)
+        val recentSet = recentlyShown.map { it.lowercase() }.toSet()
+        val recommended = forYou(owned, profile, sources, visible, ::noveltyOf, recentSet, random)
+        val forYouNames = recommended.map { it.name.lowercase() }.toSet()
+        val retro = forYou(
+            owned, profile,
+            RecommendationSources(
+                pool = sources.retro,
+                similar = sources.similar.filter(RetroPlatforms::has),
+                similarSources = sources.similarSources,
+            ),
+            { g -> visible(g) && g.name.lowercase() !in forYouNames }, ::noveltyOf, recentSet, random,
+        )
         val trending = sources.trending.filter(visible).distinctBy { it.name.lowercase() }.shuffled(random).take(18)
         val shown = (recommended + trending).map { it.name.lowercase() }.toSet()
         val acclaimed = sources.acclaimed.filter(visible).filter { it.name.lowercase() !in shown }
             .distinctBy { it.name.lowercase() }.take(60).shuffled(random).take(12)
-        return RecommendationResult(trending, recommended, acclaimed)
+        return RecommendationResult(trending, recommended, acclaimed, retro)
     }
 
     private class Candidate(

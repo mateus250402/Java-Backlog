@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.foundation.background
 import androidx.compose.material3.Button
@@ -109,8 +110,9 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         Triple(Icons.Rounded.LocalFireDepartment, "Em alta", result?.trending.orEmpty()),
         Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
         Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
+        Triple(Icons.Rounded.VideogameAsset, "Retro", result?.retro.orEmpty()),
     )
-    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos")
+    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "Clássicos dos consoles antigos (até PS2, GameCube, Dreamcast, Xbox, GBA e DS) que combinam com seu gosto")
     var tab by rememberSaveable { mutableIntStateOf(1) }
 
     Column(Modifier.fillMaxSize()) {
@@ -120,7 +122,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                 selected = tab == index,
                 onClick = { tab = index },
                 icon = { Icon(icon, null) },
-                text = { Text(if (result != null) "$label (${games.size})" else label, maxLines = 1) },
+                text = { Text(label, maxLines = 1, softWrap = false) },
             )
         }
     }
