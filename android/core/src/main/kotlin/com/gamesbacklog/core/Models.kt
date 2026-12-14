@@ -21,6 +21,12 @@ data class Game(
     /** Epoch millis of when the game was added. */
     val addedAt: Long? = null,
     val wishlist: Boolean = false,
+    /** IGDB id of the matched game; 0 = looked up, no match; null = not looked up yet. */
+    val igdbId: Long? = null,
+    /** IGDB "time to beat" (main story, normal pace) in hours; 0.0 = IGDB has no data. */
+    val timeToBeat: Double? = null,
+    /** IGDB first release date, epoch seconds; [NO_RELEASE_DATE] = IGDB has no date. */
+    val releaseDate: Long? = null,
 ) {
     /** In the "to play" queue: not finished, not just wished for. */
     val inQueue: Boolean get() = !played
@@ -54,6 +60,8 @@ data class GameResult(
 data class StatEntry(val name: String, val count: Int, val scoreSum: Double)
 
 data class WeightedEntry(val name: String, val weight: Double)
+
+const val NO_RELEASE_DATE = -1L
 
 const val RETRO = "Retro"
 

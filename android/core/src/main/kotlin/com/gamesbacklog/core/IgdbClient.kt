@@ -43,6 +43,12 @@ class IgdbClient(
     /** Runs up to 10 named games queries in a single request. */
     fun multi(queries: List<Pair<String, String>>) = IgdbQueries.parseMulti(raw(IgdbQueries.multi(queries), MULTI_URL))
 
+    /** Up to 10 named queries on any endpoint, in a single request. */
+    fun multiOn(queries: List<NamedQuery>) = IgdbQueries.parseMulti(raw(IgdbQueries.multiOn(queries), MULTI_URL))
+
+    fun timeToBeat(ids: Collection<Long>): Map<Long, TimeToBeat> =
+        if (ids.isEmpty()) emptyMap() else IgdbQueries.parseTimeToBeat(raw(IgdbQueries.timeToBeat(ids), TTB_URL))
+
     /** Runs a query and returns the raw JSON body. Retries briefly when IGDB rate limits (4 req/s). */
     fun raw(query: String, url: String = GAMES_URL): String {
         val bearer = authenticate()
@@ -90,6 +96,7 @@ class IgdbClient(
     companion object {
         private const val OAUTH_URL = "https://id.twitch.tv/oauth2/token"
         private const val GAMES_URL = "https://api.igdb.com/v4/games"
+        private const val TTB_URL = "https://api.igdb.com/v4/game_time_to_beats"
         private const val MULTI_URL = "https://api.igdb.com/v4/multiquery"
     }
 }

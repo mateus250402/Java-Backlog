@@ -26,6 +26,7 @@ data class BacklogFilter(
     val played: Boolean = false,
     val platinumed: Boolean = false,
     val wishlist: Boolean = false,
+    val length: GameLength? = null,
 ) {
     val isDefault: Boolean get() = copy(sort = SortOrder.RECENT, group = GroupBy.NONE) == BacklogFilter()
 }
@@ -46,6 +47,7 @@ object GameFilter {
         if (filter.played) result = result.filter { it.played }
         if (filter.platinumed) result = result.filter { it.platinumed }
         if (filter.wishlist) result = result.filter { it.wishlist }
+        filter.length?.let { l -> result = result.filter(l::matches) }
         return sort(result, filter.sort)
     }
 
