@@ -101,10 +101,10 @@ class CoreTest {
             "similar_games":[{"id":7,"name":"Blasphemous","genres":[{"id":8,"name":"Platform"}],"total_rating":82.5}]}]},
             {"name":"trending","result":[{"id":3,"name":"Hades"}]}]"""
         val res = IgdbQueries.parseMulti(body)
-        val (name, games) = IgdbQueries.parseSimilar(res.getValue("similar")).single()
+        val (name, games) = res.similar("similar").single()
         assertEquals("Hollow Knight", name)
         assertEquals(GameResult("Blasphemous", genres = listOf("Platform"), id = 7, totalRating = 82.5), games.single())
-        assertEquals("Hades", IgdbQueries.parse(res.getValue("trending")).single().name)
+        assertEquals("Hades", res.games("trending").single().name)
     }
 
     @Test

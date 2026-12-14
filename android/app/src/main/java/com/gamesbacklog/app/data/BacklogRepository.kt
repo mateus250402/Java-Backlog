@@ -129,13 +129,13 @@ class BacklogRepository(
             add("acclaimed" to IgdbQueries.acclaimed(minYear, maxYear))
         }
         val res = client.multi(queries)
-        fun list(name: String) = res[name]?.let { IgdbQueries.parse(it) }.orEmpty()
+        fun list(name: String) = res.games(name)
 
         val pool = list("pool") + list("g0") + list("g1") + list("t0")
         val byName = favorites.associateBy { it.lowercase() }
         val similarSources = HashMap<Long, MutableList<String>>()
         val similar = ArrayList<GameResult>()
-        res["similar"]?.let { IgdbQueries.parseSimilar(it) }.orEmpty().forEach { (name, games) ->
+        res.similar("similar").forEach { (name, games) ->
             val title = byName[name.lowercase()] ?: return@forEach
             games.filter { g -> val y = g.year; y == null || ((minYear == null || y >= minYear) && (maxYear == null || y <= maxYear)) }
                 .forEach { g ->

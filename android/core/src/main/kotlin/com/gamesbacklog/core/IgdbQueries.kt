@@ -80,7 +80,9 @@ object IgdbQueries {
         queries.joinToString("\n") { (name, query) -> "query games \"$name\" { $query };" }
 
     /** Parses a [multi] response into name → result array. */
-    fun parseMulti(body: String): Map<String, JsonArray> {
+    fun parseMulti(body: String): MultiResult = MultiResult(parseMultiRaw(body))
+
+    private fun parseMultiRaw(body: String): Map<String, JsonArray> {
         val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyMap()
         return root.mapNotNull { node ->
             val obj = node as? JsonObject ?: return@mapNotNull null
@@ -116,11 +118,11 @@ object IgdbQueries {
     fun parse(body: String): List<GameResult> =
         (runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray)?.let { parse(it) }.orEmpty()
 
-    fun parse(root: JsonArray): List<GameResult> =
+    internal fun parse(root: JsonArray): List<GameResult> =
         root.mapNotNull { node -> runCatching { parseGame(node.jsonObject) }.getOrNull() }
 
     /** Parses a [similarOf] result into (favorite name, its similar games). */
-    fun parseSimilar(root: JsonArray): List<Pair<String, List<GameResult>>> = root.mapNotNull { node ->
+    internal fun parseSimilar(root: JsonArray): List<Pair<String, List<GameResult>>> = root.mapNotNull { node ->
         val obj = node as? JsonObject ?: return@mapNotNull null
         val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         name to parse((obj["similar_games"] as? JsonArray) ?: JsonArray(emptyList()))
@@ -153,4 +155,13 @@ object IgdbQueries {
 
     fun bestMatch(results: List<GameResult>, title: String): GameResult? =
         results.firstOrNull { it.name.equals(title, ignoreCase = true) } ?: results.firstOrNull()
+}
+
+/** A parsed multiquery response; keeps the JSON types inside core. */
+class MultiResult internal constructor(private val results: Map<String, JsonArray>) {
+    fun games(name: String): List<GameResult> = results[name]?.let { IgdbQueries.parse(it) }.orEmpty()
+
+    /** For a [IgdbQueries.similarOf] query: (favorite name, its similar games). */
+    fun similar(name: String): List<Pair<String, List<GameResult>>> =
+        results[name]?.let { IgdbQueries.parseSimilar(it) }.orEmpty()
 }
