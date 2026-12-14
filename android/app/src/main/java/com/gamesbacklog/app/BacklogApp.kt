@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.request.crossfade
 import com.gamesbacklog.app.data.AppDatabase
+import com.gamesbacklog.app.data.AutoBackup
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.SettingsStore
@@ -35,6 +36,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         CrashLog.install(this)
         repository = BacklogRepository(AppDatabase.create(this).gameDao(), SettingsStore(this))
+        appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
         appScope.launch {
             repository.games.drop(1).debounce(1_000).collect {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }
