@@ -1,5 +1,21 @@
 package com.gamesbacklog.app.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,16 +62,115 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
 import kotlinx.coroutines.launch
 
+/** Categorias de Ajustes. Para incluir um item novo, adicione aqui e trate em [ConfigSectionScreen]. */
+enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
+    APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
+    IGDB("igdb", "API IGDB", "Chaves da Twitch para busca e recomendações", Icons.Rounded.Key, "Geral"),
+    SESSIONS("sessoes", "Sessões de jogo", "Lembrete diário para registrar o que jogou", Icons.Rounded.Timer, "Geral"),
+    BACKUP("backup", "Backup", "Exportar, restaurar e backup automático", Icons.Rounded.CloudSync, "Seus dados"),
+    DUPLICATES("repetidos", "Jogos repetidos", "Encontrar e excluir cópias no backlog", Icons.Rounded.ContentCopy, "Seus dados"),
+    IMPORT("importar", "Importar do PC", "Trazer o backlog da versão desktop", Icons.Rounded.Computer, "Seus dados"),
+    SHARE("compartilhar", "Compartilhar com amigos", "Links de jogos e seu nome nos links", Icons.Rounded.Share, "Amigos"),
+    UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
+    DIAGNOSTICS("diagnostico", "Diagnóstico", "Registro de erros do app", Icons.Rounded.BugReport, "Sobre o app");
+
+    companion object {
+        fun from(key: String?) = entries.firstOrNull { it.key == key }
+    }
+}
+
+@Composable
+fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
+    val repo = LocalRepository.current
+    val saved by repo.credentials.collectAsState(initial = null)
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ConfigSection.entries.groupBy { it.group }.forEach { (group, items) ->
+            Column {
+                Text(
+                    group,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        items.forEachIndexed { index, section ->
+                            if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            val subtitle = when (section) {
+                                ConfigSection.APPEARANCE -> "Modo ${themeMode.label.lowercase()} e temas especiais"
+                                ConfigSection.IGDB -> if (saved?.isComplete == true) "Conectada" else "Não configurada: busca e recomendações desligadas"
+                                else -> section.subtitle
+                            }
+                            ListItem(
+                                headlineContent = { Text(section.title) },
+                                supportingContent = { Text(subtitle) },
+                                leadingContent = { Icon(section.icon, null, tint = MaterialTheme.colorScheme.primary) },
+                                trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                                modifier = Modifier.clickable { onOpenSection(section) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfigSectionScreen(section: ConfigSection, themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit, onOpenGame: (Long) -> Unit) {
+    val repo = LocalRepository.current
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        when (section) {
+            ConfigSection.APPEARANCE -> {
+                SectionCard("Modo") {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        ThemeMode.entries.forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = themeMode == mode,
+                                onClick = { scope.launch { repo.setThemeMode(mode.name) } },
+                                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                            ) { Text(mode.label) }
+                        }
+                    }
+                }
+                SectionCard("Temas especiais") { SpecialThemeSection() }
+            }
+            ConfigSection.IGDB -> SectionCard(null) { IgdbSection() }
+            ConfigSection.SESSIONS -> SectionCard(null) { SessionReminderSection() }
+            ConfigSection.BACKUP -> SectionCard(null) { BackupSection(onCompare) }
+            ConfigSection.DUPLICATES -> SectionCard(null) { DuplicatesSection(onOpenGame) }
+            ConfigSection.IMPORT -> SectionCard(null) { ImportSection(onOpenBacklog) }
+            ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection() }
+            ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
+            ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () -> Unit, onOpenGame: (Long) -> Unit) {
+private fun IgdbSection() {
     val repo = LocalRepository.current
     val vm: ConfigViewModel = viewModel { ConfigViewModel(repo) }
     val saved by vm.credentials.collectAsState()
     val state by vm.state.collectAsState()
     val uri = LocalUriHandler.current
     val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
     var clientId by rememberSaveable { mutableStateOf<String?>(null) }
     var clientSecret by rememberSaveable { mutableStateOf<String?>(null) }
     var showSecret by rememberSaveable { mutableStateOf(false) }
@@ -70,88 +185,53 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenBacklog: () -> Unit, onCompare: () 
         if (state.success) snackbar.showSnackbar("Chaves validadas e salvas")
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        SectionCard("Aparência") {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = themeMode == mode,
-                        onClick = { scope.launch { repo.setThemeMode(mode.name) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                    ) { Text(mode.label) }
-                }
+        if (saved?.isComplete == true) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
+                Text("  Conectada. Busca e recomendações ativas.", color = MaterialTheme.colorScheme.secondary)
             }
-        }
-
-        SectionCard("Temas especiais") { SpecialThemeSection() }
-
-        SectionCard("API IGDB (Twitch)") {
-            if (saved?.isComplete == true) {
-                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
-                    Text("  Conectada. Busca e recomendações ativas.", color = MaterialTheme.colorScheme.secondary)
-                }
-            } else {
-                Text(
-                    "Sem as chaves você ainda usa o backlog e o torneio. Busca e recomendações precisam da API.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        } else {
             Text(
-                "Para obter (grátis): entre no Twitch Developer Console, registre um app com OAuth Redirect http://localhost, copie o Client ID e gere um Client Secret.",
-                style = MaterialTheme.typography.bodySmall,
+                "Sem as chaves você ainda usa o backlog e o torneio. Busca e recomendações precisam da API.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            TextButton(onClick = { uri.openUri("https://dev.twitch.tv/console/apps") }) {
-                Text("Abrir Twitch Developer Console ")
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
-            }
-            OutlinedTextField(
-                value = clientId.orEmpty(), onValueChange = { clientId = it.trim() },
-                label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = clientSecret.orEmpty(), onValueChange = { clientSecret = it.trim() },
-                label = { Text("Client Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showSecret = !showSecret }) {
-                        Icon(if (showSecret) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (showSecret) "Ocultar" else "Mostrar")
-                    }
-                },
-            )
-            state.error?.let { MessageCard(it, Modifier.fillMaxWidth().padding(top = 12.dp)) }
-            if (state.saving) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp).clip(CircleShape))
-            Button(
-                onClick = { vm.save(clientId.orEmpty(), clientSecret.orEmpty()) },
-                enabled = !state.saving,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp),
-            ) { Text(if (state.saving) "Validando..." else "Validar e salvar") }
-            Text(
-                "As chaves ficam só neste aparelho.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
             )
         }
-
-        SectionCard("Sessões de jogo") { SessionReminderSection() }
-
-        SectionCard("Compartilhar com amigos") { ShareLinksSection() }
-
-        SectionCard("Backup") { BackupSection(onCompare) }
-
-        SectionCard("Jogos repetidos") { DuplicatesSection(onOpenGame) }
-
-        SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
-
-        SectionCard("Atualizações") { UpdateSection() }
-
-        SectionCard("Diagnóstico") { CrashSection() }
-    }
+        Text(
+            "Para obter (grátis): entre no Twitch Developer Console, registre um app com OAuth Redirect http://localhost, copie o Client ID e gere um Client Secret.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        TextButton(onClick = { uri.openUri("https://dev.twitch.tv/console/apps") }) {
+            Text("Abrir Twitch Developer Console ")
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
+        }
+        OutlinedTextField(
+            value = clientId.orEmpty(), onValueChange = { clientId = it.trim() },
+            label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = clientSecret.orEmpty(), onValueChange = { clientSecret = it.trim() },
+            label = { Text("Client Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showSecret = !showSecret }) {
+                    Icon(if (showSecret) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (showSecret) "Ocultar" else "Mostrar")
+                }
+            },
+        )
+        state.error?.let { MessageCard(it, Modifier.fillMaxWidth().padding(top = 12.dp)) }
+        if (state.saving) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp).clip(CircleShape))
+        Button(
+            onClick = { vm.save(clientId.orEmpty(), clientSecret.orEmpty()) },
+            enabled = !state.saving,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp),
+        ) { Text(if (state.saving) "Validando..." else "Validar e salvar") }
+        Text(
+            "As chaves ficam só neste aparelho.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
 }
