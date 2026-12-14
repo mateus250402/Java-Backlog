@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -201,7 +202,7 @@ fun ShareLinksSection() {
     )
     if (inApp) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(androidx.compose.material.icons.Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
+            Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
             Text("  Links de jogos abrem neste app.", color = MaterialTheme.colorScheme.secondary)
         }
     } else {
