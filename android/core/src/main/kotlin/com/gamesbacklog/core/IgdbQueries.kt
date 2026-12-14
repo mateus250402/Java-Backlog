@@ -13,7 +13,11 @@ import kotlinx.serialization.json.longOrNull
 
 object IgdbQueries {
 
-    private const val FIELDS = "fields name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, aggregated_rating, aggregated_rating_count, rating, rating_count, total_rating, total_rating_count; "
+    private val FIELD_LIST = listOf(
+        "name", "platforms.name", "first_release_date", "cover.url", "genres.name", "themes.name", "summary",
+        "aggregated_rating", "aggregated_rating_count", "rating", "rating_count", "total_rating", "total_rating_count",
+    )
+    private val FIELDS = "fields " + FIELD_LIST.joinToString(", ") + "; "
 
     private val GENRE_MAP = mapOf(
         "Point-and-click" to "2", "Fighting" to "4", "Shooter" to "5", "Music" to "7",
@@ -63,16 +67,28 @@ object IgdbQueries {
             "; limit 200; offset $offset; sort total_rating desc;"
     }
 
-    /** Looks up the user's favorites by exact name (case ignored) to read their IGDB similar games. */
+    /** Looks up the user's favorites by exact name (case ignored), with their IGDB similar games expanded. */
     fun similarOf(titles: List<String>): String {
         val clauses = titles.map { it.replace("\"", "").replace("\\", "") }.filter { it.isNotBlank() }
             .joinToString(" | ") { "name ~ \"$it\"" }
-        return "fields name, similar_games; where $clauses; limit 100;"
+        val nested = (listOf("id") + FIELD_LIST).joinToString(", ") { "similar_games.$it" }
+        return "fields name, $nested; where $clauses; limit 50;"
     }
 
-    fun byIds(ids: Collection<Long>, minYear: Int?, maxYear: Int?): String {
-        val min = if (minYear != null) " & first_release_date >= ${timestamp(minYear)}" else ""
-        return FIELDS + "where id = (${ids.joinToString(",")})" + min + maxDate(maxYear) + "; limit 500;"
+    /** Several games queries in one request (IGDB allows up to 10). */
+    fun multi(queries: List<Pair<String, String>>): String =
+        queries.joinToString("\n") { (name, query) -> "query games \"$name\" { $query };" }
+
+    /** Parses a [multi] response into name → result array. */
+    fun parseMulti(body: String): MultiResult = MultiResult(parseMultiRaw(body))
+
+    private fun parseMultiRaw(body: String): Map<String, JsonArray> {
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyMap()
+        return root.mapNotNull { node ->
+            val obj = node as? JsonObject ?: return@mapNotNull null
+            val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            name to (obj["result"] as? JsonArray ?: JsonArray(emptyList()))
+        }.toMap()
     }
 
     fun trending(minYear: Int?, maxYear: Int?): String =
@@ -99,20 +115,17 @@ object IgdbQueries {
 
     private fun timestamp(year: Int): Long = (year - 1970).toLong() * 31536000 + 86400
 
-    fun parse(body: String): List<GameResult> {
-        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyList()
-        return root.mapNotNull { node -> runCatching { parseGame(node.jsonObject) }.getOrNull() }
-    }
+    fun parse(body: String): List<GameResult> =
+        (runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray)?.let { parse(it) }.orEmpty()
 
-    /** Parses a [similarOf] response into (name, similar game ids). */
-    fun parseSimilar(body: String): List<Pair<String, List<Long>>> {
-        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyList()
-        return root.mapNotNull { node ->
-            val obj = node as? JsonObject ?: return@mapNotNull null
-            val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            val ids = (obj["similar_games"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.longOrNull }.orEmpty()
-            name to ids
-        }
+    internal fun parse(root: JsonArray): List<GameResult> =
+        root.mapNotNull { node -> runCatching { parseGame(node.jsonObject) }.getOrNull() }
+
+    /** Parses a [similarOf] result into (favorite name, its similar games). */
+    internal fun parseSimilar(root: JsonArray): List<Pair<String, List<GameResult>>> = root.mapNotNull { node ->
+        val obj = node as? JsonObject ?: return@mapNotNull null
+        val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        name to parse((obj["similar_games"] as? JsonArray) ?: JsonArray(emptyList()))
     }
 
     private fun parseGame(node: JsonObject): GameResult {
@@ -142,4 +155,13 @@ object IgdbQueries {
 
     fun bestMatch(results: List<GameResult>, title: String): GameResult? =
         results.firstOrNull { it.name.equals(title, ignoreCase = true) } ?: results.firstOrNull()
+}
+
+/** A parsed multiquery response; keeps the JSON types inside core. */
+class MultiResult internal constructor(private val results: Map<String, JsonArray>) {
+    fun games(name: String): List<GameResult> = results[name]?.let { IgdbQueries.parse(it) }.orEmpty()
+
+    /** For a [IgdbQueries.similarOf] query: (favorite name, its similar games). */
+    fun similar(name: String): List<Pair<String, List<GameResult>>> =
+        results[name]?.let { IgdbQueries.parseSimilar(it) }.orEmpty()
 }

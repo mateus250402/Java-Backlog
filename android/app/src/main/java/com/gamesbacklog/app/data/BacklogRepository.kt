@@ -13,7 +13,6 @@ import com.gamesbacklog.core.ImportPlan
 import com.gamesbacklog.core.RecommendationResult
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
-import com.gamesbacklog.core.WeightedEntry
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -69,8 +68,8 @@ class BacklogRepository(
         val stamped = game.copy(addedAt = game.addedAt ?: System.currentTimeMillis())
         val match = runCatching { IgdbQueries.bestMatch(igdb().search(game.title), game.title) }.getOrNull()
         val enriched = stamped.copy(
-            genres = match?.genres?.joinToString(",")?.ifEmpty { null },
-            themes = match?.themes?.joinToString(",")?.ifEmpty { null },
+            genres = match?.genres?.joinToString(","),
+            themes = match?.themes?.joinToString(","),
         )
         dao.insert(GameEntity.from(enriched))
     }
@@ -118,32 +117,37 @@ class BacklogRepository(
         val depth = (owned.size * 2).coerceAtMost(400)
         fun offset(step: Int = 50) = if (depth < step) 0 else random.nextInt(depth / step + 1) * step
 
-        val pool = buildList {
-            addAll(client.query(IgdbQueries.preferred(genres, themes, minYear, maxYear, offset(), limit = 300)))
-            val singles = genres.take(2).map { listOf(it) to emptyList<WeightedEntry>() } +
-                themes.take(1).map { emptyList<WeightedEntry>() to listOf(it) }
-            for ((g, t) in singles) {
-                runCatching { client.query(IgdbQueries.preferred(g, t, minYear, maxYear, offset(), limit = 150)) }
-                    .onSuccess { addAll(it) }
-            }
-        }
-        val gems = runCatching { client.query(IgdbQueries.gems(genres, themes, minYear, maxYear, offset(25).coerceAtMost(100))) }
-            .getOrDefault(emptyList())
-
         val favorites = Recommender.favorites(owned, random)
-        val similarSources = HashMap<Long, MutableList<String>>()
-        if (favorites.isNotEmpty()) runCatching {
-            val byName = favorites.associateBy { it.lowercase() }
-            for ((name, ids) in IgdbQueries.parseSimilar(client.raw(IgdbQueries.similarOf(favorites)))) {
-                val title = byName[name.lowercase()] ?: continue
-                ids.forEach { id -> similarSources.getOrPut(id) { mutableListOf() }.let { if (title !in it) it += title } }
-            }
+        // One multiquery request instead of ~8 sequential calls (each a full round trip to IGDB).
+        val queries = buildList {
+            add("pool" to IgdbQueries.preferred(genres, themes, minYear, maxYear, offset(), limit = 200))
+            genres.take(2).forEachIndexed { i, g -> add("g$i" to IgdbQueries.preferred(listOf(g), emptyList(), minYear, maxYear, offset(), limit = 80)) }
+            themes.take(1).forEach { t -> add("t0" to IgdbQueries.preferred(emptyList(), listOf(t), minYear, maxYear, offset(), limit = 80)) }
+            add("gems" to IgdbQueries.gems(genres, themes, minYear, maxYear, offset(25).coerceAtMost(100)))
+            if (favorites.isNotEmpty()) add("similar" to IgdbQueries.similarOf(favorites))
+            add("trending" to IgdbQueries.trending(minYear, maxYear))
+            add("acclaimed" to IgdbQueries.acclaimed(minYear, maxYear))
         }
-        val similar = if (similarSources.isEmpty()) emptyList() else
-            runCatching { client.query(IgdbQueries.byIds(similarSources.keys, minYear, maxYear)) }.getOrDefault(emptyList())
+        val res = client.multi(queries)
+        fun list(name: String) = res.games(name)
 
-        val trending = client.query(IgdbQueries.trending(minYear, maxYear))
-        val acclaimed = runCatching { client.query(IgdbQueries.acclaimed(minYear, maxYear)) }.getOrDefault(emptyList())
+        val pool = list("pool") + list("g0") + list("g1") + list("t0")
+        val byName = favorites.associateBy { it.lowercase() }
+        val similarSources = HashMap<Long, MutableList<String>>()
+        val similar = ArrayList<GameResult>()
+        res.similar("similar").forEach { (name, games) ->
+            val title = byName[name.lowercase()] ?: return@forEach
+            games.filter { g -> val y = g.year; y == null || ((minYear == null || y >= minYear) && (maxYear == null || y <= maxYear)) }
+                .forEach { g ->
+                    val id = g.id ?: return@forEach
+                    val sources = similarSources.getOrPut(id) { mutableListOf() }
+                    if (sources.isEmpty()) similar += g
+                    if (title !in sources) sources += title
+                }
+        }
+        val gems = list("gems")
+        val trending = list("trending")
+        val acclaimed = list("acclaimed")
 
         val recent = settings.recentRecommendations()
         val result = Recommender.buildResult(
@@ -158,13 +162,15 @@ class BacklogRepository(
     suspend fun refreshMetadata(): Int = withContext(Dispatchers.IO) {
         val client = igdb()
         var updated = 0
-        for (game in dao.all().map { it.toGame() }.filter { it.genres == null || it.themes == null }) {
+        // Few per run: each is a separate request. Empty strings (not null) mark "looked up, IGDB has none",
+        // so the same games are not searched again on every "Novas sugestões".
+        for (game in dao.all().map { it.toGame() }.filter { it.genres == null || it.themes == null }.take(8)) {
             val match = runCatching { IgdbQueries.bestMatch(client.search(game.title), game.title) }.getOrNull() ?: continue
             dao.update(
                 GameEntity.from(
                     game.copy(
-                        genres = match.genres.joinToString(",").ifEmpty { null },
-                        themes = match.themes.joinToString(",").ifEmpty { null },
+                        genres = match.genres.joinToString(","),
+                        themes = match.themes.joinToString(","),
                     ),
                 ),
             )
