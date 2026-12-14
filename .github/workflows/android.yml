@@ -10,6 +10,12 @@ on:
 permissions:
   contents: write
 
+# Builds of the same branch run one at a time, so an older build can never publish its APK
+# over a newer one (two merges close together used to leave the release on the older commit).
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
