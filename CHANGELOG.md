@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.331 (14/12/2026)
+- Aguardados só pelo ícone de calendário
+
 ## 1.3.325 (14/12/2026)
 - Tempo para zerar: atualização robusta + HowLongToBeat
 
