@@ -66,48 +66,6 @@ import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.ShareLink
 
-/** "Coleção" dropdown beside the other backlog filters: pick a collection or create one. */
-@Composable
-fun CollectionFilterChip(
-    collections: List<GameCollection>,
-    selected: Long?,
-    onSelect: (Long?) -> Unit,
-    onNew: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val current = collections.firstOrNull { it.id == selected }
-    Box(modifier) {
-        FilterChip(
-            selected = current != null,
-            onClick = { expanded = true },
-            label = { Text(current?.name ?: "Coleção", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("Todas as coleções") },
-                onClick = { onSelect(null); expanded = false },
-                trailingIcon = if (current == null) { { Icon(Icons.Rounded.Check, null) } } else null,
-            )
-            collections.forEach { c ->
-                DropdownMenuItem(
-                    text = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    onClick = { onSelect(c.id); expanded = false },
-                    trailingIcon = if (c.id == selected) { { Icon(Icons.Rounded.Check, null) } } else null,
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Nova coleção") },
-                leadingIcon = { Icon(Icons.Rounded.Add, null) },
-                onClick = { expanded = false; onNew() },
-            )
-        }
-    }
-}
-
 /** Under the filters while a collection is selected: its count and actions, plus the collection dialogs. */
 @Composable
 fun CollectionBar(

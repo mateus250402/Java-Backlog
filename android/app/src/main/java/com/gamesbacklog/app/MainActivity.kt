@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.SportsEsports
-import androidx.compose.material.icons.rounded.AddCircle
-import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -123,9 +124,8 @@ private data class Tab(
 
 private val tabs = listOf(
     Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Backlog", "Meu Backlog"),
-    Tab(Routes.ADD, Icons.Rounded.AddCircle, Icons.Rounded.AddCircleOutline, "Adicionar", "Adicionar jogo", Routes.add()),
     Tab(Routes.RECOMMEND, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "Para você", "Recomendações"),
-    Tab(Routes.TOURNAMENT, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents, "O que jogar?", "O que jogar?"),
+    Tab(Routes.TOURNAMENT, Icons.Rounded.Casino, Icons.Outlined.Casino, "O que jogar?", "O que jogar?"),
 )
 
 class MainActivity : ComponentActivity() {
@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
 private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: MutableStateFlow<WidgetLink?>) {
     val nav = rememberNavController()
     val link by widgetLink.collectAsState()
-    // "Joguei hoje" from the widget, the reminder notification or the launcher shortcut (0 = choose the game).
+    // "Joguei hoje" from the widget (0 = choose the game).
     var sessionFor by remember { mutableStateOf<Long?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(link) {
@@ -191,8 +191,6 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 nav.navigate(Routes.game(l.gameId))
             }
             l.logSession != null -> sessionFor = l.logSession
-            l.toggleTimer -> launch { snackbar.showSnackbar(com.gamesbacklog.app.notify.PlayTimer.toggle(context)) }
-            l.tab == WidgetLinks.TAB_DRAW -> nav.switchTab(Routes.TOURNAMENT)
         }
     }
     val logSession = com.gamesbacklog.app.ui.rememberSessionLogger()
@@ -219,6 +217,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.PICKS -> "Indicados por amigos"
                             Routes.CONFIG_SECTION -> ConfigSection.from(backStack?.arguments?.getString("section"))?.title ?: "Ajustes"
                             Routes.UPCOMING -> "Aguardados"
+                            Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
                         Text(title, fontWeight = FontWeight.Bold)
@@ -244,6 +243,11 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                                     Text(countdown, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp), maxLines = 1, softWrap = false)
                                 }
                                 Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
+                            }
+                        }
+                        if (current == Routes.BACKLOG) {
+                            IconButton(onClick = { nav.navigate(Routes.STATS) { launchSingleTop = true } }) {
+                                Icon(Icons.Rounded.BarChart, "Estatísticas")
                             }
                         }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
@@ -276,15 +280,24 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 }
             }
         },
+        floatingActionButton = {
+            if (current == Routes.BACKLOG) {
+                ExtendedFloatingActionButton(
+                    onClick = { nav.openAdd("") },
+                    icon = { Icon(Icons.Rounded.Add, null) },
+                    text = { Text("Adicionar") },
+                    expanded = scrollBehavior.state.contentOffset > -1f,
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         NavHost(nav, startDestination = Routes.BACKLOG, modifier = Modifier.padding(padding)) {
             composable(Routes.BACKLOG) {
                 BacklogScreen(
-                    onAdd = { name -> if (name.isBlank()) nav.switchTab(Routes.add()) else nav.openAdd(name) },
-                    onImport = { nav.navigate(Routes.config(ConfigSection.IMPORT)) { launchSingleTop = true } },
+                    onAdd = { name -> nav.openAdd(name) },
+                    onImport = { nav.navigate(Routes.config(ConfigSection.BACKUP)) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
-                    onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -358,7 +371,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(Routes.TOURNAMENT) {
-                TournamentScreen(onOpenGame = { nav.navigate(Routes.game(it)) }, onAdd = { nav.switchTab(Routes.add()) })
+                TournamentScreen(onOpenGame = { nav.navigate(Routes.game(it)) }, onAdd = { nav.openAdd("") })
             }
             composable(Routes.CONFIG) {
                 ConfigScreen(themeMode = themeMode, onOpenSection = { nav.navigate(Routes.config(it)) { launchSingleTop = true } })
@@ -394,7 +407,6 @@ data class WidgetLink(
     val shared: SharedGame? = null,
     val friend: com.gamesbacklog.core.FriendBacklog? = null,
     val logSession: Long? = null,
-    val toggleTimer: Boolean = false,
 ) {
     companion object {
         fun from(intent: Intent?): WidgetLink? {
@@ -408,10 +420,6 @@ data class WidgetLink(
                     if (friend != null) return WidgetLink(null, null, friend = friend)
                 }
             }
-            if (intent?.action == WidgetLinks.ACTION_TOGGLE_TIMER) return WidgetLink(null, null, toggleTimer = true)
-            if (intent?.action == WidgetLinks.ACTION_LOG_SESSION) {
-                return WidgetLink(null, null, logSession = intent.getLongExtra(WidgetLinks.LOG_SESSION, 0L))
-            }
             val extras = intent?.extras ?: return null
             if (extras.containsKey(WidgetLinks.LOG_SESSION)) return WidgetLink(null, null, logSession = extras.getLong(WidgetLinks.LOG_SESSION, 0L))
             val id = extras.getLong(WidgetLinks.GAME_ID, -1L).takeIf { it > 0 }
@@ -423,12 +431,11 @@ data class WidgetLink(
 
 private fun NavHostController.openAdd(name: String, fromRecommendation: Boolean = false) {
     navigate(Routes.add(name, fromRecommendation)) {
-        popUpTo(graph.findStartDestination().id)
         launchSingleTop = true
     }
 }
 
-private val tabRoutes = setOf(Routes.BACKLOG, Routes.ADD, Routes.RECOMMEND, Routes.TOURNAMENT)
+private val tabRoutes = setOf(Routes.BACKLOG, Routes.RECOMMEND, Routes.TOURNAMENT)
 
 private fun NavHostController.switchTab(route: String) {
     // Telas fora das abas (Ajustes, Estatísticas, Comparar, detalhes) não entram no estado salvo da aba:

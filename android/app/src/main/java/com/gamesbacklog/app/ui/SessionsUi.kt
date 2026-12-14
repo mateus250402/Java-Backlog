@@ -351,7 +351,7 @@ private fun TimerControls(game: Game) {
         }
         FilledTonalButton(
             onClick = {
-                if (com.gamesbacklog.app.notify.SessionReminder.canNotify(context)) start()
+                if (com.gamesbacklog.app.notify.PlayTimer.canNotify(context)) start()
                 else permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             },
             modifier = Modifier.fillMaxWidth(),
@@ -376,7 +376,7 @@ fun ActivityCard(onLog: () -> Unit) {
     SectionCard("Atividade") {
         if (list.isEmpty()) {
             Text(
-                "Registre suas sessões (\"Joguei hoje\") nos detalhes do jogo, no widget Jogando agora ou no lembrete diário para ver seu calendário aqui.",
+                "Registre suas sessões (\"Joguei hoje\") nos detalhes do jogo ou no widget Jogando agora para ver seu calendário aqui.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -507,68 +507,3 @@ private fun Heatmap(minutesByDay: Map<Long, Int>, today: Long, selected: Long?, 
         }
     }
 }
-
-/** Ajustes: daily "Jogou hoje?" notification (off by default). */
-@Composable
-fun SessionReminderSection() {
-    val repo = LocalRepository.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    val hour by repo.sessionReminder.collectAsState(initial = null)
-    var denied by remember { mutableStateOf(false) }
-    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        denied = !granted
-        if (granted) scope.launch { repo.setSessionReminder(DEFAULT_REMINDER_HOUR) }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Lembrete diário", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Pergunta se você jogou o jogo em andamento, com botões de 30 min, 1 h e 2 h. Não avisa se já registrou no dia.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            androidx.compose.material3.Switch(
-                checked = hour != null,
-                onCheckedChange = { on ->
-                    when {
-                        !on -> scope.launch { repo.setSessionReminder(null) }
-                        com.gamesbacklog.app.notify.SessionReminder.canNotify(context) ->
-                            scope.launch { repo.setSessionReminder(DEFAULT_REMINDER_HOUR) }
-                        else -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                },
-            )
-        }
-        hour?.let { h ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Horário", Modifier.weight(1f))
-                DropdownChip(
-                    selected = h,
-                    options = (0..23).toList(),
-                    label = { "%02d:00".format(it) },
-                    onSelect = { scope.launch { repo.setSessionReminder(it) } },
-                )
-            }
-        }
-        if (denied) {
-            Text(
-                "Sem permissão de notificação. Ative em Configurações do Android > Apps > Games Backlog > Notificações.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Text(
-            "Para não precisar lembrar das horas, use o cronômetro: \"Começar a jogar agora\" nos detalhes do jogo, o botão ▶ do widget Jogando agora, o botão \"Começar a jogar\" no painel rápido do Android (puxe a barra de cima e edite os botões) ou segure o ícone do app.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private const val DEFAULT_REMINDER_HOUR = 22

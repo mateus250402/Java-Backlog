@@ -130,14 +130,6 @@ class CoreTest {
     }
 
     @Test
-    fun tournamentRunsToWinner() {
-        var state: TournamentState = assertNotNull(Tournament.start(games) { it })
-        while (state is TournamentState.Battle) state = Tournament.vote(state, state.left)
-        assertIs<TournamentState.Winner>(state)
-        assertEquals("Zelda", state.game.title)
-    }
-
-    @Test
     fun parsesMultiqueryWithSimilarGames() {
         val query = IgdbQueries.multi(listOf("similar" to IgdbQueries.similarOf(listOf("Hollow Knight"))))
         assertTrue(query.startsWith("query games \"similar\" { fields name, similar_games.id, similar_games.name"))
@@ -239,22 +231,6 @@ class DrawTest {
 
 class ExpansionTest {
     private fun g(id: Long, title: String = "G$id") = Game(id = id, title = title)
-
-    @Test
-    fun bracketPlaysNMinusOneMatchesWithByes() {
-        val five = (1L..5L).map { g(it) }
-        var state: TournamentState = assertNotNull(Tournament.start(five) { it })
-        var matches = 0
-        val rounds = mutableListOf<String>()
-        while (state is TournamentState.Battle) {
-            rounds += state.roundName
-            matches++
-            state = Tournament.vote(state, state.right)
-        }
-        assertEquals(4, matches)
-        assertEquals("Final", rounds.last())
-        assertIs<TournamentState.Winner>(state)
-    }
 
     @Test
     fun queueExcludesWishlistAndGroupsByStatus() {

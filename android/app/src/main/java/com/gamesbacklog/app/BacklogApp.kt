@@ -14,7 +14,6 @@ import com.gamesbacklog.app.data.ReleaseTracker
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
 import com.gamesbacklog.app.notify.PlayTimer
-import com.gamesbacklog.app.notify.SessionReminder
 import com.gamesbacklog.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,13 +45,10 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         appScope.launch {
             repository.timer.collect {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }
-                PlayTimer.refreshTile(this@BacklogApp)
                 if (it != null) runCatching { PlayTimer.showNotification(this@BacklogApp) }
             }
         }
-        appScope.launch {
-            repository.sessionReminder.collect { runCatching { SessionReminder.schedule(this@BacklogApp, it) } }
-        }
+        cancelLegacyReminder()
         appScope.launch {
             repository.games.drop(1).debounce(1_000).collect {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }
@@ -91,4 +87,16 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
             }
             .crossfade(true)
             .build()
+
+    /** The daily "Jogou hoje?" reminder was removed; drop its alarm on phones that had it on. */
+    private fun cancelLegacyReminder() = runCatching {
+        val intent = android.content.Intent()
+            .setComponent(android.content.ComponentName(this, "com.gamesbacklog.app.notify.SessionReminderReceiver"))
+            .setAction("com.gamesbacklog.app.SESSION_REMINDER")
+        val pending = android.app.PendingIntent.getBroadcast(
+            this, 0, intent, android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE,
+        ) ?: return@runCatching
+        getSystemService(android.app.AlarmManager::class.java)?.cancel(pending)
+        pending.cancel()
+    }
 }

@@ -80,15 +80,6 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    private val reminderKey = androidx.datastore.preferences.core.intPreferencesKey("session_reminder_hour")
-
-    /** Hour of the daily "Jogou hoje?" notification, or null when it is off (default). */
-    val sessionReminder: Flow<Int?> = context.dataStore.data.map { it[reminderKey]?.takeIf { h -> h in 0..23 } }
-
-    suspend fun setSessionReminder(hour: Int?) {
-        context.dataStore.edit { if (hour == null) it.remove(reminderKey) else it[reminderKey] = hour }
-    }
-
     private val hltbPassKey = androidx.datastore.preferences.core.booleanPreferencesKey("hltb_pass_done")
 
     /** True once every game without a time to beat was also looked up on HowLongToBeat. */

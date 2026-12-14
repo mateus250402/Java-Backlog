@@ -181,36 +181,16 @@ class TournamentViewModel(repo: BacklogRepository) : ViewModel() {
     val candidates: StateFlow<List<Game>?> = combine(queue, mood) { games, m -> games?.let { Mood.filter(it, m) { g -> g.timeToBeat } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val selected = MutableStateFlow<Set<Long>>(emptySet())
-    val state = MutableStateFlow<TournamentState?>(null)
-
-    fun toggle(id: Long) = selected.update { if (id in it) it - id else it + id }
+    val state = MutableStateFlow<TournamentState.Winner?>(null)
 
     fun selectMood(m: Mood?) {
         mood.value = m
-        val visible = Mood.filter(queue.value.orEmpty(), m) { it.timeToBeat }.map { it.id }.toSet()
-        selected.update { it intersect visible }
     }
 
-    fun selectAll(all: Boolean) = selected.update { if (all) candidates.value.orEmpty().map { it.id }.toSet() else emptySet() }
-
-    fun start() {
-        val games = candidates.value.orEmpty().filter { it.id in selected.value }
-        state.value = Tournament.start(games)
-    }
-
-    fun drawPool(): List<Game> {
-        val all = candidates.value.orEmpty()
-        return all.filter { it.id in selected.value }.ifEmpty { all }
-    }
+    fun drawPool(): List<Game> = candidates.value.orEmpty()
 
     fun draw() {
         state.value = Tournament.draw(drawPool())?.copy(drawId = System.nanoTime())
-    }
-
-    fun vote(winner: Game) {
-        val battle = state.value as? TournamentState.Battle ?: return
-        state.value = Tournament.vote(battle, winner)
     }
 
     fun reset() {

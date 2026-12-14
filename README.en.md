@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Organize, rate and discover the next game worth your time.</strong><br>
-  Native, fully local Android app with IGDB search, recommendations, a random pick wheel and tournaments.
+  Native, fully local Android app with IGDB search, recommendations, and a mood-based random pick.
 </p>
 
 <p align="center">
@@ -53,7 +53,6 @@
   <img src="screenshots/android/para-voce.jpg" alt="For you" width="250">
 </p>
 <p align="center">
-  <img src="screenshots/android/torneio.jpg" alt="Tournament" width="250">
   <img src="screenshots/android/sorteio.jpg" alt="Random pick" width="250">
   <img src="screenshots/android/estatisticas.jpg" alt="Stats" width="250">
 </p>
@@ -87,14 +86,12 @@ Requires Android 8.0 or newer.
 | **Simple or detailed score** | A single 0 to 10 score, or six weighted criteria with a performance penalty. [See how it works](#how-scoring-works). |
 | **IGDB search** | Cover, genres, release date, critic score, user score and summary. |
 | **For you** | Three tabs: Trending, For you (based on your taste) and Acclaimed. |
-| **Random pick** | A wheel that picks a game from your queue when you can't decide. |
-| **Tournament** | Knockout bracket between games in your queue. The winner is what you play next. |
+| **What to play?** | Pick a mood (short, relaxing, story...) and the wheel draws a game from your queue. |
 | **Stats** | Summary, games by platform, score distribution and favorite genres. |
 | **Themes** | Light, dark and 13 special themes inspired by Game of the Year winners. |
-| **Backup** | Export and restore your whole backlog as a `.json` file. |
+| **Backup** | Export and restore your whole backlog as a `.json` file, with automatic backups. Also brings in the PC version's `backlog.db`. |
 | **Compare with a friend** | Open someone else's backup and see your affinity, games in common and what only each of you has. |
-| **Import from PC** | Bring the desktop version's `backlog.db` to your phone. |
-| **Widgets** | Four compact home screen widgets: Playing now, Random pick, Want to play and Summary. [See below](#widgets). |
+| **Widgets** | Two compact home screen widgets: Playing now and Next release. [See below](#widgets). |
 | **Check price** | For unfinished games, opens a price search in the browser. |
 
 Everything is stored on the phone. The only external connection is the IGDB API, used for game search and recommendations.
@@ -106,15 +103,10 @@ Everything is stored on the phone. The only external connection is the IGDB API,
 | Widget | What it does |
 |--------|--------------|
 | **Jogando agora** (Playing now) | One line with the game you're playing. Make it taller to see the cover. |
-| **Sortear jogo** (Random pick) | Picks a game from "Want to play". Tap the result to open the game. |
-| **Quero jogar** (Want to play) | Your queue with cover and platform. Tap a game to open it. |
-| **Resumo** (Summary) | Finished, queued, games this year and hours played. |
+| **Próximo lançamento** (Next release) | The next awaited game in your backlog and how long until it launches. |
 
 <p align="center">
-  <img src="screenshots/android/widget-jogando.png" alt="Playing now widget" width="400"><br>
-  <img src="screenshots/android/widget-sortear.png" alt="Random pick widget" width="400"><br>
-  <img src="screenshots/android/widget-resumo.png" alt="Summary widget" width="400"><br>
-  <img src="screenshots/android/widget-quero-jogar.png" alt="Want to play widget" width="400">
+  <img src="screenshots/android/widget-jogando.png" alt="Playing now widget" width="400">
 </p>
 
 ---
@@ -194,7 +186,7 @@ IGDB is free and uses a Twitch account for access.
 5. Click **New Secret** and copy the **Client Secret**.
 6. In Games Backlog, go to **Ajustes** (Settings) and paste both values.
 
-Without a key, the backlog, scores, random pick and tournament still work. Only search and recommendations are off.
+Without a key, the backlog, scores, and random pick still work. Only search and recommendations are off.
 
 ---
 
@@ -213,7 +205,7 @@ No. Installing the new APK over the old one keeps your data. Uninstalling does e
 No. It stays on the phone. IGDB only receives your search terms.
 
 **I already use the PC version. Can I bring my games?**
-Yes. Copy `backlog.db` (in `~/.games-backlog/` on Linux and macOS, or `C:\Users\<you>\.games-backlog\` on Windows) to your phone and use **Ajustes > Importar do PC** (Settings > Import from PC).
+Yes. Copy `backlog.db` (in `~/.games-backlog/` on Linux and macOS, or `C:\Users\<you>\.games-backlog\` on Windows) to your phone and use **Ajustes > Backup > Importar do PC** (Settings > Backup > Import from PC).
 
 **The app crashed.**
 Open **Ajustes > Diagnóstico** (Settings > Diagnostics) to see the error log and attach it when you open an issue.
@@ -240,7 +232,7 @@ Open **Ajustes > Diagnóstico** (Settings > Diagnostics) to see the error log an
 ```
 android/
 ├── core/   Pure Kotlin logic with no Android dependency: filters, recommendations,
-│           tournament, scoring, IGDB queries and parser. Tested with JUnit.
+│           random pick, scoring, IGDB queries and parser. Tested with JUnit.
 └── app/    Room, DataStore, ViewModels, Compose screens, themes and widget.
 ```
 
