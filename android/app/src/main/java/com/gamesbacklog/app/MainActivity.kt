@@ -123,8 +123,8 @@ private data class Tab(
 )
 
 private val tabs = listOf(
-    Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Backlog", "Meu Backlog"),
     Tab(Routes.RECOMMEND, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "Para você", "Recomendações"),
+    Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Backlog", "Meu Backlog"),
     Tab(Routes.TOURNAMENT, Icons.Rounded.Casino, Icons.Outlined.Casino, "O que jogar?", "O que jogar?"),
 )
 
