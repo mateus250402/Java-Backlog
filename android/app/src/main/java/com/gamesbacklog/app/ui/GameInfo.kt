@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material3.FilledTonalButton
@@ -127,5 +128,17 @@ fun PriceButton(title: String, platform: String, modifier: Modifier = Modifier) 
     ) {
         Icon(Icons.Rounded.Sell, null, Modifier.size(18.dp))
         Text("  Consultar preço")
+    }
+}
+
+fun youtubeReviewUrl(title: String): String =
+    "https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$title game review")
+
+@Composable
+fun ReviewButton(title: String, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    FilledTonalButton(onClick = { uri.openUri(youtubeReviewUrl(title)) }, modifier = modifier) {
+        Icon(Icons.Rounded.PlayCircleOutline, null, Modifier.size(18.dp))
+        Text("  Review")
     }
 }
