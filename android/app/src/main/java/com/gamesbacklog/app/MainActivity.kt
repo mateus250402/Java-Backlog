@@ -227,13 +227,8 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     },
                     actions = {
                         if (current == Routes.BACKLOG) {
-                            val upcoming = com.gamesbacklog.app.ui.rememberUpcoming().orEmpty()
                             IconButton(onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } }) {
-                                androidx.compose.material3.BadgedBox(badge = {
-                                    if (upcoming.isNotEmpty()) androidx.compose.material3.Badge { Text("${upcoming.size}") }
-                                }) {
-                                    Icon(Icons.Rounded.Event, "Aguardados")
-                                }
+                                Icon(Icons.Rounded.Event, "Aguardados")
                             }
                         }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
@@ -275,7 +270,6 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     onImport = { nav.navigate(Routes.config(ConfigSection.IMPORT)) { launchSingleTop = true } },
                     onOpenGame = { nav.navigate(Routes.game(it)) },
                     onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
-                    onOpenUpcoming = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } },
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->

@@ -74,7 +74,6 @@ fun BacklogScreen(
     onImport: () -> Unit,
     onOpenGame: (Long) -> Unit,
     onOpenStats: () -> Unit,
-    onOpenUpcoming: () -> Unit,
 ) {
     val repo = LocalRepository.current
     val vm: BacklogViewModel = viewModel { BacklogViewModel(repo) }
@@ -85,7 +84,6 @@ fun BacklogScreen(
     var pickingFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.gamesbacklog.core.GameCollection?>(null) }
     val selectedCollection = collections.firstOrNull { it.id == filter.collection }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val upcoming = rememberUpcoming().orEmpty()
 
     // Download every cover once so the backlog works offline.
     androidx.compose.runtime.LaunchedEffect(all?.size) {
@@ -117,9 +115,6 @@ fun BacklogScreen(
                 items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
                     PlayingCard(game) { onOpenGame(game.id) }
                 }
-            }
-            if (upcoming.isNotEmpty() && filter.isDefault) {
-                item(key = "upcoming", span = { GridItemSpan(maxLineSpan) }) { UpcomingSection(upcoming, onOpenGame, onOpenUpcoming) }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { Filters(filter, vm::updateFilter) }
             item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {

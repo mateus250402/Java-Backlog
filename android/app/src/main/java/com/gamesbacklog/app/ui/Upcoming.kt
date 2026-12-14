@@ -29,14 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +52,6 @@ import com.gamesbacklog.app.data.Upcoming
 import com.gamesbacklog.core.Release
 import com.gamesbacklog.core.Releases
 import java.time.LocalDate
-import kotlinx.coroutines.launch
 
 @Composable
 fun releaseTracker(): ReleaseTracker = (LocalContext.current.applicationContext as BacklogApp).releases
@@ -68,42 +65,6 @@ fun rememberUpcoming(): List<Upcoming>? {
     val list = games ?: return null
     return remember(list, releases) { tracker.upcoming(list, releases) }
 }
-
-/** Asks for the notification permission (Android 13+) once, the first time awaited games show up. */
-@Composable
-private fun AskNotificationsOnce() {
-    if (Build.VERSION.SDK_INT < 33) return
-    val context = LocalContext.current
-    val tracker = releaseTracker()
-    val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!granted && !tracker.askedPermission) {
-            scope.launch { tracker.markPermissionAsked() }
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-}
-
-/** "Aguardados" block of the backlog: the nearest launches, with a link to the full list. */
-@Composable
-fun UpcomingSection(upcoming: List<Upcoming>, onOpenGame: (Long) -> Unit, onSeeAll: () -> Unit) {
-    AskNotificationsOnce()
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Text("Aguardados", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (upcoming.size > PREVIEW) {
-                TextButton(onClick = onSeeAll) { Text("Ver todos (${upcoming.size})") }
-            } else {
-                Pill("${upcoming.size}", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-        }
-        upcoming.take(PREVIEW).forEach { u -> UpcomingCard(u) { onOpenGame(u.game.id) } }
-    }
-}
-
-private const val PREVIEW = 3
 
 @Composable
 fun UpcomingScreen(onOpenGame: (Long) -> Unit) {
