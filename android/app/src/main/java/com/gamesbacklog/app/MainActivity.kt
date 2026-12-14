@@ -227,8 +227,15 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     },
                     actions = {
                         if (current == Routes.BACKLOG) {
+                            // Countdown to the nearest awaited launch with an exact date ("12D", "3M", "1Y").
+                            val upcoming = com.gamesbacklog.app.ui.rememberUpcoming().orEmpty()
+                            val countdown = com.gamesbacklog.core.Releases.badge(upcoming.map { it.release }, java.time.LocalDate.now())
                             IconButton(onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } }) {
-                                Icon(Icons.Rounded.Event, "Aguardados")
+                                androidx.compose.material3.BadgedBox(badge = {
+                                    if (countdown != null) androidx.compose.material3.Badge { Text(countdown) }
+                                }) {
+                                    Icon(Icons.Rounded.Event, if (countdown != null) "Aguardados, próximo lançamento: $countdown" else "Aguardados")
+                                }
                             }
                         }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {

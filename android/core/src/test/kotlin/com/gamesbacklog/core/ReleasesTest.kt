@@ -52,4 +52,14 @@ class ReleasesTest {
         assertEquals(listOf(todayR), Releases.dueToday(listOf(out, todayR, later), today, emptySet()))
         assertTrue(Releases.dueToday(listOf(todayR), today, setOf(2L)).isEmpty())
     }
+
+    @Test
+    fun badgeShowsNearestExactRelease() {
+        val today = LocalDate.of(2026, 12, 14)
+        assertNull(Releases.badge(listOf(Release(1), Release(2, epoch(2027, 12, 31), false, "2027")), today))
+        assertEquals("12D", Releases.badge(listOf(Release(1, epoch(2026, 12, 26), true), Release(2, epoch(2027, 3, 1), true)), today))
+        assertEquals("2M", Releases.badge(listOf(Release(1, epoch(2027, 2, 20), true)), today))
+        assertEquals("1Y", Releases.badge(listOf(Release(1, epoch(2028, 1, 10), true)), today))
+        assertEquals("Hoje", Releases.badge(listOf(Release(1, epoch(2026, 12, 14), true)), today))
+    }
 }
