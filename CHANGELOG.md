@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.342 (14/12/2026)
+- Sem barra de progresso nos jogos em andamento
+- Tempo para zerar aparece em todos os jogos, junto do lançamento e das notas, em um card "Em números"
+- https://claude.ai/code/session019Jd18BdcaCDvGdxsRbekfS
+
 ## 1.3.339 (14/12/2026)
 - Dados dos jogos: rebusca no IGDB e limite do HowLongToBeat
 
