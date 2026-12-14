@@ -4,6 +4,16 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.382 (14/12/2026)
+- Tela inicial mais limpa: os jogos aparecem logo no topo
+- Filtros num só botão ao lado da busca, com os ativos em chips que dá pra remover
+- Ordenação em um ícone dentro da busca
+- Estatísticas agora num ícone da barra de cima
+- "Adicionar" virou botão flutuante no Backlog
+- "O que jogar?" ficou só com humor + sorteio (torneio removido)
+- Removidos: tradução do resumo, lembrete diário de sessões, atalhos do ícone, bloco das Configurações Rápidas, tela de jogos repetidos e os widgets Sortear, Quero jogar e Resumo
+- "Importar do PC" agora fica dentro de Ajustes > Backup
+
 ## 1.3.379 (14/12/2026)
 - Coleção junto dos outros filtros
 
