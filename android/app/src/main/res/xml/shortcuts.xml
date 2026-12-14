@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="log_session"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_session"
+        android:shortcutShortLabel="@string/shortcut_log_session"
+        android:shortcutLongLabel="@string/shortcut_log_session_long">
+        <intent
+            android:action="com.gamesbacklog.app.LOG_SESSION"
+            android:targetPackage="com.gamesbacklog.app"
+            android:targetClass="com.gamesbacklog.app.MainActivity" />
+    </shortcut>
+</shortcuts>
