@@ -228,8 +228,23 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, in
     }
 }
 
+/** Consoles up to the 6th generation (and old computers/arcade), matched by IGDB platform name. */
+private val RETRO_PLATFORM_HINTS = listOf(
+    "nintendo entertainment system", "famicom", "super nintendo", "nintendo 64", "gamecube", "game boy", "virtual boy",
+    "sega", "mega drive", "genesis", "master system", "game gear", "dreamcast", "saturn", "atari", "neo geo",
+    "turbografx", "pc engine", "3do", "colecovision", "intellivision", "msx", "commodore", "amiga", "zx spectrum",
+    "amstrad", "arcade", "dos", "playstation 2", "wonderswan", "odyssey",
+)
+
+private fun isRetroPlatform(name: String): Boolean {
+    val n = name.lowercase().trim()
+    return n == "playstation" || n == "xbox" || RETRO_PLATFORM_HINTS.any { it in n }
+}
+
 fun guessPlatform(result: GameResult): String {
-    val names = result.platforms.joinToString(" ").lowercase()
+    // Only old hardware (no modern re-release) -> Retro.
+    if (result.platforms.isNotEmpty() && result.platforms.all(::isRetroPlatform)) return com.gamesbacklog.core.RETRO
+    val names = result.platforms.filterNot(::isRetroPlatform).joinToString(" ").lowercase()
     return when {
         "pc" in names || "windows" in names -> "PC"
         "playstation" in names -> "PlayStation"

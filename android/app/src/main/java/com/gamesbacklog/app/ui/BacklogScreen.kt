@@ -170,7 +170,7 @@ private fun PlayingCard(game: Game, onClick: () -> Unit) {
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().height(6.dp).background(colors.border))
+        PlatformBorder(game.platform, colors, colored = true)
     }
 }
 
@@ -298,7 +298,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 game.playing -> Pill("▶ Jogando", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.padding(8.dp))
             }
         }
-        Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).cassetteMotif(usesRetroLook(game.platform), colors.border, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
                 fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
@@ -315,6 +315,6 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(6.dp).background(colors.border))
+        PlatformBorder(game.platform, colors, colored)
     }
 }

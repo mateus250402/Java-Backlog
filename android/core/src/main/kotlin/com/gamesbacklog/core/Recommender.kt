@@ -110,19 +110,24 @@ object Recommender {
         fun weights(field: (Game) -> String?): Map<String, Double> {
             val acc = LinkedHashMap<String, DoubleArray>()
             for (game in games.filter { !it.wishlist }) {
+                // Finished without a score (forgotten): counts as volume only, never as a neutral vote that
+                // would drag a loved genre's average down.
                 val signal = when {
                     !game.played -> INTEREST
                     game.score > 0 -> game.score - baseline
-                    else -> 0.0
+                    else -> null
                 }
                 for (tag in tags(field(game))) {
-                    val entry = acc.getOrPut(tag) { DoubleArray(2) }
-                    entry[0] += signal
-                    entry[1] += 1.0
+                    val entry = acc.getOrPut(tag) { DoubleArray(3) }
+                    if (signal != null) {
+                        entry[0] += signal
+                        entry[1] += 1.0
+                    }
+                    entry[2] += 1.0
                 }
             }
             return acc.filterKeys { !it.equals("action", ignoreCase = true) }
-                .mapValues { (_, v) -> v[0] / (v[1] + SHRINK) + VOLUME * ln(1 + v[1]) }
+                .mapValues { (_, v) -> v[0] / (v[1] + SHRINK) + VOLUME * ln(1 + v[2]) }
         }
         return TasteProfile(weights { it.genres }, weights { it.themes })
     }

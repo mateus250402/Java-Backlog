@@ -70,6 +70,7 @@ fun platformAccent(platform: String) = when (platform) {
     "PlayStation" -> ColorProvider(day = Color(0xFF0050D9), night = Color(0xFF4C86FF))
     "Nintendo" -> ColorProvider(day = Color(0xFFE60012), night = Color(0xFFF0545B))
     "Xbox" -> ColorProvider(day = Color(0xFF107C10), night = Color(0xFF3FB25A))
+    "Retro" -> ColorProvider(day = Color(0xFFD9822B), night = Color(0xFFF2A541))
     else -> ColorProvider(day = Color(0xFF6B7280), night = Color(0xFF9AA0AE))
 }
 

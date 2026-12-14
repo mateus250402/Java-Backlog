@@ -163,5 +163,48 @@ private fun DrawScope.drawMotif(t: SpecialTheme, seed: Long) {
                 drawLine(t.background.copy(alpha = 0.9f), Offset(center.x - r, y), Offset(center.x + r, y), u * (0.2f + i * 0.08f))
             }
         }
+        // Circuit-board traces ending in pads.
+        SpecialTheme.PLATFORM_PC -> {
+            val c = t.secondary.copy(alpha = 0.4f)
+            repeat(3) { i ->
+                val y = h * (0.25f + i * 0.25f)
+                val bend = w * (0.66f + rnd.nextFloat() * 0.12f)
+                val path = Path().apply { moveTo(w, y); lineTo(bend + u, y); lineTo(bend, y + u * (if (i % 2 == 0) 1f else -1f)) }
+                drawPath(path, c, style = Stroke(u * 0.2f))
+                drawCircle(c, u * 0.35f, Offset(bend, y + u * (if (i % 2 == 0) 1f else -1f)))
+            }
+        }
+        // Soft concentric ripples.
+        SpecialTheme.PLATFORM_PLAYSTATION -> {
+            val center = Offset(w * 0.92f, h * 0.5f)
+            repeat(4) { i ->
+                drawCircle((if (i % 2 == 0) t.primary else t.secondary).copy(alpha = 0.35f - i * 0.06f), u * (1.5f + i * 1.6f), center, style = Stroke(u * 0.2f))
+            }
+        }
+        // Speed streaks with a green glow.
+        SpecialTheme.PLATFORM_XBOX -> {
+            val center = Offset(w * 0.9f, h * 0.5f)
+            drawCircle(Brush.radialGradient(listOf(t.primary.copy(alpha = 0.3f), Color.Transparent), center, u * 4f), u * 4f, center)
+            repeat(4) { i ->
+                val y = h * (0.2f + i * 0.2f)
+                drawLine(t.secondary.copy(alpha = 0.35f), Offset(w * (0.6f + rnd.nextFloat() * 0.15f), y), Offset(w, y), u * 0.18f, StrokeCap.Round)
+            }
+        }
+        // Bouncy dots.
+        SpecialTheme.PLATFORM_NINTENDO -> repeat(5) {
+            val c = listOf(t.primary, t.secondary, t.tertiary)[it % 3].copy(alpha = 0.35f)
+            drawCircle(c, u * (0.5f + rnd.nextFloat() * 0.7f), Offset(w * (0.6f + rnd.nextFloat() * 0.37f), h * (0.15f + rnd.nextFloat() * 0.7f)))
+        }
+        // CRT scanlines and a cassette label stripe.
+        SpecialTheme.PLATFORM_RETRO -> {
+            var y = 0f
+            while (y < h) {
+                drawLine(t.primary.copy(alpha = 0.07f), Offset(w * 0.5f, y), Offset(w, y), u * 0.12f)
+                y += u * 0.5f
+            }
+            listOf(t.primary, t.secondary, t.tertiary).forEachIndexed { i, c ->
+                drawLine(c.copy(alpha = 0.4f), Offset(w * 0.62f, h * 0.7f + i * u * 0.5f), Offset(w, h * 0.7f + i * u * 0.5f), u * 0.35f)
+            }
+        }
     }
 }

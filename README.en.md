@@ -82,14 +82,14 @@ Requires Android 8.0 or newer.
 
 | | |
 |---|---|
-| **Backlog** | Cards colored by platform (PlayStation, Xbox, Nintendo, PC), unplayed games shown in grayscale. Search as you type, filters and sorting. |
+| **Backlog** | Cards colored by platform (PlayStation, Xbox, Nintendo, PC and Retro, the latter with a cassette look), unplayed games shown in grayscale. Search as you type, filters and sorting. |
 | **Status** | Want to play, Playing, Finished and Platinum, with finish date and hours played. |
 | **Simple or detailed score** | A single 0 to 10 score, or six weighted criteria with a performance penalty. [See how it works](#how-scoring-works). |
 | **IGDB search** | Cover, genres, release date, critic score, user score and summary. |
 | **For you** | Three tabs: Trending, For you (based on your taste) and Acclaimed. |
 | **Random pick** | A wheel that picks a game from your queue when you can't decide. |
 | **Tournament** | Knockout bracket between games in your queue. The winner is what you play next. |
-| **Stats** | Summary, games by platform, score distribution, games finished per year and favorite genres. |
+| **Stats** | Summary, games by platform, score distribution and favorite genres. |
 | **Themes** | Light, dark and 13 special themes inspired by Game of the Year winners. |
 | **Backup** | Export and restore your whole backlog as a `.json` file. |
 | **Compare with a friend** | Open someone else's backup and see your affinity, games in common and what only each of you has. |
@@ -121,7 +121,7 @@ Everything is stored on the phone. The only external connection is the IGDB API,
 
 ## GOTY themes
 
-Each theme changes colors, font and icons, and adds effects to the cards.
+Each theme changes colors, font and icons, and adds effects to the cards. Besides the GOTY themes there is one theme per platform: PC, PlayStation, Xbox, Nintendo and Retro (colors and style only, no logos).
 
 <p align="center">
   <img src="screenshots/android/temas-especiais.jpg" alt="Picking a special theme" width="250">

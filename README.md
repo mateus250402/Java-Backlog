@@ -80,14 +80,14 @@ Requer Android 8.0 ou superior.
 
 | | |
 |---|---|
-| **Backlog** | Cards coloridos por plataforma (PlayStation, Xbox, Nintendo, PC), com jogos ainda não jogados em tons de cinza. Busca enquanto digita, filtros e ordenação. |
+| **Backlog** | Cards coloridos por plataforma (PlayStation, Xbox, Nintendo, PC e Retro, este com visual de fita cassete), com jogos ainda não jogados em tons de cinza. Busca enquanto digita, filtros e ordenação. |
 | **Status** | Quero jogar, Jogando, Finalizado e Platinado, com data de término e horas jogadas. |
 | **Nota simples ou detalhada** | Uma nota de 0 a 10, ou seis critérios com pesos e penalidade de desempenho. [Veja como funciona](#como-funciona-a-nota). |
 | **Busca na IGDB** | Capa, gêneros, data de lançamento, nota da crítica, nota do público e sinopse. |
 | **Para você** | Três abas: Em alta, Para você (baseada no seu gosto) e Aclamados. |
 | **Sorteio** | Roleta que escolhe um jogo da fila quando você não consegue decidir. |
 | **Torneio** | Chave mata-mata entre os jogos da fila. O vencedor é o próximo a jogar. |
-| **Estatísticas** | Resumo, jogos por plataforma, distribuição das notas, terminados por ano e gêneros favoritos. |
+| **Estatísticas** | Resumo, jogos por plataforma, distribuição das notas e gêneros favoritos. |
 | **Temas** | Claro, escuro e 13 temas especiais inspirados nos vencedores de Jogo do Ano. |
 | **Backup** | Exporte e restaure todo o backlog em um arquivo `.json`. |
 | **Comparar com um amigo** | Abra o backup de outra pessoa e veja a afinidade, os jogos em comum e o que só cada um tem. |
@@ -119,7 +119,7 @@ Tudo fica salvo no próprio celular. A única conexão externa é a API da IGDB,
 
 ## Temas GOTY
 
-Cada tema muda cores, fonte, ícones e adiciona efeitos aos cards.
+Cada tema muda cores, fonte, ícones e adiciona efeitos aos cards. Além dos temas GOTY, há um tema para cada plataforma: PC, PlayStation, Xbox, Nintendo e Retro (apenas cores e estilo, sem logos).
 
 <p align="center">
   <img src="screenshots/android/temas-especiais.jpg" alt="Escolha do tema especial" width="250">

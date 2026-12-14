@@ -44,7 +44,7 @@ fun SpecialThemeSection() {
     val themedCards by repo.themedCards.collectAsState(initial = false)
 
     Text(
-        "Paletas inspiradas nos vencedores de Jogo do Ano do The Game Awards. Substituem o tema claro/escuro enquanto estiverem ativas.",
+        "Temas das plataformas e paletas inspiradas nos vencedores de Jogo do Ano do The Game Awards. Substituem o tema claro/escuro enquanto estiverem ativos.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 8.dp),
@@ -53,7 +53,7 @@ fun SpecialThemeSection() {
         headlineContent = { Text("Cards com as cores do tema") },
         supportingContent = {
             Text(
-                if (current == null) "Escolha um tema especial para usar." else "Ligado: todos os cards na cor marcante do jogo. Desligado: cor da plataforma.",
+                if (current == null) "Escolha um tema especial para usar." else "Ligado: todos os cards na cor marcante do tema. Desligado: cor da plataforma.",
             )
         },
         trailingContent = {
@@ -81,19 +81,42 @@ fun SpecialThemeSection() {
             selected = current == null,
             modifier = Modifier.weight(1f),
         ) { scope.launch { repo.setSpecialTheme("") } }
-        SpecialTheme.entries.reversed().forEach { theme ->
+        Spacer(Modifier.weight(1f))
+    }
+    ThemeGroupTitle("Plataformas")
+    ThemeGrid(SpecialTheme.entries.filter { it.isPlatform }, current) { scope.launch { repo.setSpecialTheme(it.name) } }
+    ThemeGroupTitle("Jogo do Ano")
+    ThemeGrid(SpecialTheme.entries.filter { !it.isPlatform }.reversed(), current) { scope.launch { repo.setSpecialTheme(it.name) } }
+}
+
+@Composable
+private fun ThemeGroupTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun ThemeGrid(themes: List<SpecialTheme>, current: SpecialTheme?, onSelect: (SpecialTheme) -> Unit) {
+    FlowRow(
+        maxItemsInEachRow = 2,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        themes.forEach { theme ->
             ThemeTile(
-                title = "GOTY ${theme.year}",
+                title = theme.label,
                 font = theme.fontFamily,
                 icon = theme.icon,
-                subtitle = theme.game,
+                subtitle = if (theme.isPlatform) theme.mood else theme.game,
                 background = theme.background,
                 dots = listOf(theme.primary, theme.secondary, theme.tertiary),
                 dark = theme.dark,
                 selected = current == theme,
                 modifier = Modifier.weight(1f),
-            ) { scope.launch { repo.setSpecialTheme(theme.name) } }
+            ) { onSelect(theme) }
         }
+        // Keeps the last tile half-width when the count is odd.
+        if (themes.size % 2 == 1) Spacer(Modifier.weight(1f))
     }
 }
 
