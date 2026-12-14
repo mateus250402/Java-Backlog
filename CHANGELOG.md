@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.321 (14/12/2026)
+- Aguardados: atalho fixo na barra do backlog
+
 ## 1.3.318 (14/12/2026)
 - Coleções personalizadas
 
