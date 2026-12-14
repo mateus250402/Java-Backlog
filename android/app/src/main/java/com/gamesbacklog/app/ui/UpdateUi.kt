@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,6 +37,18 @@ import com.gamesbacklog.app.LocalUpdater
 import com.gamesbacklog.app.data.UpdateState
 import java.io.File
 
+@Composable
+private fun NotesList(notes: List<String>, modifier: Modifier = Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        notes.forEach { note ->
+            Row {
+                Text("•  ", color = MaterialTheme.colorScheme.primary)
+                Text(note, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 /** Global dialog: shows when a newer release exists and walks through download and install. */
 @Composable
 fun UpdateDialog() {
@@ -40,6 +56,18 @@ fun UpdateDialog() {
     val context = LocalContext.current
     val state by updater.state.collectAsState()
     val dismissed by updater.dismissed.collectAsState()
+    val whatsNew by updater.whatsNew.collectAsState()
+
+    whatsNew?.let { notes ->
+        AlertDialog(
+            onDismissRequest = { updater.dismissWhatsNew() },
+            icon = { Icon(Icons.Rounded.NewReleases, null) },
+            title = { Text("Novidades da versão ${updater.currentVersionName}") },
+            text = { NotesList(notes, Modifier.heightIn(max = 360.dp)) },
+            confirmButton = { Button(onClick = { updater.dismissWhatsNew() }) { Text("Entendi") } },
+        )
+        return
+    }
     var awaitingPermission by remember { mutableStateOf<File?>(null) }
 
     // Back from "Permitir desta fonte": continue straight to the installer.
@@ -69,6 +97,10 @@ fun UpdateDialog() {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Versão ${release.versionName} (você tem ${updater.currentVersionName}). Seus jogos e ajustes continuam.")
+                if (release.notes.isNotEmpty()) {
+                    Text("O que muda", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                    NotesList(release.notes, Modifier.heightIn(max = 240.dp))
+                }
                 when (val s = state) {
                     is UpdateState.Downloading -> {
                         val p = s.progress
