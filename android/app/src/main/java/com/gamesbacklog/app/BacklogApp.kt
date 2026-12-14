@@ -40,6 +40,11 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
                 runCatching { Widgets.refreshAll(this@BacklogApp) }
             }
         }
+        // Time to beat and release date for games added before they existed (or while offline).
+        appScope.launch {
+            kotlinx.coroutines.delay(4_000)
+            runCatching { repository.backfillIgdb() }
+        }
     }
 
     // Covers live in filesDir so they survive cache clears and work offline.

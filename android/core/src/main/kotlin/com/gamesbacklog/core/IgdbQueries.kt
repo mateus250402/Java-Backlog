@@ -81,6 +81,24 @@ object IgdbQueries {
     fun multi(queries: List<Pair<String, String>>): String =
         queries.joinToString("\n") { (name, query) -> "query games \"$name\" { $query };" }
 
+    /** Like [multi], for queries on any endpoint (games, game_time_to_beats...). */
+    fun multiOn(queries: List<NamedQuery>): String =
+        queries.joinToString("\n") { q -> "query ${q.endpoint} \"${q.name}\" { ${q.query} };" }
+
+    /** Time to beat of these games (endpoint game_time_to_beats). */
+    fun timeToBeat(ids: Collection<Long>): String =
+        "fields game_id, hastily, normally, completely, count; where game_id = (${ids.joinToString(",")}); limit 500;"
+
+    fun parseTimeToBeat(body: String): Map<Long, TimeToBeat> =
+        (runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray)?.let { parseTimeToBeat(it) }.orEmpty()
+
+    internal fun parseTimeToBeat(root: JsonArray): Map<Long, TimeToBeat> = root.mapNotNull { node ->
+        val obj = node as? JsonObject ?: return@mapNotNull null
+        val id = obj["game_id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+        fun hours(key: String) = obj[key]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }?.let { it / 3600.0 }
+        id to TimeToBeat(hours("hastily"), hours("normally"), hours("completely"), obj["count"]?.jsonPrimitive?.intOrNull ?: 0)
+    }.toMap()
+
     /** Parses a [multi] response into name → result array. */
     fun parseMulti(body: String): MultiResult = MultiResult(parseMultiRaw(body))
 
@@ -191,9 +209,20 @@ object IgdbQueries {
     const val RETRO_LAST_YEAR = 2006
 }
 
+/** One named query of a multiquery request. */
+data class NamedQuery(val name: String, val query: String, val endpoint: String = "games")
+
+/** IGDB time to beat, in hours (null when nobody reported it). */
+data class TimeToBeat(val hastily: Double?, val normally: Double?, val completely: Double?, val count: Int = 0) {
+    /** Main story at a normal pace; falls back to the rushed time, then the 100% time. */
+    val main: Double? get() = normally ?: hastily ?: completely
+}
+
 /** A parsed multiquery response; keeps the JSON types inside core. */
 class MultiResult internal constructor(private val results: Map<String, JsonArray>) {
     fun games(name: String): List<GameResult> = results[name]?.let { IgdbQueries.parse(it) }.orEmpty()
+
+    fun timeToBeat(name: String): Map<Long, TimeToBeat> = results[name]?.let { IgdbQueries.parseTimeToBeat(it) }.orEmpty()
 
     /** For a [IgdbQueries.similarOf] query: (favorite name, its similar games). */
     fun similar(name: String): List<Pair<String, List<GameResult>>> =

@@ -51,9 +51,8 @@ class AddGameViewModel(private val repo: BacklogRepository) : ViewModel() {
 
     val state = MutableStateFlow(SearchUiState())
 
-    val ownedTitles: StateFlow<Set<String>> = repo.games
-        .map { list -> list.map { it.title.lowercase() }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val owned: StateFlow<List<Game>> = repo.games
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var searchJob: kotlinx.coroutines.Job? = null
 
@@ -204,6 +203,7 @@ class ConfigViewModel(private val repo: BacklogRepository) : ViewModel() {
         viewModelScope.launch {
             val result = runCatching { repo.saveCredentials(IgdbCredentials(clientId, clientSecret)) }
             state.value = ConfigUiState(error = result.exceptionOrNull()?.message, success = result.isSuccess)
+            if (result.isSuccess) runCatching { repo.backfillIgdb() }
         }
     }
 }

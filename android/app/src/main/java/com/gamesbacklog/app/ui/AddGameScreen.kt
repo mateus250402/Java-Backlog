@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Button
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
+import com.gamesbacklog.core.Duplicates
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameResult
 import kotlinx.coroutines.launch
@@ -77,16 +79,24 @@ fun AddGameScreen(
     onBack: () -> Unit,
     onOpenBacklog: () -> Unit,
     onOpenConfig: () -> Unit,
+    onOpenGame: (Long) -> Unit,
 ) {
     val repo = LocalRepository.current
     val vm: AddGameViewModel = viewModel(key = "add-$initialName") { AddGameViewModel(repo) }
     val state by vm.state.collectAsState()
-    val owned by vm.ownedTitles.collectAsState()
+    val owned by vm.owned.collectAsState()
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var confirming by remember { mutableStateOf<Game?>(null) }
     var confirmingInfo by remember { mutableStateOf<GameResult?>(null) }
+    // Game about to be added that is already in the backlog: asks before adding it again.
+    var duplicate by remember { mutableStateOf<Pair<Game, Game>?>(null) }
+    fun startAdding(game: Game, info: GameResult?) {
+        val existing = Duplicates.find(owned, game.title, game.coverUrl, info?.id)
+        confirmingInfo = info
+        if (existing != null) duplicate = game to existing else confirming = game
+    }
 
     LaunchedEffect(initialName) {
         if (initialName.isNotBlank() && state.results == null) vm.search(initialName)
@@ -138,7 +148,7 @@ fun AddGameScreen(
                     )
                 }
                 if (state.query.isNotBlank() && (results?.isEmpty() == true || state.error != null)) {
-                    TextButton(onClick = { confirmingInfo = null; confirming = Game(title = state.query.trim()) }) {
+                    TextButton(onClick = { startAdding(Game(title = state.query.trim()), null) }) {
                         Text("Adicionar \"${state.query.trim()}\" sem capa")
                     }
                 }
@@ -148,12 +158,20 @@ fun AddGameScreen(
             }
         }
         itemsIndexed(state.results.orEmpty(), key = { index, r -> "$index-${r.name}" }) { _, result ->
-            val alreadyOwned = result.name.lowercase() in owned
+            val alreadyOwned = remember(result, owned) { Duplicates.find(owned, result.name, result.coverUrl, result.id) != null }
             ResultCard(result, alreadyOwned) {
-                confirmingInfo = result
-                confirming = Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result))
+                startAdding(Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result)), result)
             }
         }
+    }
+
+    duplicate?.let { (game, existing) ->
+        DuplicateDialog(
+            existing = existing,
+            onOpen = { duplicate = null; onOpenGame(existing.id) },
+            onAddAnyway = { duplicate = null; confirming = game },
+            onDismiss = { duplicate = null },
+        )
     }
 
     confirming?.let { game ->
@@ -253,4 +271,30 @@ fun guessPlatform(result: GameResult): String {
         "xbox" in names -> "Xbox"
         else -> "PC"
     }
+}
+
+/** Warns that the game is already in the backlog, with the existing entry's platform and status. */
+@Composable
+fun DuplicateDialog(existing: Game, onOpen: () -> Unit, onAddAnyway: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.ContentCopy, null) },
+        title = { Text("Já está no backlog") },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(existing.coverUrl, Modifier.width(56.dp).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(existing.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        existing.platform + " · " + com.gamesbacklog.core.GameFilter.statusLabel(existing),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onOpen) { Text("Ver jogo") } },
+        dismissButton = { TextButton(onClick = onAddAnyway) { Text("Adicionar mesmo assim") } },
+    )
 }

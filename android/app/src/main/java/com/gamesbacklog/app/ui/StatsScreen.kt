@@ -62,6 +62,24 @@ fun StatsScreen() {
                 BigNumber("${s.platinumed}", "platinas", Modifier.weight(1f), small = true)
             }
         }
+        if (s.queueTime.total > 0) {
+            SectionCard("Tempo para zerar a fila") {
+                val q = s.queueTime
+                if (q.withData == 0) {
+                    Hint("Ainda sem estimativas. Com a API do IGDB configurada, o app busca o tempo médio de cada jogo sozinho.")
+                } else {
+                    Row(Modifier.fillMaxWidth()) {
+                        BigNumber(formatScore(Math.round(q.hours).toDouble()), "horas", Modifier.weight(1f))
+                        BigNumber(formatScore(Math.round(q.hours / 2).toDouble()), "dias a 2 h/dia", Modifier.weight(1f))
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    Hint(
+                        "Soma do tempo médio da história principal (IGDB) de ${q.withData} de ${q.total} jogo(s) da fila, " +
+                            "descontando as horas que você já jogou.",
+                    )
+                }
+            }
+        }
         if (s.byPlatform.isNotEmpty()) {
             SectionCard("Jogos por plataforma") {
                 val colors = s.byPlatform.associate { it.label to platformColors(it.label, played = true, platinumed = false).border }
