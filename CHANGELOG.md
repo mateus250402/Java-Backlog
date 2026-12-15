@@ -4,6 +4,13 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.398 (15/12/2026)
+- "Backlog" agora se chama "Meus jogos"
+- Novo filtro "Franquia": os jogos são agrupados sozinhos por série (God of War, Dark Souls...)
+- Jogos com o mesmo nome (como God of War de 2005 e de 2018) agora são tratados como jogos diferentes em todo o app
+- Restaurar backup não descarta mais um deles, e coleções e sessões voltam para o jogo certo
+- Comparar com amigo, indicações e links de jogo abrem o God of War certo
+
 ## 1.3.391 (14/12/2026)
 - Ao trocar de aba nas Recomendações, a lista volta para o topo.
 
