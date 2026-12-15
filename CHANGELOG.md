@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.404 (15/12/2026)
+- Os filtros de Coleção e Franquia mostram só os 5 primeiros, com um botão "Ver mais" para o resto
+
 ## 1.3.401 (15/12/2026)
 - Franquias que se repetiam viram uma só (Mario e Mario Bros., Marvel e Spider-Man)
 - O filtro de franquias mostra só as que têm 3 jogos ou mais, das maiores para as menores
