@@ -170,7 +170,7 @@ interface GameDao {
 
 @Database(
     entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class, CollectionEntity::class, CollectionGameEntity::class],
-    version = 7,
+    version = 8,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
@@ -180,7 +180,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE, MIGRATION_FRANCHISE_NAMES)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -220,6 +220,13 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_FRANCHISE = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN franchise TEXT")
+            }
+        }
+
+        /** Franchise now keeps every IGDB name of the game: looked up again in the background. */
+        private val MIGRATION_FRANCHISE_NAMES = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET franchise = NULL")
             }
         }
 
