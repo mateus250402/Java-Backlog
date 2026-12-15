@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.407 (15/12/2026)
+- A franquia FIFA agora inclui os EA Sports FC
+
 ## 1.3.404 (15/12/2026)
 - Os filtros de Coleção e Franquia mostram só os 5 primeiros, com um botão "Ver mais" para o resto
 
