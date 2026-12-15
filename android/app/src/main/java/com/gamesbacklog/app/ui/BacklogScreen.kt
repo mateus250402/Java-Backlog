@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -332,7 +334,7 @@ private fun Filters(
                     }
                 }
                 FilterGroup("Coleção") {
-                    collections.forEach { c ->
+                    ShortList(collections, isSelected = { it.id == filter.collection }) { c ->
                         ToggleChip(c.name, filter.collection == c.id) { update { it.copy(collection = if (it.collection == c.id) null else c.id) } }
                     }
                     AssistChip(
@@ -343,7 +345,7 @@ private fun Filters(
                 }
                 if (franchises.isNotEmpty()) {
                     FilterGroup("Franquia") {
-                        franchises.forEach { fr ->
+                        ShortList(franchises, isSelected = { it.name == filter.franchise }) { fr ->
                             ToggleChip("${fr.name} · ${fr.gameIds.size}", filter.franchise == fr.name) {
                                 update { it.copy(franchise = if (it.franchise == fr.name) null else fr.name) }
                             }
@@ -355,6 +357,29 @@ private fun Filters(
         }
     }
 }
+
+/** First [SHORT_LIST] items (plus the selected one), then a "Ver mais" chip that shows the rest. */
+@Composable
+private fun <T> ShortList(items: List<T>, isSelected: (T) -> Boolean, chip: @Composable (T) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val shown = if (expanded || items.size <= SHORT_LIST) items
+    else items.filterIndexed { i, item -> i < SHORT_LIST || isSelected(item) }
+    shown.forEach { chip(it) }
+    if (items.size > SHORT_LIST) {
+        AssistChip(
+            onClick = { expanded = !expanded },
+            label = { Text(if (expanded) "Ver menos" else "Ver mais (${items.size - shown.size})") },
+            leadingIcon = {
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
+                    Modifier.size(FilterChipDefaults.IconSize),
+                )
+            },
+        )
+    }
+}
+
+private const val SHORT_LIST = 5
 
 @Composable
 private fun FilterGroup(title: String, content: @Composable () -> Unit) {
