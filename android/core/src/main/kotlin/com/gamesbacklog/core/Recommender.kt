@@ -198,8 +198,17 @@ object Recommender {
         val ignored = ignoredTitles.map { key(it) }.toSet()
         val novelty = HashMap<String, Novelty>()
         fun noveltyOf(g: GameResult) = novelty.getOrPut(g.name) { index.novelty(g.name) }
+        val ownedIds = owned.mapNotNull(GameIdentity::igdbId).toSet()
+        val ownedByKey = owned.groupBy { GameIdentity.key(it.title) }
+        // Owning God of War (2005) must not hide God of War (2018): same name, another IGDB id or year.
+        fun sameNameOtherGame(g: GameResult): Boolean {
+            val id = g.id ?: return false
+            val same = ownedByKey[GameIdentity.key(g.name)] ?: return false
+            return same.none { GameIdentity.compatible(GameRef(g.name, id, g.year), GameIdentity.ref(it)) }
+        }
         val visible = { g: GameResult ->
-            key(g.name) !in ignored && !isSecondary(g.name) && !isEdition(g.name) && noveltyOf(g) != Novelty.Owned && !isAndroidOnly(g)
+            key(g.name) !in ignored && !isSecondary(g.name) && !isEdition(g.name) && !isAndroidOnly(g) &&
+                (g.id == null || g.id !in ownedIds) && (noveltyOf(g) != Novelty.Owned || sameNameOtherGame(g))
         }
 
         val recentSet = recentlyShown.map { it.lowercase() }.toSet()

@@ -1,17 +1,28 @@
 package com.gamesbacklog.core
 
-/** Finds a game that is already in the backlog: same IGDB id, same cover or same title (case, accents and symbols ignored). */
+/**
+ * Finds a game that is already in the backlog: same IGDB id, same cover or same title (case, accents and
+ * symbols ignored). Same title with another IGDB id or release year is another game (God of War 2005 vs 2018).
+ */
 object Duplicates {
 
     fun titleKey(title: String): String = ShareLink.titleKey(title)
 
-    fun find(games: List<Game>, title: String, coverUrl: String? = null, igdbId: Long? = null, ignoreId: Long? = null): Game? {
+    fun find(
+        games: List<Game>,
+        title: String,
+        coverUrl: String? = null,
+        igdbId: Long? = null,
+        ignoreId: Long? = null,
+        year: Int? = null,
+    ): Game? {
         val key = titleKey(title)
         val cover = IgdbQueries.coverKey(coverUrl)
+        val ref = GameRef(title, igdbId?.takeIf { it > 0 }, year)
         val candidates = games.filter { it.id != ignoreId }
-        return candidates.firstOrNull { igdbId != null && igdbId > 0 && it.igdbId == igdbId }
+        return candidates.firstOrNull { ref.igdbId != null && it.igdbId == ref.igdbId }
             ?: candidates.firstOrNull { cover != null && IgdbQueries.coverKey(it.coverUrl) == cover }
-            ?: candidates.firstOrNull { key.isNotEmpty() && titleKey(it.title) == key }
+            ?: candidates.firstOrNull { key.isNotEmpty() && titleKey(it.title) == key && GameIdentity.compatible(ref, GameIdentity.ref(it)) }
     }
 
     /** Groups of two or more games that look like the same entry. */
@@ -30,7 +41,14 @@ object Duplicates {
                 if (j != i) parent[root(i)] = root(j)
             }
         }
-        join { g -> titleKey(g.title).takeIf { it.isNotEmpty() } }
+        // Same title joins only entries that may be the same game (no conflicting IGDB id or year).
+        games.indices.groupBy { titleKey(games[it].title) }.filterKeys { it.isNotEmpty() }.values.forEach { same ->
+            for (a in same.indices) for (b in a + 1 until same.size) {
+                val i = same[a]
+                val j = same[b]
+                if (GameIdentity.compatible(GameIdentity.ref(games[i]), GameIdentity.ref(games[j]))) parent[root(j)] = root(i)
+            }
+        }
         join { g -> IgdbQueries.coverKey(g.coverUrl) }
         join { g -> g.igdbId?.takeIf { it > 0 }?.toString() }
         return games.indices.groupBy(::root).values.filter { it.size > 1 }.map { idx -> idx.map { games[it] } }

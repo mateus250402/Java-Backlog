@@ -93,7 +93,7 @@ fun AddGameScreen(
     // Game about to be added that is already in the backlog: asks before adding it again.
     var duplicate by remember { mutableStateOf<Pair<Game, Game>?>(null) }
     fun startAdding(game: Game, info: GameResult?) {
-        val existing = Duplicates.find(owned, game.title, game.coverUrl, info?.id)
+        val existing = Duplicates.find(owned, game.title, game.coverUrl, info?.id, year = info?.year)
         confirmingInfo = info
         if (existing != null) duplicate = game to existing else confirming = game
     }
@@ -158,9 +158,9 @@ fun AddGameScreen(
             }
         }
         itemsIndexed(state.results.orEmpty(), key = { index, r -> "$index-${r.name}" }) { _, result ->
-            val alreadyOwned = remember(result, owned) { Duplicates.find(owned, result.name, result.coverUrl, result.id) != null }
+            val alreadyOwned = remember(result, owned) { Duplicates.find(owned, result.name, result.coverUrl, result.id, year = result.year) != null }
             ResultCard(result, alreadyOwned) {
-                startAdding(Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result)), result)
+                startAdding(Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result), igdbId = result.id), result)
             }
         }
     }

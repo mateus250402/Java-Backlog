@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.FriendPick
 import com.gamesbacklog.core.Game
-import com.gamesbacklog.core.ShareLink
+import com.gamesbacklog.core.GameIdentity
 import kotlinx.coroutines.launch
 
 /**
@@ -48,7 +49,7 @@ fun FriendPicksScreen(onOpenGame: (Long) -> Unit, onOpenShared: (FriendPick) -> 
     val picks by repo.friendPicks.collectAsState(initial = null)
     val games by repo.games.collectAsState(initial = emptyList())
     val list = picks ?: return Loading()
-    val owned = games.associateBy { ShareLink.titleKey(it.title) }
+    val owned = remember(games) { GameIdentity.Index(games) }
 
     if (list.isEmpty()) {
         EmptyState(
@@ -65,13 +66,13 @@ fun FriendPicksScreen(onOpenGame: (Long) -> Unit, onOpenShared: (FriendPick) -> 
         modifier = Modifier.fillMaxSize(),
     ) {
         items(list, key = { "${it.at}-${it.title}-${it.from}" }) { pick ->
-            val game = owned[ShareLink.titleKey(pick.title)]
+            val game = owned.find(pick.ref).firstOrNull()
             PickRow(
                 pick = pick,
                 game = game,
                 onClick = { if (game != null) onOpenGame(game.id) else onOpenShared(pick) },
                 onAdd = {
-                    scope.launch { repo.add(Game(title = pick.title, coverUrl = pick.coverUrl)) }
+                    scope.launch { repo.add(Game(title = pick.title, coverUrl = pick.coverUrl, igdbId = pick.igdbId?.takeIf { it > 0 })) }
                 },
                 onRemove = { scope.launch { repo.removeFriendPick(pick) } },
             )

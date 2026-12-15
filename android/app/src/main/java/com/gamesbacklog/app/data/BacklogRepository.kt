@@ -8,6 +8,8 @@ import com.gamesbacklog.core.NamedQuery
 import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.CollectionRules
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameRef
+import com.gamesbacklog.core.GameIdentity
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
@@ -21,7 +23,6 @@ import com.gamesbacklog.core.Release
 import com.gamesbacklog.core.Releases
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
-import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
 import com.gamesbacklog.core.Sessions
 import java.time.LocalDate
@@ -132,10 +133,16 @@ class BacklogRepository(
         resolveTimeToBeat(info.id?.let { ttb?.get(it)?.main }, ttb != null, info.name).value?.takeIf { it > 0.0 }
     }
 
-    /** The game in this backlog with any of these titles (case, accents and symbols ignored). */
-    suspend fun findByTitle(vararg titles: String?): Game? = withContext(Dispatchers.IO) {
-        val keys = titles.filterNotNull().map(ShareLink::titleKey).filter { it.isNotEmpty() }.toSet()
-        if (keys.isEmpty()) null else dao.all().firstOrNull { ShareLink.titleKey(it.title) in keys }?.toGame()
+    /**
+     * The game in this backlog with this IGDB id, else with any of these titles (case, accents and symbols
+     * ignored) and no other IGDB id: a link to God of War (2018) must not open God of War (2005).
+     */
+    suspend fun findOwned(igdbId: Long?, vararg titles: String?): Game? = withContext(Dispatchers.IO) {
+        val index = GameIdentity.Index(dao.all().map { it.toGame() })
+        val id = igdbId?.takeIf { it > 0 }
+        val refs = titles.filterNotNull().filter { it.isNotBlank() }.map { GameRef(it, id) }
+            .ifEmpty { listOfNotNull(id?.let { GameRef("", it) }) }
+        refs.firstNotNullOfOrNull { index.find(it).firstOrNull() }
     }
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
@@ -313,8 +320,8 @@ class BacklogRepository(
 
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
         val games = dao.all().map { it.toGame() }
-        val titles = games.associate { it.id to it.title }
-        val sessions = sessionDao.all().mapNotNull { s -> titles[s.gameId]?.let { BackupSession(it, s.day, s.minutes) } }
+        val byId = games.associateBy { it.id }
+        val sessions = sessionDao.all().mapNotNull { s -> byId[s.gameId]?.let { BackupSession.of(it, s.toSession()) } }
         Backup.encode(
             Backup(
                 exportedAt = System.currentTimeMillis(),

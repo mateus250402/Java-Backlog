@@ -32,7 +32,8 @@ class CollectionsTest {
     @Test
     fun backupRoundTripByTitle() {
         val exported = CollectionRules.toBackup(listOf(ps2), games)
-        assertEquals(listOf(BackupCollection("Clássicos do PS2", listOf("Halo", "Pokémon Red"))), exported)
+        assertEquals(listOf("Clássicos do PS2" to listOf("Halo", "Pokémon Red")), exported.map { it.name to it.games })
+        assertEquals(listOf("Halo", "Pokémon Red"), exported.single().items.map { it.title })
         val text = Backup.encode(Backup(games = games, collections = exported))
         assertEquals(exported, Backup.decode(text).collections)
         // Old backups have no collections.
