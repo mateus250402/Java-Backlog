@@ -38,7 +38,7 @@ fun GameDataSection() {
     }
     val total = list.size
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("$total jogos no backlog", style = MaterialTheme.typography.titleSmall)
+        Text("$total jogos na sua lista", style = MaterialTheme.typography.titleSmall)
         CountLine("Com tempo para zerar", counts.withTime, total)
         CountLine("Sem tempo conhecido (nem IGDB, nem HowLongToBeat)", counts.noTime, total)
         CountLine("Identificados no IGDB (necessário para Aguardados)", counts.onIgdb, total)

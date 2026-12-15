@@ -28,6 +28,8 @@ data class BacklogFilter(
     val wishlist: Boolean = false,
     /** Id of the collection to show, or null for all games. */
     val collection: Long? = null,
+    /** Name of the franchise to show, or null for all games. */
+    val franchise: String? = null,
     val length: GameLength? = null,
 ) {
     val isDefault: Boolean get() = copy(sort = SortOrder.RECENT, group = GroupBy.NONE) == BacklogFilter()
@@ -37,8 +39,16 @@ data class GameGroup(val title: String, val games: List<Game>)
 
 object GameFilter {
 
-    fun apply(games: List<Game>, filter: BacklogFilter, collections: List<GameCollection> = emptyList()): List<Game> {
+    fun apply(
+        games: List<Game>,
+        filter: BacklogFilter,
+        collections: List<GameCollection> = emptyList(),
+        franchises: List<Franchise> = emptyList(),
+    ): List<Game> {
         var result = games
+        filter.franchise?.let { name ->
+            franchises.firstOrNull { it.name == name }?.let { f -> result = result.filter { it.id in f.gameIds } }
+        }
         filter.collection?.let { id ->
             collections.firstOrNull { it.id == id }?.let { c -> result = result.filter { it.id in c.gameIds } }
         }

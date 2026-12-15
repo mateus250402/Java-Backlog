@@ -199,7 +199,7 @@ private fun IgdbSection() {
             }
         } else {
             Text(
-                "Sem as chaves você ainda usa o backlog e o sorteio. Busca e recomendações precisam da API.",
+                "Sem as chaves você ainda usa Meus jogos e o sorteio. Busca e recomendações precisam da API.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

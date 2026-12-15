@@ -10,9 +10,27 @@ data class PlaySession(
     val minutes: Int,
 )
 
-/** Session in a backup file: tied to the game by title, since ids change between devices. */
+/**
+ * Session in a backup file, since ids change between devices: tied to the game by IGDB id and year when known
+ * (same-titled games, like God of War 2005 and 2018), else by title (older backups).
+ */
 @Serializable
-data class BackupSession(val title: String, val day: Long, val minutes: Int)
+data class BackupSession(
+    val title: String,
+    val day: Long,
+    val minutes: Int,
+    val igdbId: Long? = null,
+    val year: Int? = null,
+) {
+    val ref: GameRef get() = GameRef(title, igdbId?.takeIf { it > 0 }, year)
+
+    companion object {
+        fun of(game: Game, session: PlaySession): BackupSession {
+            val ref = GameIdentity.ref(game)
+            return BackupSession(ref.title, session.day, session.minutes, ref.igdbId, ref.year)
+        }
+    }
+}
 
 data class ActivitySummary(
     /** Minutes played per day, keyed by epoch day. */
@@ -104,12 +122,12 @@ object Sessions {
         }
     }
 
-    /** Sessions from a backup matched to this backlog's games by title; skips ones already stored. */
+    /** Sessions from a backup matched to this backlog's games (IGDB id, else title and year); skips ones already stored. */
     fun restore(backup: List<BackupSession>, games: List<Game>, existing: List<PlaySession>): List<PlaySession> {
-        val byTitle = games.associateBy { ShareLink.titleKey(it.title) }
+        val index = GameIdentity.Index(games)
         val seen = existing.map { Triple(it.gameId, it.day, it.minutes) }.toMutableSet()
         return backup.mapNotNull { s ->
-            val game = byTitle[ShareLink.titleKey(s.title)] ?: return@mapNotNull null
+            val game = index.find(s.ref).firstOrNull() ?: return@mapNotNull null
             if (!seen.add(Triple(game.id, s.day, s.minutes))) return@mapNotNull null
             PlaySession(gameId = game.id, day = s.day, minutes = s.minutes)
         }

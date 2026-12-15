@@ -87,7 +87,7 @@ fun BackupSection(onCompare: () -> Unit) {
     }
     TextButton(onClick = onCompare, modifier = Modifier.padding(top = 4.dp)) {
         Icon(Icons.Rounded.CompareArrows, null)
-        Text("  Comparar com o backlog de um amigo")
+        Text("  Comparar com os jogos de um amigo")
     }
     AutoBackupSection()
 }

@@ -111,7 +111,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     // "+ Quero jogar": adds right away with the guessed platform; the snackbar offers undo.
     fun quickAddNow(game: GameResult) {
         val platform = guessPlatform(game)
-        vm.quickAdd(com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = platform)) { id ->
+        vm.quickAdd(com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = platform, igdbId = game.id)) { id ->
             scope.launch {
                 if (id == null) {
                     vm.undoQuickAdd(null)
@@ -218,7 +218,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             RecommendationCard(
                 game,
                 onAdd = { onAdd(game.name) },
-                onOpenSheet = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game)) },
+                onOpenSheet = { quickInfo = game; quickAdd = com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game), igdbId = game.id) },
                 onQuickAdd = { quickAddNow(game) },
                 onIgnore = { ignore(game) },
             )
@@ -233,7 +233,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             onDismiss = { quickAdd = null },
             onConfirm = { final ->
                 quickAdd = null
-                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog") } }
+                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado aos seus jogos") } }
             },
         )
     }

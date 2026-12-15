@@ -7,7 +7,10 @@ import com.gamesbacklog.core.NO_RELEASE_DATE
 import com.gamesbacklog.core.NamedQuery
 import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.CollectionRules
+import com.gamesbacklog.core.Franchises
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameRef
+import com.gamesbacklog.core.GameIdentity
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameResult
 import com.gamesbacklog.core.IgdbClient
@@ -21,7 +24,6 @@ import com.gamesbacklog.core.Release
 import com.gamesbacklog.core.Releases
 import com.gamesbacklog.core.RecommendationSources
 import com.gamesbacklog.core.Recommender
-import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
 import com.gamesbacklog.core.Sessions
 import java.time.LocalDate
@@ -132,10 +134,16 @@ class BacklogRepository(
         resolveTimeToBeat(info.id?.let { ttb?.get(it)?.main }, ttb != null, info.name).value?.takeIf { it > 0.0 }
     }
 
-    /** The game in this backlog with any of these titles (case, accents and symbols ignored). */
-    suspend fun findByTitle(vararg titles: String?): Game? = withContext(Dispatchers.IO) {
-        val keys = titles.filterNotNull().map(ShareLink::titleKey).filter { it.isNotEmpty() }.toSet()
-        if (keys.isEmpty()) null else dao.all().firstOrNull { ShareLink.titleKey(it.title) in keys }?.toGame()
+    /**
+     * The game in this backlog with this IGDB id, else with any of these titles (case, accents and symbols
+     * ignored) and no other IGDB id: a link to God of War (2018) must not open God of War (2005).
+     */
+    suspend fun findOwned(igdbId: Long?, vararg titles: String?): Game? = withContext(Dispatchers.IO) {
+        val index = GameIdentity.Index(dao.all().map { it.toGame() })
+        val id = igdbId?.takeIf { it > 0 }
+        val refs = titles.filterNotNull().filter { it.isNotBlank() }.map { GameRef(it, id) }
+            .ifEmpty { listOfNotNull(id?.let { GameRef("", it) }) }
+        refs.firstNotNullOfOrNull { index.find(it).firstOrNull() }
     }
 
     suspend fun add(game: Game) = withContext(Dispatchers.IO) {
@@ -151,6 +159,11 @@ class BacklogRepository(
             igdbId = id ?: if (lookup.isSuccess) 0L else null,
             timeToBeat = resolveTimeToBeat(id?.let { igdbTtb?.get(it)?.main }, igdbTtb != null, match?.name ?: game.title).value,
             releaseDate = match?.let { it.releaseDate ?: NO_RELEASE_DATE },
+            franchise = when {
+                id != null -> runCatching { Franchises.parse(igdb().raw(Franchises.query(listOf(id))))[id] }.getOrNull()
+                lookup.isSuccess -> ""
+                else -> null
+            },
         )
         dao.insert(GameEntity.from(enriched))
     }
@@ -279,6 +292,7 @@ class BacklogRepository(
                     igdbError = igdbError, hltbError = hltbError,
                 )
             }
+            if (client != null) runCatching { syncFranchises(client) }.onFailure { fail(it, "IGDB franquias") }
             if (client != null && igdbErrors == 0) settings.setIgdbRematchDone()
             if (hltbErrors == 0 && !hltbLimited) settings.setHltbPassDone()
             syncState.value = SyncState(
@@ -290,6 +304,21 @@ class BacklogRepository(
             found
         } finally {
             syncMutex.unlock()
+        }
+    }
+
+    /**
+     * Franchise of games matched on IGDB but not looked up yet: one request per 500 games.
+     * Games IGDB doesn't know get "" and fall back to their title in [Franchises.group].
+     */
+    private suspend fun syncFranchises(client: IgdbClient) {
+        val pending = dao.all().filter { it.franchise == null && it.igdbId != null }
+        pending.filter { it.igdbId == 0L }.forEach { dao.setFranchise(it.id, "") }
+        val byIgdb = pending.filter { (it.igdbId ?: 0) > 0 }.groupBy { it.igdbId!! }
+        for (chunk in byIgdb.keys.chunked(500)) {
+            delay(260)
+            val found = Franchises.parse(client.raw(Franchises.query(chunk)))
+            for (id in chunk) byIgdb.getValue(id).forEach { dao.setFranchise(it.id, found[id] ?: "") }
         }
     }
 
@@ -313,8 +342,8 @@ class BacklogRepository(
 
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
         val games = dao.all().map { it.toGame() }
-        val titles = games.associate { it.id to it.title }
-        val sessions = sessionDao.all().mapNotNull { s -> titles[s.gameId]?.let { BackupSession(it, s.day, s.minutes) } }
+        val byId = games.associateBy { it.id }
+        val sessions = sessionDao.all().mapNotNull { s -> byId[s.gameId]?.let { BackupSession.of(it, s.toSession()) } }
         Backup.encode(
             Backup(
                 exportedAt = System.currentTimeMillis(),

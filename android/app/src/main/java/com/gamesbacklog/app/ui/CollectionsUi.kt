@@ -120,7 +120,7 @@ fun CollectionBar(
             onDismissRequest = { deleting = null },
             icon = { Icon(Icons.Rounded.DeleteOutline, null) },
             title = { Text("Excluir coleção?") },
-            text = { Text("\"${c.name}\" deixa de existir. Os jogos continuam no seu backlog.") },
+            text = { Text("\"${c.name}\" deixa de existir. Os jogos continuam em Meus jogos.") },
             confirmButton = {
                 TextButton(onClick = { deleting = null; onDelete(c.id) }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
             },
@@ -216,7 +216,7 @@ fun CollectionGamesDialog(collection: GameCollection, allGames: List<Game>, onDi
                     TextField(
                         value = search,
                         onValueChange = { search = it },
-                        placeholder = { Text("Pesquisar no backlog") },
+                        placeholder = { Text("Pesquisar nos meus jogos") },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         trailingIcon = if (search.isNotEmpty()) {
                             { IconButton(onClick = { search = "" }) { Icon(Icons.Rounded.Clear, "Limpar busca") } }

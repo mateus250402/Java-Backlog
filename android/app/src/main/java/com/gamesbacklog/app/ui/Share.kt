@@ -177,7 +177,7 @@ fun SharedGameScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Ainda não está no seu backlog.",
+                    "Ainda não está nos seus jogos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -198,12 +198,12 @@ fun SharedGameScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = {
-                            adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC")
+                            adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC", igdbId = info?.id)
                         },
                         modifier = Modifier.weight(1f).height(52.dp),
                     ) {
                         Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                        Text("  Adicionar ao backlog")
+                        Text("  Adicionar aos meus jogos")
                     }
                     ShareIconButton(name, info?.id ?: shared.igdbId, info?.coverUrl, filled = true)
                 }

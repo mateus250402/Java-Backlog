@@ -144,7 +144,7 @@ suspend fun shareBacklog(context: Context, repo: BacklogRepository) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(send, "Compartilhar meu backlog"))
+    context.startActivity(Intent.createChooser(send, "Compartilhar meus jogos"))
 }
 
 private fun qrBitmap(text: String): android.graphics.Bitmap {
@@ -170,7 +170,7 @@ fun QrDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
-        title = { Text("Meu backlog") },
+        title = { Text("Meus jogos") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 val q = qr
@@ -179,7 +179,7 @@ fun QrDialog(onDismiss: () -> Unit) {
                 } else {
                     Image(
                         q.first.asImageBitmap(),
-                        "QR code do backlog",
+                        "QR code dos meus jogos",
                         filterQuality = FilterQuality.None,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp),
                     )
@@ -232,9 +232,9 @@ fun ShareBacklogCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showQr by remember { mutableStateOf(false) }
-    SectionCard("Enviar o meu backlog", modifier) {
+    SectionCard("Enviar os meus jogos", modifier) {
         Text(
-            "Seu amigo recebe um link com o resumo do seu backlog e vê o que vocês têm em comum. Não precisa de conta nem de servidor.",
+            "Seu amigo recebe um link com o resumo dos seus jogos e vê o que vocês têm em comum. Não precisa de conta nem de servidor.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp),

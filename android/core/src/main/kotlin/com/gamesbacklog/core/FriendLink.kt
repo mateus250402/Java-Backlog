@@ -16,7 +16,8 @@ data class FriendBacklog(
 /**
  * Backlog summary inside a link, with no server: the games go deflated + base64url in the URL fragment
  * (https://…/c/#payload), so the page host never sees them. Each game keeps status, score, platform,
- * IGDB cover id and title. When the summary does not fit [maxChars], covers go first, then the least
+ * IGDB cover id, title and release year (after the title, so older app versions still read the link; the year
+ * tells same-titled games apart, like God of War 2005 and 2018). When the summary does not fit [maxChars], covers go first, then the least
  * important games (queue before finished, playing kept last).
  */
 object FriendLink {
@@ -40,7 +41,7 @@ object FriendLink {
 
     fun message(from: String, url: String): String {
         val who = from.trim().ifEmpty { "um amigo" }
-        return "Compare seu backlog com o de $who no Games Backlog:\n$url"
+        return "Compare seus jogos com os de $who no Games Backlog:\n$url"
     }
 
     /** Payload for [games], trimmed to fit [maxChars]. */
@@ -75,7 +76,9 @@ object FriendLink {
                 append('\t').append((g.score * 2).toInt().coerceIn(0, 20))
                 append('\t').append(PLATFORMS.indexOf(g.platform).let { if (it >= 0) it.toString() else clean(g.platform) })
                 append('\t').append(if (covers) IgdbQueries.coverKey(g.coverUrl).orEmpty() else "")
-                append('\t').append(clean(g.title)).append('\n')
+                append('\t').append(clean(g.title))
+                GameIdentity.year(g)?.let { append('\t').append(it) }
+                append('\n')
             }
         }
         return Base64.getUrlEncoder().withoutPadding().encodeToString(deflate(text.toByteArray()))
@@ -87,7 +90,7 @@ object FriendLink {
         val text = inflate(bytes).toString(Charsets.UTF_8)
         val lines = text.split('\n')
         val header = lines.first().split('\t')
-        require(header.size >= 3 && header[0] == MAGIC) { "Esse link não é de um backlog do Games Backlog." }
+        require(header.size >= 3 && header[0] == MAGIC) { "Esse link não é de uma lista do Games Backlog." }
         val games = lines.drop(1).mapNotNull { line ->
             val f = line.split('\t')
             if (f.size < 5 || f[4].isBlank()) return@mapNotNull null
@@ -101,6 +104,8 @@ object FriendLink {
                 played = status.startsWith('F'),
                 playing = status.startsWith('J'),
                 platinumed = 'P' in status,
+                // Links carry only the year; Jan 1st keeps GameIdentity.year() right.
+                releaseDate = f.getOrNull(5)?.toIntOrNull()?.takeIf { it in 1950..2100 }?.let(GameIdentity::yearStart),
             )
         }
         return FriendBacklog(header[2], games, header[1].toIntOrNull()?.coerceAtLeast(games.size) ?: games.size)

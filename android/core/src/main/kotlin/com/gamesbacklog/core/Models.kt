@@ -27,6 +27,8 @@ data class Game(
     val timeToBeat: Double? = null,
     /** IGDB first release date, epoch seconds; [NO_RELEASE_DATE] = IGDB has no date. */
     val releaseDate: Long? = null,
+    /** IGDB franchise (or series) name; "" = IGDB has none; null = not looked up yet. */
+    val franchise: String? = null,
 ) {
     /** In the "to play" queue: not finished, not just wished for. */
     val inQueue: Boolean get() = !played

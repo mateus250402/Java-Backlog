@@ -93,7 +93,7 @@ fun AddGameScreen(
     // Game about to be added that is already in the backlog: asks before adding it again.
     var duplicate by remember { mutableStateOf<Pair<Game, Game>?>(null) }
     fun startAdding(game: Game, info: GameResult?) {
-        val existing = Duplicates.find(owned, game.title, game.coverUrl, info?.id)
+        val existing = Duplicates.find(owned, game.title, game.coverUrl, info?.id, year = info?.year)
         confirmingInfo = info
         if (existing != null) duplicate = game to existing else confirming = game
     }
@@ -158,9 +158,9 @@ fun AddGameScreen(
             }
         }
         itemsIndexed(state.results.orEmpty(), key = { index, r -> "$index-${r.name}" }) { _, result ->
-            val alreadyOwned = remember(result, owned) { Duplicates.find(owned, result.name, result.coverUrl, result.id) != null }
+            val alreadyOwned = remember(result, owned) { Duplicates.find(owned, result.name, result.coverUrl, result.id, year = result.year) != null }
             ResultCard(result, alreadyOwned) {
-                startAdding(Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result)), result)
+                startAdding(Game(title = result.name, coverUrl = result.coverUrl, platform = guessPlatform(result), igdbId = result.id), result)
             }
         }
     }
@@ -184,7 +184,7 @@ fun AddGameScreen(
                 vm.add(final) {
                     if (fromRecommendation) onBack()
                     scope.launch {
-                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog", "Ver backlog", duration = androidx.compose.material3.SnackbarDuration.Long)
+                        val r = snackbar.showSnackbar("\"${final.title}\" adicionado aos seus jogos", "Ver meus jogos", duration = androidx.compose.material3.SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) onOpenBacklog()
                     }
                 }
@@ -204,7 +204,7 @@ private fun ResultCard(result: GameResult, alreadyOwned: Boolean, onClick: () ->
         Box {
             Cover(result.coverUrl, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             if (alreadyOwned) {
-                Pill("No backlog", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(8.dp))
+                Pill("Já adicionado", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(8.dp))
             }
         }
         Column(Modifier.padding(12.dp)) {
@@ -237,7 +237,7 @@ fun AddSheet(initial: Game, onDismiss: () -> Unit, onConfirm: (Game) -> Unit, in
                 Cover(initial.coverUrl, Modifier.width(72.dp).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small))
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text("Adicionar ao backlog", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Adicionar aos meus jogos", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(initial.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -286,7 +286,7 @@ fun DuplicateDialog(existing: Game, onOpen: () -> Unit, onAddAnyway: () -> Unit,
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.ContentCopy, null) },
-        title = { Text("Já está no backlog") },
+        title = { Text("Já está nos seus jogos") },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Cover(existing.coverUrl, Modifier.width(56.dp).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small))

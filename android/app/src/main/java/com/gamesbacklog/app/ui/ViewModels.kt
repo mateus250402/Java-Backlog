@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.IgdbCredentials
 import com.gamesbacklog.core.BacklogFilter
+import com.gamesbacklog.core.Franchise
+import com.gamesbacklog.core.Franchises
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameFilter
@@ -33,7 +35,12 @@ class BacklogViewModel(private val repo: BacklogRepository) : ViewModel() {
     val collections: StateFlow<List<GameCollection>> = repo.collections
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val games: StateFlow<List<Game>?> = combine(repo.games, filter, repo.collections) { games, f, c -> GameFilter.apply(games, f, c) }
+    /** Automatic franchises (IGDB, title as fallback) with at least two games. */
+    val franchises: StateFlow<List<Franchise>> = repo.games.map(Franchises::group)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val games: StateFlow<List<Game>?> = combine(repo.games, filter, repo.collections) { games, f, c ->
+        GameFilter.apply(games, f, c, if (f.franchise != null) Franchises.group(games) else emptyList())
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun updateFilter(transform: (BacklogFilter) -> BacklogFilter) = filter.update(transform)
@@ -343,7 +350,7 @@ class SharedGameViewModel(
 
     fun load() = viewModelScope.launch {
         state.value = SharedState.Loading
-        repo.findByTitle(shared.name)?.let {
+        repo.findOwned(shared.igdbId, shared.name)?.let {
             record(it.title, it.coverUrl, shared.igdbId)
             state.value = SharedState.Owned(it.id)
             return@launch
@@ -352,7 +359,7 @@ class SharedGameViewModel(
         val info = result.getOrNull()
         record(info?.name ?: shared.name, info?.coverUrl, info?.id ?: shared.igdbId)
         // The friend's IGDB name may differ a bit from the one in the link (accents, subtitles).
-        repo.findByTitle(info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
+        repo.findOwned(info?.id ?: shared.igdbId, info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
         state.value = SharedState.NotOwned(info, result.exceptionOrNull()?.message)
         if (info != null) {
             val ttb = runCatching { repo.timeToBeatOf(info) }.getOrNull()
