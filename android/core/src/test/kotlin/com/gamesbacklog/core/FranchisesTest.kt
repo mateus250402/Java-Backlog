@@ -72,6 +72,16 @@ class FranchisesTest {
     }
 
     @Test
+    fun eaSportsFcJoinsFifa() {
+        val games = listOf(
+            g(1, "FIFA 23", "FIFA"),
+            g(2, "EA Sports FC 24", "EA Sports FC"),
+            g(3, "EA SPORTS FC™ 25"),
+        )
+        assertEquals(listOf(Franchise("FIFA", setOf(1L, 2L, 3L))), Franchises.group(games))
+    }
+
+    @Test
     fun filterByFranchise() {
         val games = listOf(g(1, "Dark Souls"), g(2, "Dark Souls II"), g(3, "Dark Souls III"), g(4, "Celeste"))
         val fr = Franchises.group(games)

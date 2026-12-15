@@ -91,13 +91,21 @@ object Franchises {
             display.putIfAbsent(key, titleBase(g.title))
         }
         return groups.filter { it.value.size >= MIN_GAMES }
-            .map { (k, list) -> Franchise(display.getValue(k), list.map { it.id }.toSet()) }
+            .map { (k, list) -> Franchise(DISPLAY[k] ?: display.getValue(k), list.map { it.id }.toSet()) }
             .sortedWith(compareByDescending<Franchise> { it.gameIds.size }.thenBy { key(it.name).removePrefix("the ") })
     }
 
     /** Case, accents and symbols ignored. */
-    fun key(name: String): String =
-        FormatUtil.removeAccents(name).lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+    fun key(name: String): String {
+        val k = FormatUtil.removeAccents(name).lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        return ALIASES[k] ?: k
+    }
+
+    /** Series that changed name and stay one franchise (FIFA became EA Sports FC in 2023). */
+    private val ALIASES = mapOf("ea sports fc" to "fifa", "ea fc" to "fifa")
+
+    /** Name shown for a franchise that joins several names. */
+    private val DISPLAY = mapOf("fifa" to "FIFA")
 
     /** [titleBase] as a [key]. */
     fun titleKey(title: String): String = key(titleBase(title))
