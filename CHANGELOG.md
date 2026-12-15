@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.401 (15/12/2026)
+- Franquias que se repetiam viram uma só (Mario e Mario Bros., Marvel e Spider-Man)
+- O filtro de franquias mostra só as que têm 3 jogos ou mais, das maiores para as menores
+
 ## 1.3.398 (15/12/2026)
 - "Backlog" agora se chama "Meus jogos"
 - Novo filtro "Franquia": os jogos são agrupados sozinhos por série (God of War, Dark Souls...)
