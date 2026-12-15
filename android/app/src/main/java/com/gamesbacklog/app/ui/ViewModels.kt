@@ -350,7 +350,7 @@ class SharedGameViewModel(
 
     fun load() = viewModelScope.launch {
         state.value = SharedState.Loading
-        repo.findByTitle(shared.name)?.let {
+        repo.findOwned(shared.igdbId, shared.name)?.let {
             record(it.title, it.coverUrl, shared.igdbId)
             state.value = SharedState.Owned(it.id)
             return@launch
@@ -359,7 +359,7 @@ class SharedGameViewModel(
         val info = result.getOrNull()
         record(info?.name ?: shared.name, info?.coverUrl, info?.id ?: shared.igdbId)
         // The friend's IGDB name may differ a bit from the one in the link (accents, subtitles).
-        repo.findByTitle(info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
+        repo.findOwned(info?.id ?: shared.igdbId, info?.name)?.let { state.value = SharedState.Owned(it.id); return@launch }
         state.value = SharedState.NotOwned(info, result.exceptionOrNull()?.message)
         if (info != null) {
             val ttb = runCatching { repo.timeToBeatOf(info) }.getOrNull()

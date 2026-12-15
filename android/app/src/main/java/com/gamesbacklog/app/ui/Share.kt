@@ -198,7 +198,7 @@ fun SharedGameScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = {
-                            adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC")
+                            adding = Game(title = name, coverUrl = info?.coverUrl, platform = info?.let(::guessPlatform) ?: "PC", igdbId = info?.id)
                         },
                         modifier = Modifier.weight(1f).height(52.dp),
                     ) {

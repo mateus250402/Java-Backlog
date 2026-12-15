@@ -6,16 +6,21 @@ data class ImportPlan(val toAdd: List<Game>, val duplicates: Int)
 
 object ImportMerge {
 
+    /** Games of [incoming] not in [existing]; same-titled games with another IGDB id or release year are kept apart. */
     fun plan(existing: List<Game>, incoming: List<Game>): ImportPlan {
-        val seen = existing.map { key(it.title) }.toMutableSet()
+        val seen = GameIdentity.Index(existing)
         val toAdd = mutableListOf<Game>()
         var duplicates = 0
         for (game in incoming) {
             if (game.title.isBlank()) continue
-            if (seen.add(key(game.title))) toAdd += game.copy(id = 0, title = game.title.trim()) else duplicates++
+            val clean = game.copy(id = 0, title = game.title.trim())
+            if (seen.find(clean).isEmpty()) {
+                toAdd += clean
+                seen.add(clean)
+            } else {
+                duplicates++
+            }
         }
         return ImportPlan(toAdd, duplicates)
     }
-
-    private fun key(title: String) = title.trim().lowercase()
 }

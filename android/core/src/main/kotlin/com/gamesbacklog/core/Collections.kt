@@ -9,12 +9,18 @@ data class GameCollection(
     val gameIds: Set<Long> = emptySet(),
 )
 
-/** A collection in a backup: games by title, since ids differ between devices. */
+/**
+ * A collection in a backup, since ids differ between devices. [items] tells same-titled games apart
+ * (IGDB id, year); [games] keeps the titles, for backups made before [items] existed and older app versions.
+ */
 @Serializable
 data class BackupCollection(
     val name: String,
     val games: List<String> = emptyList(),
-)
+    val items: List<GameRef> = emptyList(),
+) {
+    val refs: List<GameRef> get() = items.ifEmpty { games.map { GameRef(it) } }
+}
 
 object CollectionRules {
     const val MAX_NAME = 40
@@ -33,21 +39,25 @@ object CollectionRules {
     fun key(name: String) = name.trim().lowercase()
 
     fun toBackup(collections: List<GameCollection>, games: List<Game>): List<BackupCollection> {
-        val titles = games.associate { it.id to it.title }
-        return collections.map { c -> BackupCollection(c.name, c.gameIds.mapNotNull(titles::get).sorted()) }
+        val byId = games.associateBy { it.id }
+        return collections.map { c ->
+            val refs = c.gameIds.mapNotNull(byId::get).map(GameIdentity::ref).sortedWith(compareBy({ it.title }, { it.year ?: 0 }))
+            BackupCollection(c.name, refs.map { it.title }, refs)
+        }
     }
 
     /**
-     * Ids of [games] for each backup collection, matched by title (case, accents and symbols ignored).
+     * Ids of [games] for each backup collection, matched by IGDB id, else title (case, accents and symbols ignored)
+     * and release year.
      * Collections with the same name as an existing one are merged into it.
      */
     fun restorePlan(backup: List<BackupCollection>, games: List<Game>): List<Pair<String, Set<Long>>> {
-        val byTitle = games.groupBy { ShareLink.titleKey(it.title) }
+        val index = GameIdentity.Index(games)
         return backup
             .filter { it.name.isNotBlank() }
             .groupBy { key(it.name) }
             .map { (_, same) ->
-                val ids = same.flatMap { it.games }.flatMap { byTitle[ShareLink.titleKey(it)].orEmpty() }.map { it.id }.toSet()
+                val ids = same.flatMap { it.refs }.flatMap(index::find).map { it.id }.toSet()
                 same.first().name.trim().take(MAX_NAME) to ids
             }
     }
