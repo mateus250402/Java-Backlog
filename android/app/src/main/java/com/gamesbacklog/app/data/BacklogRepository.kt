@@ -7,6 +7,7 @@ import com.gamesbacklog.core.NO_RELEASE_DATE
 import com.gamesbacklog.core.NamedQuery
 import com.gamesbacklog.core.Comparison
 import com.gamesbacklog.core.CollectionRules
+import com.gamesbacklog.core.Franchises
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameResult
@@ -151,6 +152,11 @@ class BacklogRepository(
             igdbId = id ?: if (lookup.isSuccess) 0L else null,
             timeToBeat = resolveTimeToBeat(id?.let { igdbTtb?.get(it)?.main }, igdbTtb != null, match?.name ?: game.title).value,
             releaseDate = match?.let { it.releaseDate ?: NO_RELEASE_DATE },
+            franchise = when {
+                id != null -> runCatching { Franchises.parse(igdb().raw(Franchises.query(listOf(id))))[id] }.getOrNull()
+                lookup.isSuccess -> ""
+                else -> null
+            },
         )
         dao.insert(GameEntity.from(enriched))
     }
@@ -279,6 +285,7 @@ class BacklogRepository(
                     igdbError = igdbError, hltbError = hltbError,
                 )
             }
+            if (client != null) runCatching { syncFranchises(client) }.onFailure { fail(it, "IGDB franquias") }
             if (client != null && igdbErrors == 0) settings.setIgdbRematchDone()
             if (hltbErrors == 0 && !hltbLimited) settings.setHltbPassDone()
             syncState.value = SyncState(
@@ -290,6 +297,21 @@ class BacklogRepository(
             found
         } finally {
             syncMutex.unlock()
+        }
+    }
+
+    /**
+     * Franchise of games matched on IGDB but not looked up yet: one request per 500 games.
+     * Games IGDB doesn't know get "" and fall back to their title in [Franchises.group].
+     */
+    private suspend fun syncFranchises(client: IgdbClient) {
+        val pending = dao.all().filter { it.franchise == null && it.igdbId != null }
+        pending.filter { it.igdbId == 0L }.forEach { dao.setFranchise(it.id, "") }
+        val byIgdb = pending.filter { (it.igdbId ?: 0) > 0 }.groupBy { it.igdbId!! }
+        for (chunk in byIgdb.keys.chunked(500)) {
+            delay(260)
+            val found = Franchises.parse(client.raw(Franchises.query(chunk)))
+            for (id in chunk) byIgdb.getValue(id).forEach { dao.setFranchise(it.id, found[id] ?: "") }
         }
     }
 

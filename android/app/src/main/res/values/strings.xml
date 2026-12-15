@@ -3,5 +3,5 @@
     <string name="widget_name">Jogando agora</string>
     <string name="widget_description">Uma linha com o jogo que você está jogando e um botão para iniciar ou parar o cronômetro da sessão. Aumente a altura para ver a capa.</string>
     <string name="release_widget_name">Próximo lançamento</string>
-    <string name="release_widget_description">O próximo jogo aguardado do backlog e quanto falta para ele lançar.</string>
+    <string name="release_widget_description">O seu próximo jogo aguardado e quanto falta para ele lançar.</string>
 </resources>

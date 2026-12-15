@@ -134,7 +134,7 @@ class ReleaseTracker(private val context: Context) {
             if (manager.getNotificationChannel(CHANNEL) != null) return
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Lançamentos", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Aviso no dia em que um jogo aguardado do backlog lança"
+                    description = "Aviso no dia em que um jogo seu aguardado lança"
                 },
             )
         }

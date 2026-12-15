@@ -233,7 +233,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             onDismiss = { quickAdd = null },
             onConfirm = { final ->
                 quickAdd = null
-                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado ao backlog") } }
+                vm.add(final) { scope.launch { snackbar.showSnackbar("\"${final.title}\" adicionado aos seus jogos") } }
             },
         )
     }

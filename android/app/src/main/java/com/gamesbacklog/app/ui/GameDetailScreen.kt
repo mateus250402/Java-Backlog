@@ -246,7 +246,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, null) },
             title = { Text("Excluir jogo?") },
-            text = { Text("\"${stored?.title ?: game.title}\" sai do seu backlog. Você pode desfazer logo em seguida.") },
+            text = { Text("\"${stored?.title ?: game.title}\" sai dos seus jogos. Você pode desfazer logo em seguida.") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; stored?.let(onDelete) }) {
                     Text("Excluir", color = MaterialTheme.colorScheme.error)

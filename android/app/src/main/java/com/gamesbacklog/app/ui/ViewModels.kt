@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.IgdbCredentials
 import com.gamesbacklog.core.BacklogFilter
+import com.gamesbacklog.core.Franchise
+import com.gamesbacklog.core.Franchises
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.GameCollection
 import com.gamesbacklog.core.GameFilter
@@ -33,7 +35,12 @@ class BacklogViewModel(private val repo: BacklogRepository) : ViewModel() {
     val collections: StateFlow<List<GameCollection>> = repo.collections
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val games: StateFlow<List<Game>?> = combine(repo.games, filter, repo.collections) { games, f, c -> GameFilter.apply(games, f, c) }
+    /** Automatic franchises (IGDB, title as fallback) with at least two games. */
+    val franchises: StateFlow<List<Franchise>> = repo.games.map(Franchises::group)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val games: StateFlow<List<Game>?> = combine(repo.games, filter, repo.collections) { games, f, c ->
+        GameFilter.apply(games, f, c, if (f.franchise != null) Franchises.group(games) else emptyList())
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun updateFilter(transform: (BacklogFilter) -> BacklogFilter) = filter.update(transform)

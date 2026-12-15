@@ -267,7 +267,7 @@ object Recommender {
 
             val bestSource = similarTo.maxByOrNull { ownedByTitle[it.lowercase()]?.score ?: 0.0 }
             val reason = when {
-                bestSource != null && ownedByTitle[bestSource.lowercase()]?.played == false -> "Parecido com $bestSource, do seu backlog"
+                bestSource != null && ownedByTitle[bestSource.lowercase()]?.played == false -> "Parecido com $bestSource, dos seus jogos"
                 bestSource != null -> "Porque você curtiu $bestSource"
                 series != null && seriesAdj >= 0 -> if (series.sequel) "Continuação de ${series.of}" else "Da mesma série de ${series.of}"
                 isGem -> "Joia escondida: nota ${game.totalRating?.toInt() ?: "alta"}, pouca gente jogou"

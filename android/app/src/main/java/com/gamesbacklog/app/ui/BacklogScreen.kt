@@ -99,6 +99,7 @@ fun BacklogScreen(
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
     val collections by vm.collections.collectAsState()
+    val franchises by vm.franchises.collectAsState()
     var pickingFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.gamesbacklog.core.GameCollection?>(null) }
     var creatingCollection by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val selectedCollection = collections.firstOrNull { it.id == filter.collection }
@@ -134,7 +135,7 @@ fun BacklogScreen(
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
-                Filters(filter, collections, vm::updateFilter, onNewCollection = { creatingCollection = true })
+                Filters(filter, collections, franchises, vm::updateFilter, onNewCollection = { creatingCollection = true })
             }
             if (selectedCollection != null || creatingCollection) item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
                 CollectionBar(
@@ -155,7 +156,7 @@ fun BacklogScreen(
         when {
             games == null -> item(span = { GridItemSpan(maxLineSpan) }) { Loading(Modifier.fillMaxWidth().height(240.dp)) }
             all.isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.Rounded.SportsEsports, "Seu backlog está vazio", "Busque um jogo ou traga sua lista da versão de PC.") {
+                EmptyState(Icons.Rounded.SportsEsports, "Você ainda não tem jogos", "Busque um jogo ou traga sua lista da versão de PC.") {
                     Button(onClick = { onAdd("") }) { Text("Adicionar jogo") }
                     OutlinedButton(onClick = onImport) {
                         Icon(Icons.Rounded.Download, null, Modifier.padding(end = 6.dp))
@@ -164,14 +165,14 @@ fun BacklogScreen(
                 }
             }
             list.isEmpty() && selectedCollection != null && selectedCollection.gameIds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.Rounded.SportsEsports, "Coleção vazia", "Escolha jogos do seu backlog para \"${selectedCollection.name}\".") {
+                EmptyState(Icons.Rounded.SportsEsports, "Coleção vazia", "Escolha entre os seus jogos para \"${selectedCollection.name}\".") {
                     Button(onClick = { pickingFor = selectedCollection }) { Text("Escolher jogos") }
                 }
             }
             list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     Icons.Rounded.SearchOff,
-                    if (filter.search.isNotBlank()) "\"${filter.search.trim()}\" não está no seu backlog" else "Nenhum jogo com esses filtros",
+                    if (filter.search.isNotBlank()) "\"${filter.search.trim()}\" não está nos seus jogos" else "Nenhum jogo com esses filtros",
                     if (filter.length != null && all.orEmpty().none { (it.timeToBeat ?: 0.0) > 0.0 }) {
                         "O tempo para zerar ainda não foi carregado. Veja em Ajustes > API IGDB e dados dos jogos."
                     } else null,
@@ -186,7 +187,7 @@ fun BacklogScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 OutlinedButton(onClick = { onAdd(filter.search.trim()) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Icon(Icons.Rounded.Add, null, Modifier.padding(end = 6.dp))
-                    Text("Adicionar \"${filter.search.trim()}\" ao backlog", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Adicionar \"${filter.search.trim()}\" aos meus jogos", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -242,6 +243,7 @@ private fun BacklogFilter.withStatus(s: PlayStatus?) = copy(
 private fun Filters(
     filter: BacklogFilter,
     collections: List<GameCollection>,
+    franchises: List<com.gamesbacklog.core.Franchise>,
     update: ((BacklogFilter) -> BacklogFilter) -> Unit,
     onNewCollection: () -> Unit,
 ) {
@@ -249,13 +251,13 @@ private fun Filters(
     var sortMenu by remember { mutableStateOf(false) }
     val status = filter.status()
     val collection = collections.firstOrNull { it.id == filter.collection }
-    val active = listOfNotNull(filter.platform.ifEmpty { null }, status, filter.length, collection).size
+    val active = listOfNotNull(filter.platform.ifEmpty { null }, status, filter.length, collection, filter.franchise).size
 
     Column {
         TextField(
             value = filter.search,
             onValueChange = { v -> update { it.copy(search = v) } },
-            placeholder = { Text("Pesquisar no backlog", maxLines = 1) },
+            placeholder = { Text("Pesquisar nos meus jogos", maxLines = 1) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,6 +299,7 @@ private fun Filters(
                 if (filter.platform.isNotEmpty()) ActiveFilter(filter.platform) { update { it.copy(platform = "") } }
                 filter.length?.let { ActiveFilter(it.chip) { update { f -> f.copy(length = null) } } }
                 collection?.let { ActiveFilter(it.name) { update { f -> f.copy(collection = null) } } }
+                filter.franchise?.let { ActiveFilter(it) { update { f -> f.copy(franchise = null) } } }
             }
         }
     }
@@ -337,6 +340,15 @@ private fun Filters(
                         label = { Text("Nova coleção") },
                         leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(FilterChipDefaults.IconSize)) },
                     )
+                }
+                if (franchises.isNotEmpty()) {
+                    FilterGroup("Franquia") {
+                        franchises.forEach { fr ->
+                            ToggleChip("${fr.name} · ${fr.gameIds.size}", filter.franchise == fr.name) {
+                                update { it.copy(franchise = if (it.franchise == fr.name) null else fr.name) }
+                            }
+                        }
+                    }
                 }
                 Button(onClick = { sheet = false }, modifier = Modifier.fillMaxWidth()) { Text("Ver jogos") }
             }

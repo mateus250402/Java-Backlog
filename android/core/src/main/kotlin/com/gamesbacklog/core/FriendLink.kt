@@ -40,7 +40,7 @@ object FriendLink {
 
     fun message(from: String, url: String): String {
         val who = from.trim().ifEmpty { "um amigo" }
-        return "Compare seu backlog com o de $who no Games Backlog:\n$url"
+        return "Compare seus jogos com os de $who no Games Backlog:\n$url"
     }
 
     /** Payload for [games], trimmed to fit [maxChars]. */
@@ -87,7 +87,7 @@ object FriendLink {
         val text = inflate(bytes).toString(Charsets.UTF_8)
         val lines = text.split('\n')
         val header = lines.first().split('\t')
-        require(header.size >= 3 && header[0] == MAGIC) { "Esse link não é de um backlog do Games Backlog." }
+        require(header.size >= 3 && header[0] == MAGIC) { "Esse link não é de uma lista do Games Backlog." }
         val games = lines.drop(1).mapNotNull { line ->
             val f = line.split('\t')
             if (f.size < 5 || f[4].isBlank()) return@mapNotNull null

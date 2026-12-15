@@ -141,7 +141,7 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
                 Text(title, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                 Text(
                     when {
-                        game == null -> "Toque para abrir o backlog"
+                        game == null -> "Toque para abrir seus jogos"
                         running -> "Cronômetro $since"
                         todayMinutes != null -> "Hoje: ${Sessions.formatMinutes(todayMinutes)}$extra"
                         else -> "Jogando agora$extra · ${game.platform}"

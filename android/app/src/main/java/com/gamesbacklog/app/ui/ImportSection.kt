@@ -72,7 +72,7 @@ fun ImportSection(onOpenBacklog: () -> Unit) {
                 color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold,
             )
             Row {
-                TextButton(onClick = onOpenBacklog) { Text("Ver backlog") }
+                TextButton(onClick = onOpenBacklog) { Text("Ver meus jogos") }
                 TextButton(onClick = vm::reset) { Text("Importar outro") }
             }
         }

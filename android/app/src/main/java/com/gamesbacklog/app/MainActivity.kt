@@ -124,7 +124,7 @@ private data class Tab(
 
 private val tabs = listOf(
     Tab(Routes.RECOMMEND, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "Para você", "Recomendações"),
-    Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Backlog", "Meu Backlog"),
+    Tab(Routes.BACKLOG, Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "Meus jogos", "Meus jogos"),
     Tab(Routes.TOURNAMENT, Icons.Rounded.Casino, Icons.Outlined.Casino, "O que jogar?", "O que jogar?"),
 )
 
@@ -339,11 +339,11 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     record = entry.arguments?.getBoolean("rec") ?: true,
                     onOwned = { id ->
                         openGame(id)
-                        scope.launch { snackbar.showSnackbar("Esse jogo já está no seu backlog") }
+                        scope.launch { snackbar.showSnackbar("Esse jogo já está nos seus jogos") }
                     },
                     onAdded = { id ->
                         openGame(id)
-                        scope.launch { snackbar.showSnackbar("Adicionado ao backlog") }
+                        scope.launch { snackbar.showSnackbar("Adicionado aos seus jogos") }
                     },
                     onOpenConfig = { nav.navigate(Routes.config(ConfigSection.IGDB)) { launchSingleTop = true } },
                 )
