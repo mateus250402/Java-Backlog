@@ -133,6 +133,9 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     )
     val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "Clássicos dos consoles antigos (até PS2, GameCube, Dreamcast, Xbox, GBA e DS) que combinam com seu gosto")
     var tab by rememberSaveable { mutableIntStateOf(1) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Each tab starts at the top instead of keeping the previous tab's scroll.
+    LaunchedEffect(tab) { listState.scrollToItem(0) }
 
     Column(Modifier.fillMaxSize()) {
     PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
@@ -146,6 +149,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         }
     }
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.weight(1f),
