@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.442 (16/12/2026)
+- Novo jeito de entrar na PSN: entre no site da PlayStation pelo navegador, abra a página do código e cole no app (Ajustes → APIs e contas).
+
 ## 1.3.439 (16/12/2026)
 - O login da PSN agora abre em uma tela própria, com botão de recarregar e aviso quando a página da Sony não carrega.
 - PSN fica em Ajustes → APIs e contas, junto da IGDB.
