@@ -96,6 +96,18 @@ object Psn {
         return o["friends"]?.jsonArray?.mapNotNull { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }.orEmpty()
     }
 
+    /** Account id of a public PSN ID (online id), to read that player's trophy titles. */
+    fun accountIdOf(access: String, onlineId: String): String {
+        val id = onlineId.trim()
+        if (!Regex("[A-Za-z0-9_-]{3,16}").matches(id)) throw PsnException("ID da PSN inválido: \"$id\".")
+        val o = runCatching {
+            json.parseToJsonElement(
+                request("https://us-prof.np.community.playstation.net/userProfile/v1/users/$id/profile2?fields=accountId,onlineId", access),
+            ).jsonObject
+        }.getOrElse { throw PsnException("Não achei o jogador \"$id\" na PSN.") }
+        return o["profile"]?.jsonObject?.str("accountId") ?: throw PsnException("Não achei o jogador \"$id\" na PSN.")
+    }
+
     /** Every trophy set an account has (paged by 800). A private profile throws. */
     fun titles(access: String, accountId: String = "me"): List<PsnTitle> {
         val out = ArrayList<PsnTitle>()

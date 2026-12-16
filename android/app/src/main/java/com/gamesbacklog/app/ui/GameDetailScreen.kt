@@ -68,7 +68,7 @@ import com.gamesbacklog.app.data.TROPHY_PLATFORMS
 import com.gamesbacklog.core.Game
 
 @Composable
-fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit, onOpenDiary: () -> Unit = {}, onOpenTrophies: () -> Unit = {}) {
+fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit, onOpenDiary: () -> Unit = {}, onOpenTrophies: () -> Unit = {}, onChangedChange: (Boolean) -> Unit = {}) {
     val repo = LocalRepository.current
     val vm: GameDetailViewModel = viewModel(key = "game-$id") { GameDetailViewModel(repo, id) }
     val stored by vm.game.collectAsState()
@@ -98,6 +98,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
     }
     val game = draft ?: return Loading()
     val changed = stored != null && game != stored
+    LaunchedEffect(changed) { onChangedChange(changed) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Box(Modifier.weight(1f)) {

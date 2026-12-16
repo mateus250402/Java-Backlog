@@ -36,6 +36,9 @@ class PsnStore(private val context: Context) {
     private val accessKey = stringPreferencesKey("access")
     private val accessExpKey = longPreferencesKey("access_exp")
     private val indexedAtKey = longPreferencesKey("indexed_at")
+    private val infoKey = stringPreferencesKey("index_info")
+    /** Extra public profiles ("onlineId=accountId") whose games also feed the index. */
+    private val extraKey = androidx.datastore.preferences.core.stringSetPreferencesKey("extra_profiles")
     private val lock = Mutex()
     private val indexFile get() = File(context.filesDir, "psn_titles.json")
 
@@ -45,6 +48,29 @@ class PsnStore(private val context: Context) {
 
     /** How many trophy sets the index knows, and when it was built (0 = never). */
     val indexedAt: Flow<Long> = context.psnData.data.map { it[indexedAtKey] ?: 0L }
+
+    /** What the last index read found (own games, friends, problems), shown in Ajustes. */
+    val indexInfo: Flow<String?> = context.psnData.data.map { it[infoKey] }
+
+    /** PSN IDs of the extra profiles the index also reads. */
+    val extraProfiles: Flow<List<String>> = context.psnData.data.map { p -> p[extraKey].orEmpty().map { it.substringBefore('=') }.sorted() }
+
+    /** Adds a public profile (e.g. a big trophy hunter) so games no friend played can be found. Returns the index size. */
+    suspend fun addProfile(onlineId: String): Int = withContext(Dispatchers.IO) {
+        val access = access() ?: throw com.gamesbacklog.core.PsnException("Entre na PSN primeiro.")
+        val accountId = Psn.accountIdOf(access, onlineId)
+        // Fails here, before saving, when the profile hides its trophies.
+        runCatching { Psn.titles(access, accountId) }.getOrElse {
+            throw com.gamesbacklog.core.PsnException("Os troféus de \"${onlineId.trim()}\" não são públicos.")
+        }
+        context.psnData.edit { it[extraKey] = it[extraKey].orEmpty() + "${onlineId.trim()}=$accountId" }
+        rebuildIndex()
+    }
+
+    suspend fun removeProfile(onlineId: String) = withContext(Dispatchers.IO) {
+        context.psnData.edit { p -> p[extraKey] = p[extraKey].orEmpty().filterNot { it.substringBefore('=') == onlineId }.toSet() }
+        runCatching { rebuildIndex() }
+    }
 
     /** Signs in with the NPSSO token copied from Sony's page after logging in on the browser. */
     suspend fun signInNpsso(npsso: String) = withContext(Dispatchers.IO) {
@@ -58,7 +84,7 @@ class PsnStore(private val context: Context) {
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
-        context.psnData.edit { it.clear() }
+        context.psnData.edit { p -> val extras = p[extraKey]; p.clear(); extras?.let { p[extraKey] = it } }
         indexFile.delete()
     }
 
@@ -86,12 +112,30 @@ class PsnStore(private val context: Context) {
     suspend fun rebuildIndex(): Int = withContext(Dispatchers.IO) {
         val access = access() ?: return@withContext 0
         val hits = LinkedHashMap<String, PsnHit>()
-        Psn.titles(access).forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, "me")) }
-        Psn.friends(access).forEach { friend ->
-            runCatching { Psn.titles(access, friend) }.getOrNull()?.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, friend)) }
+        val problems = ArrayList<String>()
+        // Each source on its own: a failing friends list must not hide the user's own games.
+        val own = runCatching { Psn.titles(access) }.onFailure { problems += "seus jogos: ${it.message}" }.getOrDefault(emptyList())
+        own.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, "me")) }
+        val friends = runCatching { Psn.friends(access) }.onFailure { problems += "amigos: ${it.message}" }.getOrDefault(emptyList())
+        val extras = context.psnData.data.first()[extraKey].orEmpty().map { it.substringAfter('=') }
+        var readable = 0
+        (friends + extras).distinct().forEach { other ->
+            runCatching { Psn.titles(access, other) }.getOrNull()?.let { list ->
+                readable++
+                list.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, other)) }
+            }
+        }
+        if (hits.isEmpty() && problems.isNotEmpty()) {
+            context.psnData.edit { it[infoKey] = "Falhou ao ler a PSN (${problems.joinToString("; ")})." }
+            throw com.gamesbacklog.core.PsnException("Falhou ao ler a PSN: ${problems.first()}")
         }
         writeIndex(hits.values)
-        context.psnData.edit { it[indexedAtKey] = System.currentTimeMillis() }
+        val info = "${own.size} jogos seus, ${friends.size} amigos ($readable com troféus visíveis), ${hits.size} listas no total." +
+            if (problems.isEmpty()) "" else " Problemas: ${problems.joinToString("; ")}."
+        context.psnData.edit {
+            it[indexedAtKey] = System.currentTimeMillis()
+            it[infoKey] = info
+        }
         hits.size
     }
 

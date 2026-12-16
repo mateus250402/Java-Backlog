@@ -315,11 +315,11 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(Routes.GAME, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                GameDetailScreen(
-                    id = entry.arguments?.getLong("id") ?: 0L,
+                com.gamesbacklog.app.ui.GameDetailPager(
+                    startId = entry.arguments?.getLong("id") ?: 0L,
                     onBack = { nav.popBackStack() },
-                    onOpenDiary = { nav.navigate(Routes.diary(entry.arguments?.getLong("id") ?: 0L)) { launchSingleTop = true } },
-                    onOpenTrophies = { nav.navigate(Routes.trophies(entry.arguments?.getLong("id") ?: 0L)) { launchSingleTop = true } },
+                    onOpenDiary = { nav.navigate(Routes.diary(it)) { launchSingleTop = true } },
+                    onOpenTrophies = { nav.navigate(Routes.trophies(it)) { launchSingleTop = true } },
                     onSaved = {
                         nav.popBackStack()
                         scope.launch { snackbar.showSnackbar("Alterações salvas") }

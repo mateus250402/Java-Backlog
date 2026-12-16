@@ -133,7 +133,11 @@ fun BacklogScreen(
         if (!all.isNullOrEmpty()) {
             if (playing.isNotEmpty() && filter.isDefault) {
                 item(key = "playing", span = { GridItemSpan(maxLineSpan) }) {
-                    NowPlayingSection(playing, onOpen = onOpenGame, onReorder = vm::setPlayingOrder)
+                    NowPlayingSection(
+                        playing,
+                        onOpen = { id -> GameBrowse.set(playing.map { it.id }); onOpenGame(id) },
+                        onReorder = vm::setPlayingOrder,
+                    )
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
@@ -183,7 +187,7 @@ fun BacklogScreen(
                     if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
             }
-            else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
+            else -> items(list, key = { it.id }) { game -> GameCard(game) { GameBrowse.set(list.map { it.id }); onOpenGame(game.id) } }
         }
         if (filter.search.isNotBlank() && list.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {

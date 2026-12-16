@@ -4,6 +4,17 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.454 (16/12/2026)
+- PSN: seus próprios jogos entram na busca mesmo quando a lista de amigos falha.
+- Ajustes → APIs e contas mostra quantos jogos seus e de amigos o app leu da PSN, e o erro, se houver.
+
+## 1.3.451 (16/12/2026)
+- Detalhes: deslizar entre jogos da lista
+
+## 1.3.450 (16/12/2026)
+- Na tela de troféus, botões "Trocar lista" e "Remover lista" ficam visíveis logo abaixo do progresso.
+- PSN: perfis extras para busca (Ajustes → APIs e contas). Adicione o ID da PSN de alguém com muitos jogos e troféus públicos para achar versões que nenhum amigo seu jogou, como a de PS4.
+
 ## 1.3.445 (16/12/2026)
 - Troféus vêm primeiro da PSN; Steam e outras fontes só entram quando a PSN não tem o jogo (jogos de PC continuam pela Steam).
 - Jogos que já tinham lista da Steam ou de outra fonte passam sozinhos para a lista da PSN, mantendo o que você marcou.
