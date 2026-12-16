@@ -78,7 +78,7 @@ fun NewsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val games by repo.games.collectAsState(initial = emptyList())
-    var items by remember { mutableStateOf(NewsCache.items) }
+    var feed by remember { mutableStateOf(NewsCache.items) }
     var loading by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(NewsFilter.ALL) }
     var only by remember { mutableStateOf<String?>(null) }
@@ -91,7 +91,7 @@ fun NewsScreen() {
             if (fresh.isNotEmpty() || NewsCache.items == null) {
                 NewsCache.items = fresh
                 NewsCache.at = System.currentTimeMillis()
-                items = fresh
+                feed = fresh
             }
             loading = false
         }
@@ -99,7 +99,7 @@ fun NewsScreen() {
     LaunchedEffect(Unit) { if (NewsCache.items == null || System.currentTimeMillis() - NewsCache.at > 30 * 60_000) refresh() }
 
     val keywords = remember(games) { News.keywords(games) }
-    val matched = remember(items, keywords) { items?.let { News.match(it, keywords) } }
+    val matched = remember(feed, keywords) { feed?.let { News.match(it, keywords) } }
     val shown = matched.orEmpty().filter { m ->
         (filter == NewsFilter.ALL || (filter == NewsFilter.NEWS) == (m.item.kind == NewsKind.NEWS)) &&
             (only == null || only in m.matches)
@@ -133,7 +133,7 @@ fun NewsScreen() {
             }
             shown.isEmpty() -> item {
                 Text(
-                    if (items.isNullOrEmpty()) "Não consegui baixar as notícias. Verifique sua internet e toque em atualizar."
+                    if (feed.isNullOrEmpty()) "Não consegui baixar as notícias. Verifique sua internet e toque em atualizar."
                     else "Nada recente sobre os seus jogos por aqui. As fontes mostram só as últimas publicações, então vale olhar de novo depois.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp),
