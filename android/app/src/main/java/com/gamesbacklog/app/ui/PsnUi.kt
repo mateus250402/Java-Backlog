@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.gamesbacklog.app.BacklogApp
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
+import com.gamesbacklog.core.Psn
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -52,13 +53,12 @@ fun PsnSection() {
     val indexedAt by app.psn.indexedAt.collectAsState(initial = 0L)
     var busy by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val login = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        val code = result.data?.getStringExtra(com.gamesbacklog.app.PsnLoginActivity.EXTRA_CODE) ?: return@rememberLauncherForActivityResult
+    var pasting by remember { mutableStateOf(false) }
+    fun connect(npsso: String) {
+        pasting = false
         busy = "Entrando e lendo os jogos seus e dos amigos…"
         scope.launch {
-            val r = runCatching { app.psn.signIn(code) }
+            val r = runCatching { app.psn.signInNpsso(npsso) }
             if (r.isSuccess) runCatching { app.trophies.afterPsnSignIn(repo.allGames(), repo) }
             busy = null
             snackbar.showSnackbar(if (r.isSuccess) "PSN conectada" else r.exceptionOrNull()?.message ?: "Não foi possível entrar")
@@ -72,7 +72,7 @@ fun PsnSection() {
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            "O login é o da própria Sony. O app guarda só o acesso no seu celular e nunca vê a sua senha.",
+            "Você entra no site da PlayStation pelo navegador e cola aqui um código da Sony. O app guarda só o acesso no seu celular e nunca vê a sua senha.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -82,7 +82,7 @@ fun PsnSection() {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text("  $b", style = MaterialTheme.typography.bodyMedium)
             }
-            !signedIn -> Button(onClick = { login.launch(android.content.Intent(context, com.gamesbacklog.app.PsnLoginActivity::class.java)) }, modifier = Modifier.fillMaxWidth()) {
+            !signedIn -> Button(onClick = { pasting = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Rounded.Login, null, Modifier.size(18.dp))
                 Text("  Entrar na PSN")
             }
@@ -112,4 +112,50 @@ fun PsnSection() {
             }
         }
     }
+    if (pasting) PsnCodeDialog(onDismiss = { pasting = false }, onCode = ::connect)
+}
+
+/** Three steps: sign in on the browser, open Sony's code page, paste the code here. */
+@Composable
+private fun PsnCodeDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
+    val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var text by remember { mutableStateOf("") }
+    val npsso = Psn.npssoFrom(text)
+    fun open(url: String) {
+        runCatching {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Entrar na PSN") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("1. Entre na sua conta no site da PlayStation (botão Entrar, no topo).", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { open(Psn.SIGNIN_URL) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir playstation.com") }
+                Text("2. Depois de entrar, abra a página do código e copie o texto todo.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { open(Psn.NPSSO_URL) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir página do código") }
+                Text("3. Volte aqui e cole.", style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Código (npsso)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        TextButton(onClick = { clipboard.getText()?.text?.let { text = it } }) { Text("Colar") }
+                    },
+                    isError = text.isNotBlank() && npsso == null,
+                    supportingText = {
+                        if (text.isNotBlank() && npsso == null) {
+                            Text("Não achei o código. Se aparecer \"Invalid login\", você ainda não entrou no site.")
+                        }
+                    },
+                )
+            }
+        },
+        confirmButton = { Button(onClick = { npsso?.let(onCode) }, enabled = npsso != null) { Text("Conectar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }

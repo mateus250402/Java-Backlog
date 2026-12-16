@@ -46,6 +46,12 @@ class PsnStore(private val context: Context) {
     /** How many trophy sets the index knows, and when it was built (0 = never). */
     val indexedAt: Flow<Long> = context.psnData.data.map { it[indexedAtKey] ?: 0L }
 
+    /** Signs in with the NPSSO token copied from Sony's page after logging in on the browser. */
+    suspend fun signInNpsso(npsso: String) = withContext(Dispatchers.IO) {
+        save(Psn.exchangeCode(Psn.codeFromNpsso(npsso)))
+        runCatching { rebuildIndex() }
+    }
+
     suspend fun signIn(code: String) = withContext(Dispatchers.IO) {
         save(Psn.exchangeCode(code))
         runCatching { rebuildIndex() }

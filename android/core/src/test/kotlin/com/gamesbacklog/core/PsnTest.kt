@@ -43,4 +43,13 @@ class PsnTest {
         assertEquals("Grand Theft Auto VI", Psn.bestTitle(list, "Grand Theft Auto VI: Edição Especial")?.name)
         assertEquals("com.scee.psxandroid.scecompcall://redirect/?code=v3.abc&cid=1".let { Psn.codeFrom(it) }, "v3.abc")
     }
+
+    @Test
+    fun npssoFromPastedText() {
+        val t = "a".repeat(30) + "B9".repeat(17)
+        assertEquals(t, Psn.npssoFrom("{\"npsso\":\"$t\"}"))
+        assertEquals(t, Psn.npssoFrom("  $t \n"))
+        assertNull(Psn.npssoFrom("{\"error\":\"invalid_grant\",\"error_description\":\"Invalid login\"}"))
+        assertNull(Psn.codeFrom("https://my.account.sony.com/sonyacct/signin/?a=1&error=login_required&error_code=4165"))
+    }
 }
