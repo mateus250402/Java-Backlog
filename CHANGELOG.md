@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.445 (16/12/2026)
+- Troféus vêm primeiro da PSN; Steam e outras fontes só entram quando a PSN não tem o jogo (jogos de PC continuam pela Steam).
+- Jogos que já tinham lista da Steam ou de outra fonte passam sozinhos para a lista da PSN, mantendo o que você marcou.
+- Em "Escolher", os resultados da PSN aparecem primeiro.
+
 ## 1.3.442 (16/12/2026)
 - Novo jeito de entrar na PSN: entre no site da PlayStation pelo navegador, abra a página do código e cole no app (Ajustes → APIs e contas).
 
