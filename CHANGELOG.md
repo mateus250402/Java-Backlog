@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.478 (16/12/2026)
+- Troféus ganhos online são marcados sozinhos: os da PSN pela conta conectada e as conquistas da Steam pelo seu perfil público (Ajustes → APIs e contas → Steam). Nada que você marcou à mão é desmarcado.
+- Na tela de troféus, o botão "Puxar troféus ganhos online" sincroniza na hora. A sincronização também roda ao abrir o app e em "Atualizar agora".
+
 ## 1.3.475 (16/12/2026)
 - Nota dos cards estilo Metacritic
 
