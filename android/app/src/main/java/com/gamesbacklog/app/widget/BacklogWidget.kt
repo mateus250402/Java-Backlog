@@ -46,6 +46,7 @@ import com.gamesbacklog.core.Sessions
 import com.gamesbacklog.app.data.RunningTimer
 import com.gamesbacklog.app.notify.PlayTimer
 import androidx.glance.appwidget.action.actionSendBroadcast
+import androidx.glance.appwidget.action.actionStartActivity
 
 /** "Jogando agora": one line by default; grows into a cover poster when the widget is made taller. */
 class BacklogWidget : GlanceAppWidget() {
@@ -93,7 +94,9 @@ private fun NowPlaying(games: List<Game>?, todayByGame: Map<Long, Int>, timer: R
     val todayMinutes = game?.let { todayByGame[it.id] }
     val running = timed != null
     val since = timer?.let { "desde " + java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(HOUR) }
-    val timerAction = actionSendBroadcast(PlayTimer.widgetIntent(context, game?.id, stop = running))
+    // Stop stays a silent broadcast; start opens a see-through screen that shows the "Onde parei" note, if any.
+    val timerAction = if (running) actionSendBroadcast(PlayTimer.widgetIntent(context, game?.id, stop = true))
+    else actionStartActivity(com.gamesbacklog.app.notify.SessionStartActivity.intent(context, game?.id))
 
     when {
         size.height >= BacklogWidget.POSTER.height -> Box(

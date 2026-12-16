@@ -72,6 +72,7 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
 import com.gamesbacklog.app.data.DiaryStore
 import com.gamesbacklog.app.data.GamePhoto
+import com.gamesbacklog.app.data.NoteEntity
 import com.gamesbacklog.core.Sessions
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -416,5 +417,34 @@ fun NoteDialog(gameId: Long, initial: String, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = { scope.launch { store.setNote(gameId, text) }; onDismiss() }) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Agora não") } },
+    )
+}
+
+/**
+ * Shown when a session starts and the game has an "Onde parei" note. "Fechar" clears the note
+ * (it was read, the session moved on); "Manter" or tapping outside keeps it.
+ */
+@Composable
+fun ResumeNoteDialog(title: String, note: NoteEntity, onClose: (clear: Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onClose(false) },
+        icon = { Icon(Icons.Rounded.Edit, null) },
+        title = { Text("Onde parei", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Text(note.text, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(6.dp))
+                val day = java.time.Instant.ofEpochMilli(note.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                Text(
+                    "Anotado ${dayTitle(day).replaceFirstChar { it.lowercase() }.let { if (it.first().isDigit()) "em $it" else it }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onClose(true) }) { Text("Fechar") } },
+        dismissButton = { TextButton(onClick = { onClose(false) }) { Text("Manter nota") } },
     )
 }
