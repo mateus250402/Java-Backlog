@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.430 (16/12/2026)
+- Corrigido o erro 403 ao buscar a lista de troféus
+
 ## 1.3.427 (16/12/2026)
 - Ajustes: Acompanhar, sessões, nota, ordem dos cards e notícias sem filmes
 
