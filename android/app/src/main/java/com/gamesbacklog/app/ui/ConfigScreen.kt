@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -68,6 +69,7 @@ enum class ConfigSection(val key: String, val title: String, val subtitle: Strin
     IGDB("igdb", "APIs e contas", "IGDB, PlayStation Network, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar, backup automático e importar do PC", Icons.Rounded.CloudSync, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
+    HELP("tutorial", "Tutorial e dicas", "Rever as dicas de cada tela", Icons.Rounded.Lightbulb, "Sobre o app"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
     DIAGNOSTICS("diagnostico", "Diagnóstico", "Registro de erros do app", Icons.Rounded.BugReport, "Sobre o app");
 
@@ -166,6 +168,7 @@ fun ConfigSectionScreen(
                 SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
             }
             ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection(onCompare, onOpenPicks) }
+            ConfigSection.HELP -> TutorialSection(onRestart = onOpenBacklog)
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
             ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
         }

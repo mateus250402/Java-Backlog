@@ -80,6 +80,10 @@ import com.gamesbacklog.app.ui.SharedGameScreen
 import com.gamesbacklog.core.ShareLink
 import com.gamesbacklog.core.SharedGame
 import com.gamesbacklog.app.ui.TournamentScreen
+import com.gamesbacklog.app.ui.TutorialHost
+import com.gamesbacklog.app.ui.TutorialTargets
+import com.gamesbacklog.app.ui.tutorialTarget
+import androidx.compose.foundation.layout.fillMaxSize
 import com.gamesbacklog.app.ui.UpdateDialog
 import com.gamesbacklog.app.widget.WidgetLinks
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -213,6 +217,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
     val isDetail = current == Routes.GAME || current == Routes.SHARED
     val tab = tabs.firstOrNull { it.route == current }
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -247,6 +252,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             val iconColor = androidx.compose.material3.LocalContentColor.current
                             androidx.compose.material3.TextButton(
                                 onClick = { nav.navigate(Routes.UPCOMING) { launchSingleTop = true } },
+                                modifier = Modifier.tutorialTarget(TutorialTargets.UPCOMING),
                                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = iconColor),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                             ) {
@@ -257,15 +263,15 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             }
                         }
                         if (current == Routes.BACKLOG) {
-                            IconButton(onClick = { nav.navigate(Routes.NEWS) { launchSingleTop = true } }) {
+                            IconButton(onClick = { nav.navigate(Routes.NEWS) { launchSingleTop = true } }, Modifier.tutorialTarget(TutorialTargets.NEWS)) {
                                 Icon(Icons.Rounded.Newspaper, "Notícias e trailers")
                             }
-                            IconButton(onClick = { nav.navigate(Routes.STATS) { launchSingleTop = true } }) {
+                            IconButton(onClick = { nav.navigate(Routes.STATS) { launchSingleTop = true } }, Modifier.tutorialTarget(TutorialTargets.STATS)) {
                                 Icon(Icons.Rounded.BarChart, "Estatísticas")
                             }
                         }
                         if (current != Routes.CONFIG && current != Routes.CONFIG_SECTION) {
-                            IconButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }) {
+                            IconButton(onClick = { nav.navigate(Routes.CONFIG) { launchSingleTop = true } }, Modifier.tutorialTarget(TutorialTargets.SETTINGS)) {
                                 Icon(Icons.Rounded.Settings, "Ajustes")
                             }
                         }
@@ -280,7 +286,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
         },
         bottomBar = {
             if (!isDetail) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.tutorialTarget(TutorialTargets.NAV_BAR)) {
                     val special = com.gamesbacklog.app.ui.LocalSpecialTheme.current
                     tabs.forEach { t ->
                         val selected = current == t.route
@@ -301,6 +307,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     icon = { Icon(Icons.Rounded.Add, null) },
                     text = { Text("Adicionar") },
                     expanded = scrollBehavior.state.contentOffset > -1f,
+                    modifier = Modifier.tutorialTarget(TutorialTargets.ADD),
                 )
             }
         },
@@ -421,6 +428,8 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
             }
             composable(Routes.UPCOMING) { com.gamesbacklog.app.ui.UpcomingScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
         }
+    }
+    TutorialHost(current)
     }
 }
 

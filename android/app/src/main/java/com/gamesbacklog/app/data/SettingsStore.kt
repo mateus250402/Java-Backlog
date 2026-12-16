@@ -120,6 +120,35 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    private val tutorialSeenKey = stringPreferencesKey("tutorial_seen")
+    private val tutorialOffKey = androidx.datastore.preferences.core.booleanPreferencesKey("tutorial_off")
+
+    /** Screens whose tutorial tips were already shown. */
+    val tutorialSeen: Flow<Set<String>> = context.dataStore.data.map {
+        it[tutorialSeenKey].orEmpty().split(",").filter { s -> s.isNotBlank() }.toSet()
+    }
+
+    /** True once the user chose "Pular tutorial": no tips show up on their own anymore. */
+    val tutorialOff: Flow<Boolean> = context.dataStore.data.map { it[tutorialOffKey] ?: false }
+
+    suspend fun markTutorialSeen(screen: String) {
+        context.dataStore.edit {
+            val seen = it[tutorialSeenKey].orEmpty().split(",").filter { s -> s.isNotBlank() }.toSet()
+            it[tutorialSeenKey] = (seen + screen).joinToString(",")
+        }
+    }
+
+    suspend fun setTutorialOff(off: Boolean) {
+        context.dataStore.edit { it[tutorialOffKey] = off }
+    }
+
+    suspend fun resetTutorial() {
+        context.dataStore.edit {
+            it.remove(tutorialSeenKey)
+            it[tutorialOffKey] = false
+        }
+    }
+
     suspend fun current(): IgdbCredentials = credentials.first()
 
     suspend fun save(credentials: IgdbCredentials) {

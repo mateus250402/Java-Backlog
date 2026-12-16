@@ -96,6 +96,16 @@ class BacklogRepository(
 
     suspend fun setThemedCards(enabled: Boolean) = settings.setThemedCards(enabled)
 
+    val tutorialSeen: Flow<Set<String>> = settings.tutorialSeen
+
+    val tutorialOff: Flow<Boolean> = settings.tutorialOff
+
+    suspend fun markTutorialSeen(screen: String) = settings.markTutorialSeen(screen)
+
+    suspend fun setTutorialOff(off: Boolean) = settings.setTutorialOff(off)
+
+    suspend fun resetTutorial() = settings.resetTutorial()
+
     private suspend fun igdb(): IgdbClient {
         val creds = settings.current()
         if (!creds.isComplete) throw IgdbException("Configure as chaves da API da Twitch em ⚙️ Ajustes.")
