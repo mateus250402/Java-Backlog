@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +67,7 @@ import kotlinx.coroutines.launch
 enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
     IGDB("igdb", "API IGDB e dados dos jogos", "Chaves da Twitch, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
+    PSN("psn", "PlayStation Network", "Troféus dos jogos de PlayStation", Icons.Rounded.SportsEsports, "Contas"),
     BACKUP("backup", "Backup", "Exportar, restaurar, backup automático e importar do PC", Icons.Rounded.CloudSync, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
@@ -80,6 +82,7 @@ enum class ConfigSection(val key: String, val title: String, val subtitle: Strin
 fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
     val repo = LocalRepository.current
     val saved by repo.credentials.collectAsState(initial = null)
+    val psnIn by (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.gamesbacklog.app.BacklogApp).psn.signedIn.collectAsState(initial = false)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -106,6 +109,7 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
                             val subtitle = when (section) {
                                 ConfigSection.APPEARANCE -> "Modo ${themeMode.label.lowercase()} e temas especiais"
                                 ConfigSection.IGDB -> if (saved?.isComplete == true) "Conectada" else "Não configurada: busca e recomendações desligadas"
+                                ConfigSection.PSN -> if (psnIn) "Conectada: troféus dos jogos de PlayStation" else "Entre para achar os troféus dos exclusivos"
                                 else -> section.subtitle
                             }
                             ListItem(
@@ -163,6 +167,7 @@ fun ConfigSectionScreen(
                 SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
             }
             ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection(onCompare, onOpenPicks) }
+            ConfigSection.PSN -> SectionCard(null) { PsnSection() }
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
             ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
         }
