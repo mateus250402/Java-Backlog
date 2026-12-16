@@ -177,6 +177,16 @@ object Psn {
             .firstOrNull()
     }
 
+    /** Manual search: titles whose name holds every word of [query]; best match first. */
+    fun searchTitles(titles: Collection<PsnTitle>, query: String, limit: Int = 15): List<PsnTitle> {
+        val words = GameIdentity.key(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        val best = bestTitle(titles, query)
+        return titles.filter { t -> val k = GameIdentity.key(t.name); words.all { it in k } }
+            .sortedWith(compareBy<PsnTitle> { if (it == best) 0 else 1 }.thenBy { if ("PS5" in it.platform) 0 else 1 }.thenBy { it.name.length })
+            .take(limit)
+    }
+
     private fun JsonObject.str(key: String): String? = this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

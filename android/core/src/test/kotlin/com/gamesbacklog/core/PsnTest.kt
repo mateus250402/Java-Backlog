@@ -52,4 +52,16 @@ class PsnTest {
         assertNull(Psn.npssoFrom("{\"error\":\"invalid_grant\",\"error_description\":\"Invalid login\"}"))
         assertNull(Psn.codeFrom("https://my.account.sony.com/sonyacct/signin/?a=1&error=login_required&error_code=4165"))
     }
+
+    @Test
+    fun searchTitlesMatchesAllWords() {
+        val t = listOf(
+            PsnTitle("A", "trophy2", "Grand Theft Auto VI", "PS5", null, 50),
+            PsnTitle("B", "trophy", "Grand Theft Auto V", "PS4", null, 70),
+            PsnTitle("C", "trophy2", "Hades II", "PS5", null, 40),
+        )
+        assertEquals(listOf("A", "B"), Psn.searchTitles(t, "grand theft").map { it.npCommunicationId })
+        assertEquals("A", Psn.searchTitles(t, "Grand Theft Auto VI").first().npCommunicationId)
+        assertEquals(emptyList(), Psn.searchTitles(t, "zelda"))
+    }
 }
