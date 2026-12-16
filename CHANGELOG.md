@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.427 (16/12/2026)
+- Ajustes: Acompanhar, sessões, nota, ordem dos cards e notícias sem filmes
+
 ## 1.3.424 (16/12/2026)
 - Diário: guarde as fotos que você tira jogando, com data e legenda, numa linha do tempo por jogo
 - Troféus: puxe a lista de troféus do jogo (PS4, PS5, Steam) e marque à mão os que pegou, mesmo jogando offline
