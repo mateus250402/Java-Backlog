@@ -82,7 +82,7 @@ fun UpcomingScreen(onOpenGame: (Long) -> Unit) {
             modifier = Modifier.fillMaxSize(),
         ) {
             item { NotificationsHint() }
-            items(upcoming, key = { it.game.id }) { u -> UpcomingCard(u) { onOpenGame(u.game.id) } }
+            items(upcoming, key = { it.game.id }) { u -> UpcomingCard(u) { GameBrowse.set(upcoming.map { it.game.id }); onOpenGame(u.game.id) } }
         }
     }
 }

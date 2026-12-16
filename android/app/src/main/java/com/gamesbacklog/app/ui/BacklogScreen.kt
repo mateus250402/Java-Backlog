@@ -133,7 +133,7 @@ fun BacklogScreen(
             val playing = all.orEmpty().filter { it.playing }
             if (playing.isNotEmpty() && filter.isDefault) {
                 items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
-                    PlayingCard(game) { onOpenGame(game.id) }
+                    PlayingCard(game) { GameBrowse.set(playing.map { it.id }); onOpenGame(game.id) }
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
@@ -183,7 +183,7 @@ fun BacklogScreen(
                     if (filter.search.isNotBlank()) Button(onClick = { onAdd(filter.search.trim()) }) { Text("Adicionar") }
                 }
             }
-            else -> items(list, key = { it.id }) { game -> GameCard(game) { onOpenGame(game.id) } }
+            else -> items(list, key = { it.id }) { game -> GameCard(game) { GameBrowse.set(list.map { it.id }); onOpenGame(game.id) } }
         }
         if (filter.search.isNotBlank() && list.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
