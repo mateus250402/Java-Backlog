@@ -34,7 +34,7 @@ data class TrophyList(
     val iconUrl: String?,
 )
 
-class TrophyException(message: String) : Exception(message)
+class TrophyException(message: String, val status: Int? = null) : Exception(message)
 
 /**
  * Trophy and achievement lists from Exophase, with no account: the progress is marked by hand,
@@ -52,9 +52,11 @@ object Trophies {
         else -> emptySet()
     }
 
-    fun search(title: String, platform: String): List<TrophyList> {
-        val url = "https://api.exophase.com/public/archive/games?q=${URLEncoder.encode(title, "UTF-8")}&sort=added"
-        val lists = parseSearch(get(url))
+    fun searchUrl(title: String) = "https://api.exophase.com/public/archive/games?q=${URLEncoder.encode(title, "UTF-8")}&sort=added"
+
+    /** [http] downloads a URL; the app passes one that falls back to a WebView when Exophase blocks plain requests. */
+    fun search(title: String, platform: String, http: (String) -> String = ::get): List<TrophyList> {
+        val lists = parseSearch(http(searchUrl(title)))
         val wanted = environmentsFor(platform)
         val key = GameIdentity.key(title)
         return lists
@@ -67,10 +69,8 @@ object Trophies {
             )
     }
 
-    fun fetch(list: TrophyList): List<TrophyDef> = fetch(list.url)
-
-    fun fetch(url: String): List<TrophyDef> {
-        val defs = parsePage(get(url))
+    fun fetch(url: String, http: (String) -> String = ::get): List<TrophyDef> {
+        val defs = parsePage(http(url))
         if (defs.isEmpty()) throw TrophyException("Não consegui ler a lista de troféus.")
         return defs
     }
@@ -157,15 +157,18 @@ object Trophies {
         .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
         .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value }
 
-    private fun get(url: String): String {
+    fun get(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")
             conn.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
+            conn.setRequestProperty("Accept", if ("api.exophase" in url) "application/json, text/plain, */*" else "text/html,application/xhtml+xml,*/*;q=0.8")
+            conn.setRequestProperty("Referer", "https://www.exophase.com/")
+            if ("api.exophase" in url) conn.setRequestProperty("Origin", "https://www.exophase.com")
             val code = conn.responseCode
-            if (code !in 200..299) throw TrophyException("A Exophase respondeu com erro $code.")
+            if (code !in 200..299) throw TrophyException("A Exophase respondeu com erro $code.", code)
             return conn.inputStream.bufferedReader().use { it.readText() }
         } catch (e: TrophyException) {
             throw e

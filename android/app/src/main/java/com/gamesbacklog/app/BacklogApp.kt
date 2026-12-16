@@ -50,7 +50,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         val db = AppDatabase.create(this)
         repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao(), db.collectionDao())
         diary = DiaryStore(this, db.photoDao())
-        trophies = TrophyStore(db.trophyDao())
+        trophies = TrophyStore(this, db.trophyDao())
         appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
         appScope.launch {
             repository.timer.collect {

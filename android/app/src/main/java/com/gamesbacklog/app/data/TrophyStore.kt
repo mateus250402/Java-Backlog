@@ -121,14 +121,23 @@ interface TrophyDao {
     }
 }
 
-class TrophyStore(private val dao: TrophyDao) {
+class TrophyStore(private val context: android.content.Context, private val dao: TrophyDao) {
+    /** Plain request first; when Exophase blocks it (Cloudflare), the same URL through a hidden WebView. */
+    private fun http(url: String): String = try {
+        Trophies.get(url)
+    } catch (e: com.gamesbacklog.core.TrophyException) {
+        if (e.status?.let { it in setOf(403, 429, 503) } != true) throw e
+        kotlinx.coroutines.runBlocking { BrowserFetch.get(context, url) }
+            ?: throw com.gamesbacklog.core.TrophyException("A Exophase bloqueou a busca. Tente de novo em instantes.")
+    }
+
     fun forGame(gameId: Long): Flow<GameTrophies?> =
         kotlinx.coroutines.flow.combine(dao.observeList(gameId), dao.observeTrophies(gameId)) { list, rows ->
             list?.let { GameTrophies(it, rows.map(::toTrophy)) }
         }
 
     suspend fun search(title: String, platform: String): List<TrophyList> =
-        withContext(Dispatchers.IO) { Trophies.search(title, platform) }
+        withContext(Dispatchers.IO) { Trophies.search(title, platform, ::http) }
 
     /** Downloads [list] and makes it the game's list; marks already made on the old list are kept. */
     suspend fun choose(gameId: Long, list: TrophyList) = load(gameId, list.url, list.title, list.platforms.joinToString(" / "))
@@ -136,7 +145,7 @@ class TrophyStore(private val dao: TrophyDao) {
     suspend fun refresh(current: TrophyListEntity) = load(current.gameId, current.url, current.title, current.platform)
 
     private suspend fun load(gameId: Long, url: String, title: String, platform: String) = withContext(Dispatchers.IO) {
-        val defs = Trophies.fetch(url)
+        val defs = Trophies.fetch(url, ::http)
         dao.replace(
             TrophyListEntity(gameId, url, title, platform, System.currentTimeMillis()),
             defs.mapIndexed { i, d -> d.toEntity(gameId, i) },
