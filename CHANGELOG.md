@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.470 (16/12/2026)
+- Tutorial: dica de como reordenar o Jogando agora (segure e arraste um card).
+
 ## 1.3.467 (16/12/2026)
 - Jogando agora: quadrados, sem borda laranja e reordenar arrastando
 
