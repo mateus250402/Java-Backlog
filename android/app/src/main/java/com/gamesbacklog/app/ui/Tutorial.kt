@@ -142,7 +142,7 @@ object Tutorial {
                 ),
                 TutorialTip(
                     Icons.Rounded.PlayArrow, "Jogando agora",
-                    "Os jogos com status Jogando ficam no topo da lista, com o progresso de troféus. Toque num card para abrir o jogo.",
+                    "Os jogos com status Jogando ficam no topo da lista. Toque num card para abrir o jogo. Para mudar a ordem, segure um card e arraste até o lugar de outro.",
                 ),
                 TutorialTip(
                     Icons.Rounded.Event, "Atalhos no topo",
