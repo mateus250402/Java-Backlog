@@ -71,4 +71,18 @@ class NewsTest {
         assertEquals(listOf("Elden Ring Nightreign ganha DLC", "Ghost of Yōtei - Trailer de Lançamento | PS5"), matched.map { it.item.title }.sorted())
         assertEquals(listOf("Elden Ring Nightreign"), matched.first { it.item.link == "https://example.com/a" }.matches)
     }
+
+    @Test
+    fun leavesOutFilmsAndShows() {
+        fun item(title: String, summary: String = "", tags: List<String> = emptyList()) =
+            NewsItem(title, "https://x/" + title.hashCode(), "IGN", NewsKind.TRAILER, 1, null, summary, tags)
+        assertTrue(News.isOffTopic(item("Our Avengers: Doomsday review is here! #Marvel #Avengers #Doomsday #Movies #MCU")))
+        assertTrue(News.isOffTopic(item("Avengers: Doomsday Review", tags = listOf("Movies"))))
+        assertTrue(News.isOffTopic(item("The Last of Us Season 3 - Official Teaser | HBO Max")))
+        assertTrue(!News.isOffTopic(item("Marvel's Wolverine - Gameplay Reveal | PS5")))
+        assertTrue(!News.isOffTopic(item("Ghost of Yotei ganha DLC", "Novidades do jogo")))
+        assertTrue(!News.isOffTopic(item("Elden Ring movie: what it means for the game")))
+        val keywords = mapOf("marvel" to "Marvel")
+        assertEquals(0, News.match(listOf(item("Avengers: Doomsday Review #Marvel #Movies")), keywords).size)
+    }
 }

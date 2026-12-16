@@ -23,6 +23,8 @@ data class NewsItem(
     val publishedAt: Long,
     val imageUrl: String?,
     val summary: String,
+    /** The feed's own tags (RSS <category>), when it gives any. */
+    val categories: List<String> = emptyList(),
 )
 
 /** A news item tied to the backlog names it mentions. */
@@ -86,12 +88,34 @@ object News {
         return out
     }
 
-    /** Items that mention a followed name, newest first, without repeats (same link or title). */
+    // Film and TV words: IGN, GameSpot and others also cover movies and series ("Avengers: Doomsday review #Movies").
+    private val screenTerms = listOf(
+        "movie", "movies", "film", "films", "box office", "tv series", "tv show", "tv shows", "live action",
+        "episode", "episodes", "showrunner", "netflix", "hbo", "hbo max", "disney plus", "prime video", "apple tv",
+        "paramount", "peacock", "crunchyroll", "mcu", "marvel studios", "dc studios", "dceu", "cinema", "theaters", "theatres",
+        "filme", "filmes", "serie", "series de tv", "bilheteria", "episodio", "episodios", "streaming", "anime", "oscar", "oscars",
+    ).map { " $it " }
+    // Words that say the item is about a game even if it also names a film or a show.
+    private val gameTerms = listOf(
+        "game", "games", "gaming", "gameplay", "jogo", "jogos", "videogame", "ps5", "ps4", "playstation", "xbox", "switch",
+        "nintendo", "steam", "pc", "dlc", "gamer", "console", "consoles", "trailer de lancamento", "launch trailer", "speedrun",
+    ).map { " $it " }
+
+    /** True for a film or TV item: a screen word in the title, summary or tags, and no game word in the title. */
+    fun isOffTopic(item: NewsItem): Boolean {
+        val title = norm(item.title)
+        val text = norm(item.title + " " + item.summary.take(400) + " " + item.categories.joinToString(" "))
+        if (screenTerms.none { text.contains(it) }) return false
+        return gameTerms.none { title.contains(it) }
+    }
+
+    /** Items that mention a followed name, newest first, without repeats (same link or title). Films and TV are left out. */
     fun match(items: List<NewsItem>, keywords: Map<String, String>): List<MatchedNews> {
         val seen = HashSet<String>()
         return items
             .sortedByDescending { it.publishedAt }
             .mapNotNull { item ->
+                if (isOffTopic(item)) return@mapNotNull null
                 val text = norm(item.title + " " + item.summary.take(400))
                 val hits = keywords.filterKeys { text.contains(" $it ") }.values.distinct()
                 if (hits.isEmpty()) return@mapNotNull null
@@ -132,6 +156,7 @@ object News {
                 publishedAt = date,
                 imageUrl = image(e, rawSummary + encoded),
                 summary = clean(rawSummary).take(300),
+                categories = children(e, "category").mapNotNull { it.textContent?.trim()?.takeIf(String::isNotEmpty) },
             )
         }
     }

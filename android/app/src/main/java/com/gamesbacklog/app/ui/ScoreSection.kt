@@ -40,50 +40,6 @@ import com.gamesbacklog.core.DetailedScore
 import com.gamesbacklog.core.Game
 import com.gamesbacklog.core.Performance
 
-/**
- * In the game details: shows only the final score, with the editor (direct or detailed)
- * one tap away. Opens straight in the editor while the game has no score yet.
- */
-@Composable
-fun ScoreSummary(game: Game, onChange: (Game) -> Unit) {
-    val rated = game.score > 0.0 || game.scoreDetails != null
-    var editing by rememberSaveable(game.id) { mutableStateOf(!rated) }
-    if (editing) {
-        ScoreSection(game, onChange)
-        if (rated) {
-            androidx.compose.material3.TextButton(onClick = { editing = false }, modifier = Modifier.fillMaxWidth()) { Text("Recolher") }
-        }
-        return
-    }
-    val details = DetailedScore.parse(game.scoreDetails)
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "Ver e editar nota") { editing = true },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        ScoreRing(game.score, size = 72.dp, stroke = 6.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (details != null) "Nota detalhada" else "Nota direta",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (details != null && details.performance.penalty > 0) {
-                Text(
-                    "Inclui −${formatScore(details.performance.penalty)} de desempenho",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                if (details != null) "Toque para ver os critérios ou editar" else "Toque para editar",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
 @Composable
 fun ScoreSection(game: Game, onChange: (Game) -> Unit) {
     var detailed by rememberSaveable { mutableStateOf(game.scoreDetails != null) }

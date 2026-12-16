@@ -470,4 +470,4 @@ fun PlatformCard(game: Game, onChange: (Game) -> Unit) =
 
 @Composable
 fun ScoreCard(game: Game, onChange: (Game) -> Unit) =
-    SectionCard("Sua nota") { ScoreSummary(game, onChange) }
+    SectionCard("Sua nota") { ScoreSection(game, onChange) }
