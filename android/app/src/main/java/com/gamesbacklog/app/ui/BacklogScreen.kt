@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -421,20 +423,15 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 game.playing -> Pill("▶ Jogando", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.padding(8.dp))
             }
         }
-        Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).cassetteMotif(usesRetroLook(game.platform), colors.border, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
                 fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).height(20.dp)) {
-                Text(game.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).height(26.dp)) {
                 if (game.score > 0) {
-                    Text(
-                        formatScore(game.score),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold, color = Palette.scoreColor(game.score), maxLines = 1,
-                    )
+                    ScoreBadge(game.score)
                 } else if (game.playing) {
                     // Playing: a play icon with the hours played so far.
                     androidx.compose.material3.Icon(
@@ -464,6 +461,27 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 }
             }
         }
-        PlatformBorder(game.platform, colors, colored)
+        PlatformBorder(game.platform, colors, colored, height = 10.dp)
+    }
+}
+
+/** Score chip: star + number on a soft tint of the score colour. */
+@Composable
+private fun ScoreBadge(score: Double) {
+    val color = Palette.scoreColor(score)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
+            .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(start = 7.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
+    ) {
+        Icon(Icons.Rounded.Star, contentDescription = "Nota", tint = color, modifier = Modifier.size(15.dp))
+        Text(
+            formatScore(score),
+            color = color, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+            fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
+            modifier = Modifier.padding(start = 3.dp),
+        )
     }
 }
