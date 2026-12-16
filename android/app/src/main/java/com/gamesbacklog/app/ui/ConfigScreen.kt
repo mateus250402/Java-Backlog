@@ -162,6 +162,7 @@ fun ConfigSectionScreen(
                 SectionCard("Chaves da API IGDB") { IgdbSection() }
                 SectionCard("PlayStation Network") { PsnSection() }
                 SectionCard("Steam") { SteamProfileSection() }
+                SectionCard("Adicionar jogos das contas") { AccountImportSection() }
                 SectionCard("Tempo para zerar e lançamentos") { GameDataSection() }
             }
             ConfigSection.BACKUP -> {

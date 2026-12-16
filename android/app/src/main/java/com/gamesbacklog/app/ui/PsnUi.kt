@@ -99,7 +99,7 @@ fun PsnSection() {
                         scope.launch {
                             val n = runCatching { app.psn.rebuildIndex() }
                             runCatching { app.trophies.afterPsnSignIn(repo.allGames(), repo) }
-                            val marked = runCatching { app.trophies.syncAll() }.getOrDefault(0)
+                            val marked = runCatching { app.trophies.syncAll(repo.allGames(), repo) }.getOrDefault(0)
                             busy = null
                             snackbar.showSnackbar(n.fold({ "$it listas conhecidas · $marked troféus marcados pelo que você ganhou" }, { it.message ?: "Falhou" }))
                         }
@@ -215,6 +215,7 @@ private fun PsnExtraProfiles() {
 @Composable
 fun SteamProfileSection() {
     val app = LocalContext.current.applicationContext as BacklogApp
+    val repo = LocalRepository.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val saved by app.psn.steamProfile.collectAsState(initial = null)
@@ -243,13 +244,35 @@ fun SteamProfileSection() {
                     busy = true
                     scope.launch {
                         app.psn.setSteamProfile(com.gamesbacklog.core.Trophies.steamProfileBase(text))
-                        val n = runCatching { app.trophies.syncAll() }.getOrDefault(0)
+                        val n = runCatching { app.trophies.syncAll(repo.allGames(), repo) }.getOrDefault(0)
                         busy = false
-                        snackbar.showSnackbar("Perfil salvo · $n conquistas marcadas")
+                        snackbar.showSnackbar(
+                            if (n > 0) "Perfil salvo · $n conquistas marcadas"
+                            else "Perfil salvo. Nenhuma conquista nova nos jogos de PC do app; use \"Adicionar jogos das contas\" para trazer os que faltam.",
+                        )
                     }
                 },
             ) { Text(if (busy) "Sincronizando…" else "Salvar e sincronizar") }
             if (saved != null) TextButton(onClick = { scope.launch { app.psn.setSteamProfile(null) } }) { Text("Remover") }
+        }
+        val apiKey by app.psn.steamApiKeyFlow.collectAsState(initial = null)
+        var keyText by remember(apiKey) { mutableStateOf(apiKey.orEmpty()) }
+        Text(
+            "Opcional: com uma chave da API da Steam (steamcommunity.com/dev/apikey), \"Adicionar jogos das contas\" lê a sua biblioteca toda, não só os jogos recentes.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.OutlinedTextField(
+                value = keyText,
+                onValueChange = { keyText = it.trim() },
+                label = { Text("Chave da API da Steam") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { scope.launch { app.psn.setSteamApiKey(keyText); snackbar.showSnackbar(if (keyText.isBlank()) "Chave removida" else "Chave salva") } }) {
+                Text("Salvar")
+            }
         }
     }
 }

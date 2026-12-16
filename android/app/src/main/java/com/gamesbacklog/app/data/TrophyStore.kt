@@ -196,7 +196,7 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         val have = dao.gamesWithList().toSet()
         games.filter { it.playing && it.platform in TROPHY_PLATFORMS && it.id !in have }.forEach { runCatching { autoFind(it, repo) } }
         upgradeToPsn(games)
-        syncAll()
+        syncAll(games, repo)
     }
 
     /** Swaps non-PSN lists of non-PC games for the PSN list when PSN has one; marks are kept by name. */
@@ -284,8 +284,19 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         n
     }
 
-    /** [syncEarned] for every game with a list; returns the total newly marked. */
-    suspend fun syncAll(): Int = withContext(Dispatchers.IO) {
+    /**
+     * [syncEarned] for every game with a list; returns the total newly marked. With [games], PC games
+     * without a list first get their Steam list when a Steam profile is set, so unlocked achievements
+     * show up even for games that weren't marked as "jogando".
+     */
+    suspend fun syncAll(games: List<com.gamesbacklog.core.Game> = emptyList(), repo: BacklogRepository? = null): Int = withContext(Dispatchers.IO) {
+        if (repo != null && psn.steamProfile.first() != null) {
+            val have = dao.gamesWithList().toSet()
+            games.filter { it.platform == "PC" && it.id !in have }.forEach { g ->
+                val app = runCatching { repo.steamAppId(g) }.getOrNull() ?: return@forEach
+                runCatching { load(g.id, Trophies.steamUrl(app), g.title, SOURCE_STEAM) }
+            }
+        }
         dao.gamesWithList().sumOf { runCatching { syncEarned(it) }.getOrDefault(0) }
     }
 
