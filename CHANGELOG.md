@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.413 (16/12/2026)
+- Recomendações agora têm só 3 abas: Para você, Aclamados e Em breve (saíram Em alta e Retro)
+- "Em breve" não mostra mais os jogos que você já acompanha
+- O número no card agora diz "seguindo no IGDB", que é de onde ele vem
+
 ## 1.3.410 (16/12/2026)
 - Nova aba "Em breve" nas Recomendações: os jogos que ainda vão sair e que a galera mais aguarda
 - "Acompanhar" coloca o jogo em Aguardados, com contagem regressiva e aviso no dia do lançamento
