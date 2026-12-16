@@ -21,6 +21,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,6 +104,7 @@ object Routes {
     const val UPCOMING = "upcoming"
     const val DIARY = "diary/{id}"
     const val TROPHIES = "trophies/{id}"
+    const val NEWS = "news"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
@@ -225,6 +227,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.UPCOMING -> "Aguardados"
                             Routes.DIARY -> "Diário"
                             Routes.TROPHIES -> "Troféus"
+                            Routes.NEWS -> "Notícias e trailers"
                             Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
@@ -254,6 +257,9 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             }
                         }
                         if (current == Routes.BACKLOG) {
+                            IconButton(onClick = { nav.navigate(Routes.NEWS) { launchSingleTop = true } }) {
+                                Icon(Icons.Rounded.Newspaper, "Notícias e trailers")
+                            }
                             IconButton(onClick = { nav.navigate(Routes.STATS) { launchSingleTop = true } }) {
                                 Icon(Icons.Rounded.BarChart, "Estatísticas")
                             }
@@ -398,6 +404,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.NEWS) { com.gamesbacklog.app.ui.NewsScreen() }
             composable(Routes.DIARY, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 com.gamesbacklog.app.ui.DiaryScreen(entry.arguments?.getLong("id") ?: 0L)
             }
