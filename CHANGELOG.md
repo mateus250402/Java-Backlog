@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.464 (16/12/2026)
+- Em "Trocar lista", seus jogos da PSN são lidos na hora e aparecem primeiro, marcados como "você jogou".
+- A busca automática prefere a versão que você jogou (ex.: PS4) em vez da de PS5 ou remaster de um amigo.
+- Listas da Exophase (que não carregavam) não aparecem mais quando a PSN tem o jogo.
+
 ## 1.3.454 (16/12/2026)
 - PSN: seus próprios jogos entram na busca mesmo quando a lista de amigos falha.
 - Ajustes → APIs e contas mostra quantos jogos seus e de amigos o app leu da PSN, e o erro, se houver.
