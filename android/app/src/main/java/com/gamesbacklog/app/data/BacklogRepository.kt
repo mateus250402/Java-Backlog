@@ -502,6 +502,12 @@ class BacklogRepository(
         result
     }
 
+    /** The most awaited unreleased games on IGDB (anyone's, not only the backlog's), most followed first. */
+    suspend fun popularReleases(): List<com.gamesbacklog.core.UpcomingGame> = withContext(Dispatchers.IO) {
+        val body = igdb().raw(com.gamesbacklog.core.PopularReleases.query(System.currentTimeMillis() / 1000))
+        com.gamesbacklog.core.PopularReleases.parse(body, java.time.LocalDate.now())
+    }
+
     suspend fun allGames(): List<Game> = withContext(Dispatchers.IO) { dao.all().map { it.toGame() } }
 
     /**

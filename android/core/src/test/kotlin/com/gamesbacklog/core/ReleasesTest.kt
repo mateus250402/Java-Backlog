@@ -62,4 +62,24 @@ class ReleasesTest {
         assertEquals("1Y", Releases.badge(listOf(Release(1, epoch(2028, 1, 10), true)), today))
         assertEquals("Hoje", Releases.badge(listOf(Release(1, epoch(2026, 12, 14), true)), today))
     }
+
+    @Test
+    fun popularReleasesKeepUpcomingByHype() {
+        val today = LocalDate.of(2026, 12, 16)
+        val body = """[
+          {"id":10,"name":"Small","hypes":5,"first_release_date":${epoch(2027, 2, 1)},"release_dates":[{"date":${epoch(2027, 2, 1)},"human":"Feb 01, 2027"}]},
+          {"id":11,"name":"Big","hypes":1500,"release_dates":[{"human":"TBD"}],"cover":{"url":"//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg"}},
+          {"id":12,"name":"Out","hypes":900,"first_release_date":${epoch(2026, 12, 1)},"release_dates":[{"date":${epoch(2026, 12, 1)},"human":"Dec 01, 2026"}]},
+          {"id":13,"name":"Mid","hypes":40,"first_release_date":${epoch(2027, 12, 31)},"release_dates":[{"date":${epoch(2027, 12, 31)},"human":"2027"}]}
+        ]"""
+        val list = PopularReleases.parse(body, today)
+        assertEquals(listOf("Big", "Mid", "Small"), list.map { it.game.name })
+        assertEquals(1500, list.first().hypes)
+        assertNull(list.first().release.date)
+        assertEquals("2027", list[1].release.label)
+        assertEquals("1,5 mil", PopularReleases.hypesLabel(1500))
+        assertEquals("2 mil", PopularReleases.hypesLabel(2000))
+        assertEquals("40", PopularReleases.hypesLabel(40))
+        assertTrue(PopularReleases.query(100).contains("sort hypes desc"))
+    }
 }
