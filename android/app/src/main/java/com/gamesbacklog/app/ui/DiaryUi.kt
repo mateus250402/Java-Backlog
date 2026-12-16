@@ -351,3 +351,54 @@ private fun PhotoViewer(photos: List<GamePhoto>, start: Int, onDismiss: () -> Un
         )
     }
 }
+
+/** "Onde parei": a sticky note on a game in progress. One line when empty, so it never nags. */
+@Composable
+fun WhereILeftCard(gameId: Long) {
+    val store = diaryStore()
+    val note by remember(gameId) { store.note(gameId) }.collectAsState(initial = null)
+    var editing by remember { mutableStateOf(false) }
+    val n = note
+    androidx.compose.material3.Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (n != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Editar onde parei") { editing = true },
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(12.dp))
+            if (n == null) {
+                Text("Onde parei? Toque para anotar (opcional)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Column {
+                    val day = Instant.ofEpochMilli(n.updatedAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                    Text("Onde parei · ${dayTitle(day).replaceFirstChar { it.lowercase() }.let { if (it.first().isDigit()) "em $it" else it }}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(n.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+        }
+    }
+    if (editing) NoteDialog(gameId, n?.text.orEmpty()) { editing = false }
+}
+
+/** Edits the "Onde parei" note; saving it empty clears it. */
+@Composable
+fun NoteDialog(gameId: Long, initial: String, onDismiss: () -> Unit) {
+    val store = diaryStore()
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Onde parei?") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("Ex.: antes do chefe da ponte, falta a espada") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { scope.launch { store.setNote(gameId, text) }; onDismiss() }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Agora não") } },
+    )
+}

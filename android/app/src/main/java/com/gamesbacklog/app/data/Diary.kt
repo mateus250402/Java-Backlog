@@ -48,8 +48,31 @@ data class PhotoEntity(
     }
 }
 
+/** "Onde parei": one short note per game, overwritten each time. Optional, never asked per session. */
+@Entity(tableName = "game_notes")
+data class NoteEntity(
+    @PrimaryKey @ColumnInfo(name = "game_id") val gameId: Long,
+    val text: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+) {
+    companion object {
+        const val CREATE_SQL =
+            "CREATE TABLE IF NOT EXISTS `game_notes` (`game_id` INTEGER NOT NULL, `text` TEXT NOT NULL, " +
+                "`updated_at` INTEGER NOT NULL, PRIMARY KEY(`game_id`))"
+    }
+}
+
 @Dao
 interface PhotoDao {
+    @Query("SELECT * FROM game_notes WHERE game_id = :gameId")
+    fun observeNote(gameId: Long): Flow<NoteEntity?>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putNote(note: NoteEntity)
+
+    @Query("DELETE FROM game_notes WHERE game_id = :gameId")
+    suspend fun clearNote(gameId: Long)
+
     @Query("SELECT * FROM game_photos WHERE game_id = :gameId ORDER BY taken_at DESC, id DESC")
     fun observeFor(gameId: Long): Flow<List<PhotoEntity>>
 
@@ -89,6 +112,13 @@ class DiaryStore(private val context: Context, private val dao: PhotoDao) {
             }
         }
         added
+    }
+
+    fun note(gameId: Long): Flow<NoteEntity?> = dao.observeNote(gameId)
+
+    suspend fun setNote(gameId: Long, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) dao.clearNote(gameId) else dao.putNote(NoteEntity(gameId, t, System.currentTimeMillis()))
     }
 
     suspend fun setCaption(photo: GamePhoto, caption: String) =

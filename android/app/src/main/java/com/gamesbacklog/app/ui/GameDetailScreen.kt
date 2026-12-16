@@ -138,6 +138,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 // Each status puts first what is used most in it; platform and status always go last.
                 when {
                     game.playing -> {
+                        WhereILeftCard(game.id)
                         SectionCard("Tempo de jogo") { ProgressFields(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
                         if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
