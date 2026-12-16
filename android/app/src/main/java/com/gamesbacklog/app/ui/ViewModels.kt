@@ -43,6 +43,15 @@ class BacklogViewModel(private val repo: BacklogRepository) : ViewModel() {
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Games being played, in the order the user arranged them (new ones go to the end). */
+    val playing: StateFlow<List<Game>> = combine(repo.games, repo.playingOrder) { games, order ->
+        val rank = order.withIndex().associate { it.value to it.index }
+        games.filter { it.playing }.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setPlayingOrder(ids: List<Long>) = viewModelScope.launch { repo.setPlayingOrder(ids) }
+
     fun updateFilter(transform: (BacklogFilter) -> BacklogFilter) = filter.update(transform)
 
     fun createCollection(name: String) = viewModelScope.launch {

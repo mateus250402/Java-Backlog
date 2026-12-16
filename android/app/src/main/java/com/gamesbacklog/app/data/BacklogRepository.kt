@@ -446,6 +446,10 @@ class BacklogRepository(
         Compare.of(dao.all().map { it.toGame() }.filter { !it.wishlist }, friend.filter { !it.wishlist })
     }
 
+    val playingOrder: Flow<List<Long>> = settings.playingOrder
+
+    suspend fun setPlayingOrder(ids: List<Long>) = settings.setPlayingOrder(ids)
+
     val profileName: Flow<String> = settings.profileName
 
     suspend fun setProfileName(name: String) = settings.setProfileName(name)
