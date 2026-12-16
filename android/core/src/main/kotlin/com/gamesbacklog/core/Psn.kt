@@ -17,7 +17,16 @@ import java.net.URLEncoder
 data class PsnTokens(val access: String, val accessExpiresAt: Long, val refresh: String, val refreshExpiresAt: Long)
 
 /** A trophy set some account has played: the only way PSN tells a game's npCommunicationId. */
-data class PsnTitle(val npCommunicationId: String, val service: String, val name: String, val platform: String, val iconUrl: String?, val total: Int)
+data class PsnTitle(
+    val npCommunicationId: String,
+    val service: String,
+    val name: String,
+    val platform: String,
+    val iconUrl: String?,
+    val total: Int,
+    /** Whether the account read has this set's platinum (own titles only). */
+    val earnedPlatinum: Boolean = false,
+)
 
 class PsnException(message: String, val status: Int? = null) : Exception(message)
 
@@ -134,6 +143,7 @@ object Psn {
                 platform = t.str("trophyTitlePlatform").orEmpty(),
                 iconUrl = t.str("trophyTitleIconUrl"),
                 total = defined?.values?.sumOf { runCatching { it.jsonPrimitive.intOrNull ?: 0 }.getOrDefault(0) } ?: 0,
+                earnedPlatinum = ((t["earnedTrophies"] as? JsonObject)?.get("platinum")?.jsonPrimitive?.intOrNull ?: 0) > 0,
             )
         }
 

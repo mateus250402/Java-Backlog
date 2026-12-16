@@ -38,6 +38,7 @@ class PsnStore(private val context: Context) {
     private val indexedAtKey = longPreferencesKey("indexed_at")
     private val infoKey = stringPreferencesKey("index_info")
     private val steamKey = stringPreferencesKey("steam_profile")
+    private val steamApiKey = stringPreferencesKey("steam_api_key")
     /** Extra public profiles ("onlineId=accountId") whose games also feed the index. */
     private val extraKey = androidx.datastore.preferences.core.stringSetPreferencesKey("extra_profiles")
     private val lock = Mutex()
@@ -58,6 +59,19 @@ class PsnStore(private val context: Context) {
 
     suspend fun setSteamProfile(base: String?) {
         context.psnData.edit { if (base == null) it.remove(steamKey) else it[steamKey] = base }
+    }
+
+    /** Optional Steam Web API key: lets the import read the whole Steam library, not just recent games. */
+    val steamApiKeyFlow: Flow<String?> = context.psnData.data.map { it[steamApiKey] }
+
+    suspend fun setSteamApiKey(key: String?) {
+        context.psnData.edit { if (key.isNullOrBlank()) it.remove(steamApiKey) else it[steamApiKey] = key.trim() }
+    }
+
+    /** Every trophy set of the signed-in account, read now; empty when signed out. */
+    suspend fun ownTitles(): List<com.gamesbacklog.core.PsnTitle> = withContext(Dispatchers.IO) {
+        val access = access() ?: return@withContext emptyList()
+        Psn.titles(access)
     }
 
     /** Trophies the signed-in user earned in [hit]'s set (name lowercase → epoch millis). */
@@ -101,7 +115,9 @@ class PsnStore(private val context: Context) {
         context.psnData.edit { p ->
             val extras = p[extraKey]
             val steam = p[steamKey]
+            val steamApi = p[steamApiKey]
             p.clear()
+            steamApi?.let { p[steamApiKey] = it }
             extras?.let { p[extraKey] = it }
             steam?.let { p[steamKey] = it }
         }
