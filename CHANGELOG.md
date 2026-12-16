@@ -4,6 +4,15 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.433 (16/12/2026)
+- Troféus achados sozinhos: o app busca a lista assim que você abre o jogo, sem escolher versão
+- Jogos de PC e jogos de PlayStation que também saíram na Steam usam a lista da Steam, em português, com a % de jogadores
+- A platina é marcada sozinha quando você pega todos os outros troféus
+- Ao parar o cronômetro, "Troféus e nota" abre o fim da sessão: marque o que pegou e onde parou, tudo opcional
+- O card de Jogando agora mostra o progresso de troféus
+- O Diário mostra os troféus no dia em que você pegou, junto com as fotos
+- Estatísticas ganham um card de Troféus: total, deste mês, platinas e o mais raro
+
 ## 1.3.430 (16/12/2026)
 - Corrigido o erro 403 ao buscar a lista de troféus
 
