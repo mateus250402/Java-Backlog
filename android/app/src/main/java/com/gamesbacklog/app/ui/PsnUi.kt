@@ -51,6 +51,7 @@ fun PsnSection() {
     val scope = rememberCoroutineScope()
     val signedIn by app.psn.signedIn.collectAsState(initial = false)
     val indexedAt by app.psn.indexedAt.collectAsState(initial = 0L)
+    val indexInfo by app.psn.indexInfo.collectAsState(initial = null)
     var busy by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var pasting by remember { mutableStateOf(false) }
@@ -91,6 +92,7 @@ fun PsnSection() {
                     "Conectada." + if (indexedAt > 0) " Jogos seus e dos amigos lidos em ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(indexedAt))}." else "",
                     fontWeight = FontWeight.Bold,
                 )
+                indexInfo?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 OutlinedButton(
                     onClick = {
                         busy = "Lendo os jogos seus e dos amigos…"
