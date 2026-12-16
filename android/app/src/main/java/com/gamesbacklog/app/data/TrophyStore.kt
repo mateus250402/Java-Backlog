@@ -14,6 +14,7 @@ import com.gamesbacklog.core.TrophyType
 import com.gamesbacklog.core.Trophies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -169,8 +170,9 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         if (!force && (tried[game.id] ?: 0L) > now - 3_600_000) return@withContext false
         tried[game.id] = now
         val ps = game.platform == "PlayStation"
-        // PlayStation: the real list (types and all) from PSN, found through the user's or a friend's games.
-        if (ps) {
+        // PSN first (the real list, types and all, found through the user's or a friend's games);
+        // PC keeps Steam, where its achievements live.
+        if (game.platform != "PC") {
             val hit = runCatching { psn.find(game.title) }.getOrNull()
             if (hit != null && runCatching { load(game.id, PsnStore.url(hit), hit.title.name, "PSN · ${hit.title.platform}") }.isSuccess) {
                 return@withContext true
@@ -186,10 +188,24 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         runCatching { choose(game.id, list) }.isSuccess
     }
 
-    /** Background pass at app start: games in progress on PlayStation or PC that still have no list. */
+    /**
+     * Background pass at app start: games in progress that still have no list, and, once signed in to
+     * PSN, games whose list came from Steam or Exophase move to the PSN list when it exists.
+     */
     suspend fun autoFindMissing(games: List<com.gamesbacklog.core.Game>, repo: BacklogRepository) = withContext(Dispatchers.IO) {
         val have = dao.gamesWithList().toSet()
         games.filter { it.playing && it.platform in TROPHY_PLATFORMS && it.id !in have }.forEach { runCatching { autoFind(it, repo) } }
+        upgradeToPsn(games)
+    }
+
+    /** Swaps non-PSN lists of non-PC games for the PSN list when PSN has one; marks are kept by name. */
+    private suspend fun upgradeToPsn(games: List<com.gamesbacklog.core.Game>) {
+        if (!psn.signedIn.first()) return
+        val lists = dao.allLists().associateBy { it.gameId }
+        games.filter { g -> g.platform != "PC" && lists[g.id]?.let { !it.url.startsWith("psn:") } == true }.forEach { g ->
+            val hit = runCatching { psn.find(g.title) }.getOrNull() ?: return@forEach
+            runCatching { load(g.id, PsnStore.url(hit), hit.title.name, "PSN · ${hit.title.platform}") }
+        }
     }
 
     /**
@@ -199,13 +215,19 @@ class TrophyStore(private val context: android.content.Context, private val dao:
     suspend fun afterPsnSignIn(games: List<com.gamesbacklog.core.Game>, repo: BacklogRepository) = withContext(Dispatchers.IO) {
         tried.clear()
         val lists = dao.allLists().associateBy { it.gameId }
-        games.filter { g ->
-            g.platform == "PlayStation" && (lists[g.id]?.platform == SOURCE_STEAM_FOR_PS || (lists[g.id] == null && g.playing))
-        }.forEach { runCatching { autoFind(it, repo, force = true) } }
+        games.filter { g -> g.platform != "PC" && lists[g.id] == null && g.playing }
+            .forEach { runCatching { autoFind(it, repo, force = true) } }
+        upgradeToPsn(games)
     }
 
-    suspend fun search(title: String, platform: String): List<TrophyList> =
-        withContext(Dispatchers.IO) { Trophies.search(title, platform, ::http) }
+    /** Manual search: PSN lists first (when signed in), then Exophase's. */
+    suspend fun search(title: String, platform: String): List<TrophyList> = withContext(Dispatchers.IO) {
+        val fromPsn = if (platform == "PC") emptyList() else runCatching { psn.search(title) }.getOrDefault(emptyList()).map {
+            TrophyList(it.title.name, listOf("PSN · ${it.title.platform}"), "psn", PsnStore.url(it), it.title.total, it.title.iconUrl)
+        }
+        val other = runCatching { Trophies.search(title, platform, ::http) }
+        if (fromPsn.isEmpty()) other.getOrThrow() else fromPsn + other.getOrDefault(emptyList())
+    }
 
     /** Downloads [list] and makes it the game's list; marks already made on the old list are kept. */
     suspend fun choose(gameId: Long, list: TrophyList) = load(gameId, list.url, list.title, list.platforms.joinToString(" / "))

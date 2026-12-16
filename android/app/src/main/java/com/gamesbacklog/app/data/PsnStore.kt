@@ -108,6 +108,13 @@ class PsnStore(private val context: Context) {
         } else null
     }
 
+    /** Index entries matching [query], for the manual "Escolher" search. */
+    suspend fun search(query: String): List<PsnHit> = withContext(Dispatchers.IO) {
+        if (access() == null) return@withContext emptyList()
+        val index = readIndex() ?: run { runCatching { rebuildIndex() }; readIndex() }.orEmpty()
+        Psn.searchTitles(index.map { it.title }, query).map { t -> index.first { it.title == t } }
+    }
+
     suspend fun trophies(hit: PsnHit): List<TrophyDef> = withContext(Dispatchers.IO) {
         val access = access() ?: throw com.gamesbacklog.core.PsnException("Entre na PSN em Ajustes para baixar esta lista.")
         Psn.trophies(access, hit.title, hit.accountId)
