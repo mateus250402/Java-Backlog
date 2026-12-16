@@ -64,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
+import com.gamesbacklog.app.data.TROPHY_PLATFORMS
 import com.gamesbacklog.core.Game
 
 @Composable
@@ -275,5 +276,3 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
         }
     }
 }
-
-private val TROPHY_PLATFORMS = setOf("PlayStation", "PC", "Xbox")

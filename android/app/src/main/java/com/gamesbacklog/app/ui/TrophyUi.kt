@@ -140,30 +140,72 @@ private fun TrophyProgress(data: GameTrophies) {
     }
 }
 
+/** Looks for the game's list by itself the first time it is shown; the picker stays as a fallback. */
+@Composable
+private fun rememberAutoFind(game: Game, missing: Boolean): Pair<Boolean, () -> Unit> {
+    val store = trophyStore()
+    val repo = LocalRepository.current
+    val scope = rememberCoroutineScope()
+    var searching by remember(game.id) { mutableStateOf(false) }
+    val run: (Boolean) -> Unit = { force ->
+        if (!searching) {
+            searching = true
+            scope.launch {
+                store.autoFind(game, repo, force)
+                searching = false
+            }
+        }
+    }
+    LaunchedEffect(game.id, missing) { if (missing) run(false) }
+    return searching to { run(true) }
+}
+
 /** "Troféus" card on the game screen. */
 @Composable
 fun GameTrophyCard(game: Game, onOpen: () -> Unit) {
     val store = trophyStore()
     val data by remember(game.id) { store.forGame(game.id) }.collectAsState(initial = null)
+    var loaded by remember(game.id) { mutableStateOf(false) }
+    LaunchedEffect(game.id) { store.forGame(game.id).collect { loaded = true } }
     var choosing by remember { mutableStateOf(false) }
+    val (searching, retry) = rememberAutoFind(game, missing = loaded && data == null)
 
     SectionCard("Troféus") {
         val d = data
         if (d == null) {
-            Text(
-                "Puxe a lista de troféus do jogo e marque os que você pegou, mesmo jogando offline.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
-                Text("  Buscar lista de troféus")
+            if (searching || !loaded) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("  Procurando a lista de troféus…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Text(
+                    "Não achei a lista deste jogo sozinho. Tente de novo mais tarde ou escolha a lista.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = retry, modifier = Modifier.weight(1f)) { Text("Tentar de novo") }
+                    OutlinedButton(onClick = { choosing = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
+                        Text("  Escolher")
+                    }
+                }
             }
         } else {
             TrophyProgress(d)
             Spacer(Modifier.height(10.dp))
             TrophyCounts(d)
+            val recent = d.trophies.filter { it.earned }.maxByOrNull { it.earnedAt ?: 0 }
+            recent?.let {
+                Text(
+                    "Último: ${it.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.EmojiEvents, null, Modifier.size(18.dp))
@@ -173,6 +215,95 @@ fun GameTrophyCard(game: Game, onOpen: () -> Unit) {
     }
 
     if (choosing) TrophyListPicker(game, onDismiss = { choosing = false }, onChosen = { choosing = false; onOpen() })
+}
+
+/** One line for a game card: "🏆 12/45" with a thin bar; nothing while the game has no list. */
+@Composable
+fun TrophyLine(gameId: Long, modifier: Modifier = Modifier) {
+    val store = trophyStore()
+    val data by remember(gameId) { store.forGame(gameId) }.collectAsState(initial = null)
+    val d = data ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.EmojiEvents, null, tint = trophyColor(TrophyType.GOLD), modifier = Modifier.size(16.dp))
+        Text(" ${d.earned}/${d.total}", style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.size(8.dp))
+        LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape))
+    }
+}
+
+/**
+ * After a session: what you got and where you stopped, in one optional sheet. Missing trophies come
+ * easiest first, with a search; nothing is required.
+ */
+@Composable
+fun SessionEndSheet(game: Game, onDismiss: () -> Unit) {
+    val store = trophyStore()
+    val scope = rememberCoroutineScope()
+    val data by remember(game.id) { store.forGame(game.id) }.collectAsState(initial = null)
+    val diary = (LocalContext.current.applicationContext as BacklogApp).diary
+    val note by remember(game.id) { diary.note(game.id) }.collectAsState(initial = null)
+    var text by remember(note) { mutableStateOf(note?.text.orEmpty()) }
+    var query by remember { mutableStateOf("") }
+    val sessionStart = remember { System.currentTimeMillis() - 1 }
+
+    ModalBottomSheet(onDismissRequest = {
+        if (text.trim() != note?.text.orEmpty()) scope.launch { diary.setNote(game.id, text) }
+        onDismiss()
+    }) {
+        LazyColumn(
+            Modifier.fillMaxWidth().navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text("Fim da sessão", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(game.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Onde parei? (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            val d = data
+            if (d != null) {
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Pegou algum troféu?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Buscar troféu") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+                val q = query.trim().lowercase()
+                // Marked during this sheet stay visible, so a wrong tap can be undone.
+                val shown = d.trophies
+                    .filter { !it.earned || (it.earnedAt ?: 0) >= sessionStart }
+                    .filter { q.isEmpty() || q in it.name.lowercase() || q in it.description.lowercase() }
+                    .sortedByDescending { it.rarity ?: -1.0 }
+                    .take(if (q.isEmpty()) 25 else 60)
+                items(shown, key = { it.id }) { t ->
+                    TrophyRow(t) { earned -> scope.launch { store.setEarned(t, earned, game.id) } }
+                }
+            }
+            item {
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(
+                    onClick = {
+                        scope.launch { diary.setNote(game.id, text) }
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Pronto") }
+            }
+        }
+    }
 }
 
 /** Searches Exophase for the game's lists (PS4, PS5, regions, Steam...) and lets the user pick one. */
@@ -320,9 +451,7 @@ fun TrophyScreen(gameId: Long) {
         }
         if (d == null) {
             item {
-                Text("Este jogo ainda não tem lista de troféus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { choosing = true }) { Text("Buscar lista de troféus") }
+                game?.let { GameTrophyCard(it) {} }
             }
         } else {
             item {
@@ -362,7 +491,7 @@ fun TrophyScreen(gameId: Long) {
             }
             items(shown, key = { it.id }) { t ->
                 TrophyRow(t) { earned ->
-                    scope.launch { store.setEarned(t, earned) }
+                    scope.launch { store.setEarned(t, earned, gameId) }
                 }
             }
         }
@@ -438,5 +567,49 @@ private fun TrophyRow(trophy: Trophy, onToggle: (Boolean) -> Unit) {
             }
             Checkbox(checked = trophy.earned, onCheckedChange = onToggle)
         }
+    }
+}
+
+/** Stats: trophies marked overall and this month, and the rarest one. Hidden until there is one. */
+@Composable
+fun TrophyStatsCard() {
+    val store = trophyStore()
+    val repo = LocalRepository.current
+    val earned by store.earned.collectAsState(initial = emptyList())
+    val games by repo.games.collectAsState(initial = emptyList())
+    if (earned.isEmpty()) return
+    val monthStart = remember { java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val thisMonth = earned.count { (it.earnedAt ?: 0) >= monthStart }
+    val rarest = earned.filter { it.rarity != null && it.type != TrophyType.PLATINUM }.minByOrNull { it.rarity!! }
+    SectionCard("Troféus") {
+        Row(Modifier.fillMaxWidth()) {
+            TrophyNumber("${earned.size}", "marcados", Modifier.weight(1f))
+            TrophyNumber("$thisMonth", "este mês", Modifier.weight(1f))
+            TrophyNumber("${earned.count { it.type == TrophyType.PLATINUM }}", "platinas", Modifier.weight(1f))
+        }
+        rarest?.let { t ->
+            val title = games.firstOrNull { it.id == t.gameId }?.title.orEmpty()
+            Spacer(Modifier.height(12.dp))
+            Text("O mais raro", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                AsyncImage(t.iconUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentScale = ContentScale.Crop)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(t.name, fontWeight = FontWeight.Bold)
+                    Text(
+                        "$title · ${"%.1f".format(Locale.forLanguageTag("pt-BR"), t.rarity)}% dos jogadores",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrophyNumber(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

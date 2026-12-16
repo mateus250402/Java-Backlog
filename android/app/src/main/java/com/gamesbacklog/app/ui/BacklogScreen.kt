@@ -219,6 +219,7 @@ private fun PlayingCard(game: Game, onClick: () -> Unit) {
                     game.platform + (game.hours?.let { " · " + formatHours(it) } ?: ""),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                TrophyLine(game.id, Modifier.padding(top = 6.dp))
             }
         }
         PlatformBorder(game.platform, colors, colored = true)

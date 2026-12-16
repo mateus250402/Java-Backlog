@@ -92,6 +92,69 @@ object Trophies {
         }
     }
 
+    // ---- Steam (no key, no account): the community achievements page carries the whole list as JSON ----
+
+    fun steamUrl(appId: Long) = "https://steamcommunity.com/stats/$appId/achievements/"
+
+    fun steamIcon(appId: Long, file: String) = "https://shared.fastly.steamstatic.com/community_assets/images/apps/$appId/$file"
+
+    /** Steam app id from IGDB external_games rows (their store URL). */
+    fun steamAppId(externalGamesJson: String): Long? = runCatching {
+        json.parseToJsonElement(externalGamesJson).jsonArray.firstNotNullOfOrNull { el ->
+            val url = (el as? JsonObject)?.str("url") ?: return@firstNotNullOfOrNull null
+            Regex("""store\.steampowered\.com/app/(\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        }
+    }.getOrNull()
+
+    fun fetchSteam(appId: Long, http: (String) -> String = ::get): List<TrophyDef> {
+        val defs = parseSteam(http(steamUrl(appId)), appId)
+        if (defs.isEmpty()) throw TrophyException("Este jogo não tem conquistas na Steam.")
+        return defs
+    }
+
+    /**
+     * The page embeds its data as `"queryData":"<json>"`: the schema (names, descriptions, icons,
+     * in the language of the Steam_Language cookie) and the global unlock percentages.
+     */
+    fun parseSteam(html: String, appId: Long): List<TrophyDef> {
+        val literal = stringLiteralAfter(html, "\"queryData\":") ?: return emptyList()
+        val data = json.parseToJsonElement(json.decodeFromString<String>(literal)).jsonObject
+        val queries = data["queries"]?.jsonArray ?: return emptyList()
+        fun dataOf(kind: String) = queries.firstNotNullOfOrNull { q ->
+            val o = q as? JsonObject ?: return@firstNotNullOfOrNull null
+            val key = o["queryKey"]?.jsonArray?.lastOrNull()?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+            if (key == kind) o["state"]?.jsonObject?.get("data") as? JsonObject else null
+        }
+        val percent = dataOf("globalpercentages")?.get("percentages") as? JsonObject
+        val groups = dataOf("schema_v2")?.get("groups")?.jsonArray ?: return emptyList()
+        return groups.flatMap { g -> (g as? JsonObject)?.get("achievements")?.jsonArray.orEmpty() }.mapNotNull { a ->
+            val o = a as? JsonObject ?: return@mapNotNull null
+            val key = o.str("internal_key")
+            TrophyDef(
+                name = o.str("name") ?: return@mapNotNull null,
+                description = o.str("description").orEmpty(),
+                iconUrl = o.str("icon_achieved")?.let { steamIcon(appId, it) },
+                type = null,
+                rarity = key?.let { percent?.get(it)?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() },
+            )
+        }
+    }
+
+    /** The JS string literal right after [marker], quotes included (a scan: a regex overflows on long strings). */
+    private fun stringLiteralAfter(text: String, marker: String): String? {
+        val start = text.indexOf(marker).takeIf { it >= 0 }?.let { it + marker.length } ?: return null
+        if (start >= text.length || text[start] != '"') return null
+        var i = start + 1
+        while (i < text.length) {
+            when (text[i]) {
+                '\\' -> i += 2
+                '"' -> return text.substring(start, i + 1)
+                else -> i++
+            }
+        }
+        return null
+    }
+
     private fun JsonObject.str(key: String): String? = this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
 
     private val anchor = Regex(
@@ -167,6 +230,7 @@ object Trophies {
             conn.setRequestProperty("Accept", if ("api.exophase" in url) "application/json, text/plain, */*" else "text/html,application/xhtml+xml,*/*;q=0.8")
             conn.setRequestProperty("Referer", "https://www.exophase.com/")
             if ("api.exophase" in url) conn.setRequestProperty("Origin", "https://www.exophase.com")
+            if ("steamcommunity.com" in url) conn.setRequestProperty("Cookie", "Steam_Language=brazilian")
             val code = conn.responseCode
             if (code !in 200..299) throw TrophyException("A Exophase respondeu com erro $code.", code)
             return conn.inputStream.bufferedReader().use { it.readText() }

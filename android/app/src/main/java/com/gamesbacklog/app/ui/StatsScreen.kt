@@ -69,6 +69,7 @@ fun StatsScreen() {
             }
         }
         ActivityCard(onLog = { logging = true })
+        TrophyStatsCard()
         if (s.queueTime.total > 0) {
             SectionCard("Tempo para zerar a fila") {
                 val q = s.queueTime

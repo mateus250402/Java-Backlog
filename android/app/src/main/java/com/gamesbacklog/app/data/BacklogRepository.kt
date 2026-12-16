@@ -115,6 +115,15 @@ class BacklogRepository(
 
     suspend fun info(game: Game): GameResult? = withContext(Dispatchers.IO) { matchFor(game) }
 
+    /** The game's Steam app id, from IGDB's store links; null when it is not on Steam. */
+    suspend fun steamAppId(game: Game): Long? = withContext(Dispatchers.IO) {
+        val c = igdb()
+        val id = game.igdbId?.takeIf { it > 0 } ?: matchFor(game, c)?.id ?: return@withContext null
+        com.gamesbacklog.core.Trophies.steamAppId(
+            c.raw("fields uid, url; where game = $id; limit 50;", "https://api.igdb.com/v4/external_games"),
+        )
+    }
+
     private suspend fun matchFor(game: Game, client: IgdbClient? = null): GameResult? {
         val c = client ?: igdb()
         game.igdbId?.takeIf { it > 0 }?.let { id -> c.query(IgdbQueries.byId(id)).firstOrNull()?.let { return it } }
