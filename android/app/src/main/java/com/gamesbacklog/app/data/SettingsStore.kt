@@ -59,6 +59,17 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[recentKey] = titles.joinToString("\n") }
     }
 
+    private val playingOrderKey = stringPreferencesKey("playing_order")
+
+    /** Order the user chose for the "Jogando agora" cards (game ids, first = top). */
+    val playingOrder: Flow<List<Long>> = context.dataStore.data.map { prefs ->
+        prefs[playingOrderKey].orEmpty().split(",").mapNotNull { it.trim().toLongOrNull() }
+    }
+
+    suspend fun setPlayingOrder(ids: List<Long>) {
+        context.dataStore.edit { it[playingOrderKey] = ids.joinToString(",") }
+    }
+
     private val profileNameKey = stringPreferencesKey("profile_name")
 
     /** Name sent along with shared links, so the friend knows who it came from. */

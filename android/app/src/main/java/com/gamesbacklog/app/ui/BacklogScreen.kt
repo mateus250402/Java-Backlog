@@ -101,6 +101,7 @@ fun BacklogScreen(
     val all by vm.allGames.collectAsState()
     val filter by vm.filter.collectAsState()
     val collections by vm.collections.collectAsState()
+    val playing by vm.playing.collectAsState()
     val franchises by vm.franchises.collectAsState()
     var pickingFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.gamesbacklog.core.GameCollection?>(null) }
     var creatingCollection by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -130,10 +131,9 @@ fun BacklogScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         if (!all.isNullOrEmpty()) {
-            val playing = all.orEmpty().filter { it.playing }
             if (playing.isNotEmpty() && filter.isDefault) {
-                items(playing, key = { "playing-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { game ->
-                    PlayingCard(game) { onOpenGame(game.id) }
+                item(key = "playing", span = { GridItemSpan(maxLineSpan) }) {
+                    NowPlayingSection(playing, onOpen = onOpenGame, onReorder = vm::setPlayingOrder)
                 }
             }
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
@@ -193,36 +193,6 @@ fun BacklogScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlayingCard(game: Game, onClick: () -> Unit) {
-    val colors = platformColors(game.platform, played = true, platinumed = false)
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = colors.background),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary),
-        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir ${game.title}", onClick = onClick),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Cover(game.coverUrl, Modifier.width(84.dp).aspectRatio(3f / 4f))
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Pill("▶ Jogando agora", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary)
-                Text(
-                    game.title, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                    fontFamily = MaterialTheme.typography.titleMedium.fontFamily, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp),
-                )
-                Text(
-                    game.platform + (game.hours?.let { " · " + formatHours(it) } ?: ""),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TrophyLine(game.id, Modifier.padding(top = 6.dp))
-            }
-        }
-        PlatformBorder(game.platform, colors, colored = true)
     }
 }
 
