@@ -465,10 +465,7 @@ class BacklogRepository(
             themes.take(1).forEach { t -> add("t0" to IgdbQueries.preferred(emptyList(), listOf(t), minYear, maxYear, offset(), limit = 80)) }
             add("gems" to IgdbQueries.gems(genres, themes, minYear, maxYear, offset(25).coerceAtMost(100)))
             if (favorites.isNotEmpty()) add("similar" to IgdbQueries.similarOf(favorites))
-            add("trending" to IgdbQueries.trending(minYear, maxYear))
             add("acclaimed" to IgdbQueries.acclaimed(minYear, maxYear))
-            add("retro" to IgdbQueries.retro(genres, themes, offset()))
-            add("retroTop" to IgdbQueries.retroClassics(offset().coerceAtMost(200)))
         }
         val res = client.multi(queries)
         fun list(name: String) = res.games(name)
@@ -488,9 +485,10 @@ class BacklogRepository(
                 }
         }
         val gems = list("gems")
-        val trending = list("trending")
+        // "Em alta" and "Retro" tabs were removed: no longer asked to IGDB.
+        val trending = emptyList<GameResult>()
         val acclaimed = list("acclaimed")
-        val retro = list("retro") + list("retroTop")
+        val retro = emptyList<GameResult>()
 
         val recent = settings.recentRecommendations()
         val result = Recommender.buildResult(
