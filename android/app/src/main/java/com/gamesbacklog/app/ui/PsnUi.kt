@@ -106,6 +106,7 @@ fun PsnSection() {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     Text("  Atualizar agora")
                 }
+                PsnExtraProfiles()
                 TextButton(onClick = { scope.launch { app.psn.signOut() } }) {
                     Text("Sair da PSN", color = MaterialTheme.colorScheme.error)
                 }
@@ -158,4 +159,51 @@ private fun PsnCodeDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
         confirmButton = { Button(onClick = { npsso?.let(onCode) }, enabled = npsso != null) { Text("Conectar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Public profiles whose games also feed the search, for games no friend has played. */
+@Composable
+private fun PsnExtraProfiles() {
+    val app = LocalContext.current.applicationContext as BacklogApp
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    val profiles by app.psn.extraProfiles.collectAsState(initial = emptyList())
+    var id by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Perfis extras para busca", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "Se um jogo não aparece porque nenhum amigo jogou, adicione o ID da PSN de alguém com troféus públicos e muitos jogos, " +
+                "como um caçador de troféus do ranking do PSNProfiles. O app só lê a lista de jogos dessa pessoa.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        profiles.forEach { p ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p, modifier = Modifier.weight(1f))
+                TextButton(enabled = !busy, onClick = { scope.launch { busy = true; app.psn.removeProfile(p); busy = false } }) { Text("Remover") }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.OutlinedTextField(
+                value = id,
+                onValueChange = { id = it.trim() },
+                label = { Text("ID da PSN") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                enabled = id.length >= 3 && !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val r = runCatching { app.psn.addProfile(id) }
+                        busy = false
+                        if (r.isSuccess) id = ""
+                        snackbar.showSnackbar(r.fold({ "Perfil adicionado: $it listas conhecidas" }, { it.message ?: "Falhou" }))
+                    }
+                },
+            ) { Text(if (busy) "Lendo…" else "Adicionar") }
+        }
+    }
 }

@@ -349,7 +349,8 @@ fun TrophyListPicker(game: Game, onDismiss: () -> Unit, onChosen: () -> Unit) {
                 loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 12.dp))
                 results?.isEmpty() == true -> Text(
-                    "Nenhuma lista encontrada para \"$searched\" em ${game.platform}. Tente outro nome, como o título em inglês.",
+                    "Nenhuma lista encontrada para \"$searched\" em ${game.platform}. Tente outro nome, como o título em inglês, " +
+                        "ou adicione um perfil extra em Ajustes → APIs e contas → PlayStation Network.",
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
                 else -> LazyColumn(Modifier.height(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,6 +387,15 @@ fun TrophyListPicker(game: Game, onDismiss: () -> Unit, onChosen: () -> Unit) {
                         }
                     }
                 }
+            }
+            if (results?.isNotEmpty() == true && !loading) {
+                Text(
+                    "Não achou a versão certa (PS4, PS5)? A PSN só mostra jogos que você ou um amigo jogou online. " +
+                        "Adicione um perfil extra em Ajustes → APIs e contas → PlayStation Network.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -460,6 +470,11 @@ fun TrophyScreen(gameId: Long) {
                         TrophyProgress(d)
                         Spacer(Modifier.height(10.dp))
                         TrophyCounts(d)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { choosing = true }, modifier = Modifier.weight(1f)) { Text("Trocar lista") }
+                            OutlinedButton(onClick = { confirmRemove = true }, modifier = Modifier.weight(1f)) { Text("Remover lista") }
+                        }
                     }
                 }
             }
