@@ -88,6 +88,9 @@ interface TrophyDao {
     @Query("SELECT game_id FROM trophy_lists")
     suspend fun gamesWithList(): List<Long>
 
+    @Query("SELECT * FROM trophy_lists")
+    suspend fun allLists(): List<TrophyListEntity>
+
     @Query("SELECT * FROM trophies WHERE earned_at IS NOT NULL AND game_id IN (SELECT id FROM games) ORDER BY earned_at DESC")
     fun observeEarned(): Flow<List<TrophyEntity>>
 
@@ -135,7 +138,7 @@ private const val SOURCE_STEAM_FOR_PS = "Lista da versão Steam"
 
 val TROPHY_PLATFORMS = setOf("PlayStation", "PC", "Xbox")
 
-class TrophyStore(private val context: android.content.Context, private val dao: TrophyDao) {
+class TrophyStore(private val context: android.content.Context, private val dao: TrophyDao, private val psn: PsnStore) {
     /** Plain request first; when a site blocks it (Cloudflare), the same URL through a hidden WebView. */
     private fun http(url: String): String = try {
         Trophies.get(url)
@@ -166,6 +169,13 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         if (!force && (tried[game.id] ?: 0L) > now - 3_600_000) return@withContext false
         tried[game.id] = now
         val ps = game.platform == "PlayStation"
+        // PlayStation: the real list (types and all) from PSN, found through the user's or a friend's games.
+        if (ps) {
+            val hit = runCatching { psn.find(game.title) }.getOrNull()
+            if (hit != null && runCatching { load(game.id, PsnStore.url(hit), hit.title.name, "PSN · ${hit.title.platform}") }.isSuccess) {
+                return@withContext true
+            }
+        }
         val appId = runCatching { repo.steamAppId(game) }.getOrNull()
         if (appId != null && runCatching { load(game.id, Trophies.steamUrl(appId), game.title, if (ps) SOURCE_STEAM_FOR_PS else SOURCE_STEAM) }.isSuccess) {
             return@withContext true
@@ -182,6 +192,18 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         games.filter { it.playing && it.platform in TROPHY_PLATFORMS && it.id !in have }.forEach { runCatching { autoFind(it, repo) } }
     }
 
+    /**
+     * Right after signing in to PSN: PlayStation games in progress with no list, and those using the
+     * Steam stand-in, get their real PSN list (marks are kept by name).
+     */
+    suspend fun afterPsnSignIn(games: List<com.gamesbacklog.core.Game>, repo: BacklogRepository) = withContext(Dispatchers.IO) {
+        tried.clear()
+        val lists = dao.allLists().associateBy { it.gameId }
+        games.filter { g ->
+            g.platform == "PlayStation" && (lists[g.id]?.platform == SOURCE_STEAM_FOR_PS || (lists[g.id] == null && g.playing))
+        }.forEach { runCatching { autoFind(it, repo, force = true) } }
+    }
+
     suspend fun search(title: String, platform: String): List<TrophyList> =
         withContext(Dispatchers.IO) { Trophies.search(title, platform, ::http) }
 
@@ -192,7 +214,12 @@ class TrophyStore(private val context: android.content.Context, private val dao:
 
     private suspend fun load(gameId: Long, url: String, title: String, platform: String) = withContext(Dispatchers.IO) {
         val steamApp = Regex("""steamcommunity\.com/stats/(\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull()
-        var defs = if (steamApp != null) Trophies.fetchSteam(steamApp, ::http) else Trophies.fetch(url, ::http)
+        val psnHit = PsnStore.fromUrl(url)
+        var defs = when {
+            psnHit != null -> psn.trophies(psnHit)
+            steamApp != null -> Trophies.fetchSteam(steamApp, ::http)
+            else -> Trophies.fetch(url, ::http)
+        }
         if (platform == SOURCE_STEAM_FOR_PS && defs.none { it.type == TrophyType.PLATINUM }) {
             defs = listOf(TrophyDef("Platina", "Conquiste todos os outros troféus", null, TrophyType.PLATINUM, null)) + defs
         }

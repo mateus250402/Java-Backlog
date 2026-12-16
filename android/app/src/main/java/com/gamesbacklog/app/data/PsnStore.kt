@@ -1,0 +1,144 @@
+package com.gamesbacklog.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.gamesbacklog.core.Psn
+import com.gamesbacklog.core.PsnTitle
+import com.gamesbacklog.core.PsnTokens
+import com.gamesbacklog.core.TrophyDef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+private val Context.psnData by preferencesDataStore(name = "psn")
+
+/** Who played a trophy set: the account whose earned view gives its rarity. */
+data class PsnHit(val title: PsnTitle, val accountId: String)
+
+/**
+ * PSN sign-in (tokens kept on the phone only) and an index of the trophy sets the user and their
+ * friends have played, so a game's PlayStation list can be found by name, even for games the user
+ * plays offline.
+ */
+class PsnStore(private val context: Context) {
+    private val refreshKey = stringPreferencesKey("refresh")
+    private val refreshExpKey = longPreferencesKey("refresh_exp")
+    private val accessKey = stringPreferencesKey("access")
+    private val accessExpKey = longPreferencesKey("access_exp")
+    private val indexedAtKey = longPreferencesKey("indexed_at")
+    private val lock = Mutex()
+    private val indexFile get() = File(context.filesDir, "psn_titles.json")
+
+    val signedIn: Flow<Boolean> = context.psnData.data.map { prefs ->
+        !prefs[refreshKey].isNullOrBlank() && (prefs[refreshExpKey] ?: 0L) > System.currentTimeMillis()
+    }
+
+    /** How many trophy sets the index knows, and when it was built (0 = never). */
+    val indexedAt: Flow<Long> = context.psnData.data.map { it[indexedAtKey] ?: 0L }
+
+    suspend fun signIn(code: String) = withContext(Dispatchers.IO) {
+        save(Psn.exchangeCode(code))
+        runCatching { rebuildIndex() }
+    }
+
+    suspend fun signOut() = withContext(Dispatchers.IO) {
+        context.psnData.edit { it.clear() }
+        indexFile.delete()
+    }
+
+    private suspend fun save(t: PsnTokens) {
+        context.psnData.edit {
+            it[accessKey] = t.access
+            it[accessExpKey] = t.accessExpiresAt
+            it[refreshKey] = t.refresh
+            it[refreshExpKey] = t.refreshExpiresAt
+        }
+    }
+
+    /** A valid access token, renewed with the refresh token when needed; null when signed out. */
+    private suspend fun access(): String? = lock.withLock {
+        val prefs = context.psnData.data.first()
+        val now = System.currentTimeMillis()
+        prefs[accessKey]?.takeIf { (prefs[accessExpKey] ?: 0L) > now }?.let { return@withLock it }
+        val refresh = prefs[refreshKey]?.takeIf { (prefs[refreshExpKey] ?: 0L) > now } ?: return@withLock null
+        val t = Psn.refresh(refresh)
+        save(t)
+        t.access
+    }
+
+    /** Own trophy titles plus every friend whose trophies are visible. Returns how many sets it knows. */
+    suspend fun rebuildIndex(): Int = withContext(Dispatchers.IO) {
+        val access = access() ?: return@withContext 0
+        val hits = LinkedHashMap<String, PsnHit>()
+        Psn.titles(access).forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, "me")) }
+        Psn.friends(access).forEach { friend ->
+            runCatching { Psn.titles(access, friend) }.getOrNull()?.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, friend)) }
+        }
+        writeIndex(hits.values)
+        context.psnData.edit { it[indexedAtKey] = System.currentTimeMillis() }
+        hits.size
+    }
+
+    /** The game's trophy set by name; rebuilds a day-old index first, and once more on a miss. */
+    suspend fun find(gameTitle: String): PsnHit? = withContext(Dispatchers.IO) {
+        if (access() == null) return@withContext null
+        val age = System.currentTimeMillis() - (context.psnData.data.first()[indexedAtKey] ?: 0L)
+        var index = if (age > 86_400_000) null else readIndex()
+        if (index == null) { runCatching { rebuildIndex() }; index = readIndex() }
+        fun pick(list: List<PsnHit>) = Psn.bestTitle(list.map { it.title }, gameTitle)?.let { t -> list.first { it.title == t } }
+        pick(index.orEmpty()) ?: if (age > 3_600_000) {
+            runCatching { rebuildIndex() }
+            pick(readIndex().orEmpty())
+        } else null
+    }
+
+    suspend fun trophies(hit: PsnHit): List<TrophyDef> = withContext(Dispatchers.IO) {
+        val access = access() ?: throw com.gamesbacklog.core.PsnException("Entre na PSN em Ajustes para baixar esta lista.")
+        Psn.trophies(access, hit.title, hit.accountId)
+    }
+
+    private fun writeIndex(hits: Collection<PsnHit>) {
+        val arr = JSONArray()
+        hits.forEach { h ->
+            arr.put(
+                JSONObject()
+                    .put("id", h.title.npCommunicationId).put("svc", h.title.service).put("name", h.title.name)
+                    .put("platform", h.title.platform).put("icon", h.title.iconUrl ?: "").put("total", h.title.total)
+                    .put("account", h.accountId),
+            )
+        }
+        indexFile.writeText(arr.toString())
+    }
+
+    private fun readIndex(): List<PsnHit>? = runCatching {
+        val arr = JSONArray(indexFile.readText())
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PsnHit(
+                PsnTitle(o.getString("id"), o.getString("svc"), o.getString("name"), o.getString("platform"), o.optString("icon").ifBlank { null }, o.optInt("total")),
+                o.getString("account"),
+            )
+        }
+    }.getOrNull()
+
+    companion object {
+        /** Saved in [TrophyListEntity.url] for a PSN list. */
+        fun url(hit: PsnHit) = "psn:${hit.title.npCommunicationId}:${hit.title.service}:${hit.accountId}"
+
+        fun fromUrl(url: String): PsnHit? {
+            val p = url.removePrefix("psn:").split(':')
+            if (!url.startsWith("psn:") || p.size < 3) return null
+            return PsnHit(PsnTitle(p[0], p[1], "", "", null, 0), p[2])
+        }
+    }
+}
