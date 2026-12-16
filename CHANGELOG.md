@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.410 (16/12/2026)
+- Nova aba "Em breve" nas Recomendações: os jogos que ainda vão sair e que a galera mais aguarda
+- "Acompanhar" coloca o jogo em Aguardados, com contagem regressiva e aviso no dia do lançamento
+
 ## 1.3.407 (15/12/2026)
 - A franquia FIFA agora inclui os EA Sports FC
 
