@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.467 (16/12/2026)
+- Jogando agora: quadrados, sem borda laranja e reordenar arrastando
+
 ## 1.3.466 (16/12/2026)
 - Tutorial: cada tela mostra suas dicas na primeira vez que você abre (dá para pular).
 - Ajustes → Tutorial e dicas: rever o tutorial do começo ou ler todas as dicas.
