@@ -42,6 +42,34 @@ object Psn {
         "$AUTH/authorize?access_type=offline&client_id=$CLIENT_ID&redirect_uri=${enc(REDIRECT)}" +
             "&response_type=code&scope=${enc(SCOPE)}"
 
+    /** Page that shows the NPSSO token once signed in at playstation.com in a normal browser. */
+    const val NPSSO_URL = "https://ca.account.sony.com/api/v1/ssocookie"
+    const val SIGNIN_URL = "https://www.playstation.com/"
+
+    /** Accepts the raw 64-char token or the whole {"npsso":"…"} the page shows. */
+    fun npssoFrom(text: String): String? {
+        val t = text.trim()
+        Regex("\"npsso\"\\s*:\\s*\"([A-Za-z0-9]+)\"").find(t)?.let { return it.groupValues[1] }
+        return Regex("\\b[A-Za-z0-9]{64}\\b").find(t)?.value
+    }
+
+    /** NPSSO → authorization code: Sony's authorize answers with a redirect that carries it. */
+    fun codeFromNpsso(npsso: String): String {
+        val c = (java.net.URI(loginUrl).toURL().openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            setRequestProperty("Cookie", "npsso=$npsso")
+            connectTimeout = 20_000
+            readTimeout = 20_000
+        }
+        try {
+            val location = c.getHeaderField("Location") ?: throw PsnException("A Sony não respondeu ao código (${c.responseCode}).")
+            return codeFrom(location)
+                ?: throw PsnException("Código inválido ou expirado. Entre de novo no site e copie um código novo.")
+        } finally {
+            c.disconnect()
+        }
+    }
+
     fun codeFrom(redirectUrl: String): String? =
         Regex("[?&]code=([^&#]+)").find(redirectUrl)?.groupValues?.get(1)
 
