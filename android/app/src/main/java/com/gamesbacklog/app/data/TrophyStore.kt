@@ -220,17 +220,21 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         upgradeToPsn(games)
     }
 
-    /** Manual search: PSN lists first (when signed in), then Exophase's. */
+    /**
+     * Manual search: PSN lists (yours first, marked "você jogou"). Exophase only when PSN has nothing,
+     * since its pages are often blocked and would fail to load.
+     */
     suspend fun search(title: String, platform: String): List<TrophyList> = withContext(Dispatchers.IO) {
         val fromPsn = if (platform == "PC") emptyList() else runCatching { psn.search(title) }.getOrDefault(emptyList()).map {
-            TrophyList(it.title.name, listOf("PSN · ${it.title.platform}"), "psn", PsnStore.url(it), it.title.total, it.title.iconUrl)
+            val mine = if (it.accountId == "me") " · você jogou" else ""
+            TrophyList(it.title.name, listOf("PSN · ${it.title.platform}$mine"), "psn", PsnStore.url(it), it.title.total, it.title.iconUrl)
         }
-        val other = runCatching { Trophies.search(title, platform, ::http) }
-        if (fromPsn.isEmpty()) other.getOrThrow() else fromPsn + other.getOrDefault(emptyList())
+        if (fromPsn.isNotEmpty()) fromPsn else Trophies.search(title, platform, ::http)
     }
 
     /** Downloads [list] and makes it the game's list; marks already made on the old list are kept. */
-    suspend fun choose(gameId: Long, list: TrophyList) = load(gameId, list.url, list.title, list.platforms.joinToString(" / "))
+    suspend fun choose(gameId: Long, list: TrophyList) =
+        load(gameId, list.url, list.title, list.platforms.joinToString(" / ").removeSuffix(" · você jogou"))
 
     suspend fun refresh(current: TrophyListEntity) = load(current.gameId, current.url, current.title, current.platform)
 

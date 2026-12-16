@@ -71,7 +71,7 @@ object Trophies {
 
     fun fetch(url: String, http: (String) -> String = ::get): List<TrophyDef> {
         val defs = parsePage(http(url))
-        if (defs.isEmpty()) throw TrophyException("Não consegui ler a lista de troféus.")
+        if (defs.isEmpty()) throw TrophyException("A Exophase bloqueou a leitura desta lista. Escolha uma lista da PSN ou da Steam.")
         return defs
     }
 
