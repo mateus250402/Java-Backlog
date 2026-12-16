@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.foundation.background
 import androidx.compose.material3.Button
@@ -51,7 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
@@ -132,20 +130,18 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
 
     val result = state.result
     val tabs = listOf(
-        Triple(Icons.Rounded.LocalFireDepartment, "Em alta", result?.trending.orEmpty()),
         Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
         Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
-        Triple(Icons.Rounded.VideogameAsset, "Retro", result?.retro.orEmpty()),
         Triple(Icons.Rounded.Event, "Em breve", emptyList()),
     )
-    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "Clássicos dos consoles antigos (até PS2, GameCube, Dreamcast, Xbox, GBA e DS) que combinam com seu gosto", "")
-    var tab by rememberSaveable { mutableIntStateOf(1) }
+    val subtitles = listOf("Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "")
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Each tab starts at the top instead of keeping the previous tab's scroll.
     LaunchedEffect(tab) { listState.scrollToItem(0) }
     val upcomingTab = tab == UpcomingTab
     LaunchedEffect(upcomingTab) { if (upcomingTab && state.upcoming == null) vm.loadUpcoming() }
-    // Games already in the backlog show "Acompanhando" in the "Em breve" tab.
+    // Games already in the backlog are left out of the "Em breve" tab: they are already awaited.
     val owned by repo.games.collectAsState(initial = emptyList())
     val ownedIds = androidx.compose.runtime.remember(owned) { owned.mapNotNull { it.igdbId }.toSet() }
     val ownedTitles = androidx.compose.runtime.remember(owned) { owned.map { it.title.lowercase() }.toSet() }
@@ -166,7 +162,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-    PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 0.dp) {
+    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
         tabs.forEachIndexed { index, (icon, label, games) ->
             Tab(
                 selected = tab == index,
@@ -186,7 +182,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
             item {
                 Column {
                     Text(
-                        "Os jogos que ainda vão sair e que a galera mais aguarda, pelo número de pessoas que seguem cada um no IGDB.",
+                        "Os jogos que ainda vão sair e que a galera mais aguarda, pelo número de pessoas que seguem cada um no IGDB. Os que você já acompanha não aparecem aqui.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -205,15 +201,13 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                     }
                 }
             }
-            val upcoming = state.upcoming
+            val upcoming = state.upcoming?.filterNot { u -> u.game.id?.let { it in ownedIds } == true || u.game.name.lowercase() in ownedTitles }
             if (upcoming != null && upcoming.isEmpty() && !state.upcomingLoading) {
                 item { EmptyState(Icons.Rounded.Event, "Nenhum lançamento encontrado", "Tente de novo mais tarde.") }
             }
             items(upcoming.orEmpty(), key = { "up-${it.game.id}" }) { u ->
-                val tracked = u.game.id?.let { it in ownedIds } == true || u.game.name.lowercase() in ownedTitles
                 PopularReleaseCard(
                     u,
-                    tracked = tracked,
                     onOpenSheet = {
                         quickInfo = u.game
                         quickAdd = com.gamesbacklog.core.Game(title = u.game.name, coverUrl = u.game.coverUrl, platform = guessPlatform(u.game), igdbId = u.game.id)
@@ -225,7 +219,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         item {
             Column {
                 Text(
-                    subtitles[tab] + if (tab == 1) ": parecidos com seus favoritos, continuações, joias escondidas e algo diferente para variar." else ".",
+                    subtitles[tab] + if (tab == 0) ": parecidos com seus favoritos, continuações, joias escondidas e algo diferente para variar." else ".",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -392,11 +386,11 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onOpenSheet:
 
 private val CardHeight = 164.dp
 
-private const val UpcomingTab = 4
+private const val UpcomingTab = 2
 
 /** "Em breve" card: same layout as the recommendation card, with the release date and how awaited the game is. */
 @Composable
-private fun PopularReleaseCard(item: UpcomingGame, tracked: Boolean, onOpenSheet: () -> Unit, onTrack: () -> Unit) {
+private fun PopularReleaseCard(item: UpcomingGame, onOpenSheet: () -> Unit, onTrack: () -> Unit) {
     val game = item.game
     val uri = LocalUriHandler.current
     val today = java.time.LocalDate.now()
@@ -432,7 +426,7 @@ private fun PopularReleaseCard(item: UpcomingGame, tracked: Boolean, onOpenSheet
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                         Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
                         Text(
-                            " ${PopularReleases.hypesLabel(item.hypes)} aguardando",
+                            " ${PopularReleases.hypesLabel(item.hypes)} seguindo no IGDB",
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -447,12 +441,11 @@ private fun PopularReleaseCard(item: UpcomingGame, tracked: Boolean, onOpenSheet
                     Spacer(Modifier.weight(1f))
                     FilledTonalButton(
                         onClick = onTrack,
-                        enabled = !tracked,
                         contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
                         modifier = Modifier.height(36.dp),
                     ) {
-                        Icon(if (tracked) Icons.Rounded.Check else Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
-                        Text(if (tracked) " Acompanhando" else " Acompanhar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
+                        Text(" Acompanhar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                 }
             }
