@@ -475,6 +475,20 @@ fun TrophyScreen(gameId: Long) {
                             OutlinedButton(onClick = { choosing = true }, modifier = Modifier.weight(1f)) { Text("Trocar lista") }
                             OutlinedButton(onClick = { confirmRemove = true }, modifier = Modifier.weight(1f)) { Text("Remover lista") }
                         }
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                scope.launch {
+                                    val r = runCatching { store.syncEarned(gameId) }
+                                    snackbar.showSnackbar(
+                                        r.fold(
+                                            { if (it == 0) "Nada novo para marcar (PSN ou perfil da Steam em Ajustes)" else "$it marcados pelo que você ganhou online" },
+                                            { it.message ?: "Não foi possível sincronizar" },
+                                        ),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Puxar troféus ganhos online") }
                     }
                 }
             }

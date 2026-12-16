@@ -196,6 +196,7 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         val have = dao.gamesWithList().toSet()
         games.filter { it.playing && it.platform in TROPHY_PLATFORMS && it.id !in have }.forEach { runCatching { autoFind(it, repo) } }
         upgradeToPsn(games)
+        syncAll()
     }
 
     /** Swaps non-PSN lists of non-PC games for the PSN list when PSN has one; marks are kept by name. */
@@ -253,6 +254,39 @@ class TrophyStore(private val context: android.content.Context, private val dao:
             TrophyListEntity(gameId, url, title, platform, System.currentTimeMillis()),
             defs.mapIndexed { i, d -> d.toEntity(gameId, i) },
         )
+        runCatching { syncEarned(gameId) }
+    }
+
+    /**
+     * Marks what the user already earned online: PSN lists from the signed-in account, Steam lists from
+     * the public Steam profile. Only adds marks; never removes one. Returns how many were marked.
+     */
+    suspend fun syncEarned(gameId: Long): Int = withContext(Dispatchers.IO) {
+        val list = dao.allLists().firstOrNull { it.gameId == gameId } ?: return@withContext 0
+        val earned: Map<String, Long> = PsnStore.fromUrl(list.url)?.let { psn.earned(it) }
+            ?: Regex("""steamcommunity\.com/stats/(\d+)""").find(list.url)?.groupValues?.get(1)?.toLongOrNull()?.let { app ->
+                val base = psn.steamProfile.first() ?: return@let emptyMap()
+                Trophies.parseSteamEarned(Trophies.get(Trophies.steamUserUrl(base, app)))
+            }
+            ?: emptyMap()
+        if (earned.isEmpty()) return@withContext 0
+        val rows = dao.trophies(gameId)
+        var n = 0
+        rows.filter { it.earnedAt == null }.forEach { r ->
+            earned[r.name.lowercase()]?.let { dao.setEarned(r.id, it); n++ }
+        }
+        // Lists without a platinum of their own (Steam stand-in): it follows once all others are earned.
+        val after = dao.trophies(gameId)
+        val platinum = after.firstOrNull { it.type == TrophyType.PLATINUM.name }
+        if (platinum != null && platinum.earnedAt == null && after.filter { it.id != platinum.id }.all { it.earnedAt != null }) {
+            dao.setEarned(platinum.id, after.mapNotNull { it.earnedAt }.maxOrNull() ?: System.currentTimeMillis()); n++
+        }
+        n
+    }
+
+    /** [syncEarned] for every game with a list; returns the total newly marked. */
+    suspend fun syncAll(): Int = withContext(Dispatchers.IO) {
+        dao.gamesWithList().sumOf { runCatching { syncEarned(it) }.getOrDefault(0) }
     }
 
     /** Marks or unmarks; the platinum follows by itself once every other trophy is marked. */

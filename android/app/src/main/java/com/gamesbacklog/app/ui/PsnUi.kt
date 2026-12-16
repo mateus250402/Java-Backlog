@@ -99,8 +99,9 @@ fun PsnSection() {
                         scope.launch {
                             val n = runCatching { app.psn.rebuildIndex() }
                             runCatching { app.trophies.afterPsnSignIn(repo.allGames(), repo) }
+                            val marked = runCatching { app.trophies.syncAll() }.getOrDefault(0)
                             busy = null
-                            snackbar.showSnackbar(n.fold({ "$it listas de troféus encontradas" }, { it.message ?: "Falhou" }))
+                            snackbar.showSnackbar(n.fold({ "$it listas conhecidas · $marked troféus marcados pelo que você ganhou" }, { it.message ?: "Falhou" }))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -206,6 +207,49 @@ private fun PsnExtraProfiles() {
                     }
                 },
             ) { Text(if (busy) "Lendo…" else "Adicionar") }
+        }
+    }
+}
+
+/** Ajustes: the user's public Steam profile, to mark achievements already unlocked. */
+@Composable
+fun SteamProfileSection() {
+    val app = LocalContext.current.applicationContext as BacklogApp
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    val saved by app.psn.steamProfile.collectAsState(initial = null)
+    var text by remember(saved) { mutableStateOf(saved.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Cole o link do seu perfil da Steam (ou o ID). O app marca sozinho as conquistas que você já desbloqueou. " +
+                "O perfil e os \"Detalhes de jogos\" precisam estar públicos nas configurações de privacidade da Steam.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.material3.OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text("Perfil da Steam") },
+            placeholder = { Text("steamcommunity.com/id/seunome") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            isError = text.isNotBlank() && com.gamesbacklog.core.Trophies.steamProfileBase(text) == null,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !busy && text.isNotBlank() && com.gamesbacklog.core.Trophies.steamProfileBase(text) != null,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        app.psn.setSteamProfile(com.gamesbacklog.core.Trophies.steamProfileBase(text))
+                        val n = runCatching { app.trophies.syncAll() }.getOrDefault(0)
+                        busy = false
+                        snackbar.showSnackbar("Perfil salvo · $n conquistas marcadas")
+                    }
+                },
+            ) { Text(if (busy) "Sincronizando…" else "Salvar e sincronizar") }
+            if (saved != null) TextButton(onClick = { scope.launch { app.psn.setSteamProfile(null) } }) { Text("Remover") }
         }
     }
 }

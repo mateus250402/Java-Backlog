@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 /** Categorias de Ajustes. Para incluir um item novo, adicione aqui e trate em [ConfigSectionScreen]. */
 enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
-    IGDB("igdb", "APIs e contas", "IGDB, PlayStation Network, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
+    IGDB("igdb", "APIs e contas", "IGDB, PlayStation Network, Steam, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar, backup automático e importar do PC", Icons.Rounded.CloudSync, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     HELP("tutorial", "Tutorial e dicas", "Rever as dicas de cada tela", Icons.Rounded.Lightbulb, "Sobre o app"),
@@ -161,6 +161,7 @@ fun ConfigSectionScreen(
             ConfigSection.IGDB -> {
                 SectionCard("Chaves da API IGDB") { IgdbSection() }
                 SectionCard("PlayStation Network") { PsnSection() }
+                SectionCard("Steam") { SteamProfileSection() }
                 SectionCard("Tempo para zerar e lançamentos") { GameDataSection() }
             }
             ConfigSection.BACKUP -> {
