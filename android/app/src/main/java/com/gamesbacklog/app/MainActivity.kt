@@ -21,6 +21,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,11 +102,18 @@ object Routes {
     const val SHARED = "shared?n={n}&id={id}&de={de}&rec={rec}"
     const val PICKS = "picks"
     const val UPCOMING = "upcoming"
+    const val DIARY = "diary/{id}"
+    const val TROPHIES = "trophies/{id}"
+    const val NEWS = "news"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
 
     fun game(id: Long) = "game/$id"
+
+    fun diary(id: Long) = "diary/$id"
+
+    fun trophies(id: Long) = "trophies/$id"
 
     fun config(section: ConfigSection) = "config/${section.key}"
 
@@ -217,6 +225,9 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.PICKS -> "Indicados por amigos"
                             Routes.CONFIG_SECTION -> ConfigSection.from(backStack?.arguments?.getString("section"))?.title ?: "Ajustes"
                             Routes.UPCOMING -> "Aguardados"
+                            Routes.DIARY -> "Diário"
+                            Routes.TROPHIES -> "Troféus"
+                            Routes.NEWS -> "Notícias e trailers"
                             Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
@@ -246,6 +257,9 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             }
                         }
                         if (current == Routes.BACKLOG) {
+                            IconButton(onClick = { nav.navigate(Routes.NEWS) { launchSingleTop = true } }) {
+                                Icon(Icons.Rounded.Newspaper, "Notícias e trailers")
+                            }
                             IconButton(onClick = { nav.navigate(Routes.STATS) { launchSingleTop = true } }) {
                                 Icon(Icons.Rounded.BarChart, "Estatísticas")
                             }
@@ -304,6 +318,8 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 GameDetailScreen(
                     id = entry.arguments?.getLong("id") ?: 0L,
                     onBack = { nav.popBackStack() },
+                    onOpenDiary = { nav.navigate(Routes.diary(entry.arguments?.getLong("id") ?: 0L)) { launchSingleTop = true } },
+                    onOpenTrophies = { nav.navigate(Routes.trophies(entry.arguments?.getLong("id") ?: 0L)) { launchSingleTop = true } },
                     onSaved = {
                         nav.popBackStack()
                         scope.launch { snackbar.showSnackbar("Alterações salvas") }
@@ -388,6 +404,13 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.NEWS) { com.gamesbacklog.app.ui.NewsScreen() }
+            composable(Routes.DIARY, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                com.gamesbacklog.app.ui.DiaryScreen(entry.arguments?.getLong("id") ?: 0L)
+            }
+            composable(Routes.TROPHIES, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                com.gamesbacklog.app.ui.TrophyScreen(entry.arguments?.getLong("id") ?: 0L)
+            }
             composable(Routes.COMPARE) { CompareScreen(onOpenPicks = { nav.navigate(Routes.PICKS) { launchSingleTop = true } }) }
             composable(Routes.PICKS) {
                 FriendPicksScreen(

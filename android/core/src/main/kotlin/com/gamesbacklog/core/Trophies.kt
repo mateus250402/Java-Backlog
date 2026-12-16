@@ -1,0 +1,178 @@
+package com.gamesbacklog.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+enum class TrophyType(val label: String) { PLATINUM("Platina"), GOLD("Ouro"), SILVER("Prata"), BRONZE("Bronze") }
+
+/** One trophy or achievement of a list, as Exophase shows it. */
+data class TrophyDef(
+    val name: String,
+    val description: String,
+    val iconUrl: String?,
+    val type: TrophyType?,
+    /** Share of players who have it (0..100); null when unknown. */
+    val rarity: Double?,
+)
+
+/** A trophy list Exophase knows: one per store version (PS4, PS5, region, Steam...). */
+data class TrophyList(
+    val title: String,
+    val platforms: List<String>,
+    /** Exophase's family: psn, steam, xbox... */
+    val environment: String,
+    val url: String,
+    val total: Int,
+    val iconUrl: String?,
+)
+
+class TrophyException(message: String) : Exception(message)
+
+/**
+ * Trophy and achievement lists from Exophase, with no account: the progress is marked by hand,
+ * which also covers consoles and PCs that never go online. Search uses Exophase's public JSON;
+ * the list itself is read from the game's page (no API for it), so parsing stays tolerant.
+ */
+object Trophies {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Exophase families that match each platform of the app. */
+    fun environmentsFor(platform: String): Set<String> = when (platform) {
+        "PlayStation" -> setOf("psn")
+        "PC" -> setOf("steam", "gog", "epic", "xbox")
+        "Xbox" -> setOf("xbox")
+        else -> emptySet()
+    }
+
+    fun search(title: String, platform: String): List<TrophyList> {
+        val url = "https://api.exophase.com/public/archive/games?q=${URLEncoder.encode(title, "UTF-8")}&sort=added"
+        val lists = parseSearch(get(url))
+        val wanted = environmentsFor(platform)
+        val key = GameIdentity.key(title)
+        return lists
+            .filter { it.total > 0 && (wanted.isEmpty() || it.environment in wanted) }
+            // Same title first, then by family order (Steam before GOG on PC), then newest PS5 lists before PS4.
+            .sortedWith(
+                compareBy<TrophyList> { if (GameIdentity.key(it.title) == key) 0 else 1 }
+                    .thenBy { wanted.indexOf(it.environment).let { i -> if (i < 0) 99 else i } }
+                    .thenBy { if ("PS5" in it.platforms) 0 else 1 },
+            )
+    }
+
+    fun fetch(list: TrophyList): List<TrophyDef> = fetch(list.url)
+
+    fun fetch(url: String): List<TrophyDef> {
+        val defs = parsePage(get(url))
+        if (defs.isEmpty()) throw TrophyException("Não consegui ler a lista de troféus.")
+        return defs
+    }
+
+    fun parseSearch(body: String): List<TrophyList> {
+        val root = json.parseToJsonElement(body).jsonObject
+        val list = root["games"]?.jsonObject?.get("list")?.jsonArray ?: return emptyList()
+        return list.mapNotNull { el ->
+            val g = el as? JsonObject ?: return@mapNotNull null
+            val url = g.str("endpoint_awards") ?: return@mapNotNull null
+            TrophyList(
+                title = g.str("title") ?: return@mapNotNull null,
+                platforms = g["platforms"]?.jsonArray?.mapNotNull { (it as? JsonObject)?.str("name") }.orEmpty(),
+                environment = g.str("environment_slug").orEmpty(),
+                url = url,
+                total = g["total_awards"]?.jsonPrimitive?.intOrNull ?: 0,
+                iconUrl = g["images"]?.jsonObject?.let { it.str("m") ?: it.str("s") ?: it.str("l") },
+            )
+        }
+    }
+
+    private fun JsonObject.str(key: String): String? = this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+    private val anchor = Regex(
+        """<a\b[^>]*href="((?:https?://www\.exophase\.com)?/(?:trophy|achievement)/[^"]+)"[^>]*>(.*?)</a>""",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
+    private val awardImg = Regex("""<img\b[^>]*?(?:data-src|src)="((?:https?:)?//[^"]*/awards/[^"]+)"""", RegexOption.IGNORE_CASE)
+    private val percent = Regex("""(\d{1,3}(?:[.,]\d+)?)\s*%""")
+    private val typeWord = Regex("""\b(platinum|gold|silver|bronze)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Reads the trophies off an Exophase game page. Each trophy is the text link to its own page;
+     * what lies between one link and the next is its description and rarity, and the award image
+     * and type class sit just before the link.
+     */
+    fun parsePage(html: String): List<TrophyDef> {
+        val links = anchor.findAll(html)
+            .map { Triple(it.groupValues[1], text(it.groupValues[2]), it.range) }
+            .filter { it.second.isNotBlank() }
+            .distinctBy { it.first }
+            .toList()
+        return links.mapIndexed { i, (_, name, range) ->
+            val prevEnd = if (i == 0) maxOf(0, range.first - 3000) else links[i - 1].third.last + 1
+            val before = html.substring(prevEnd, range.first)
+            val nextStart = links.getOrNull(i + 1)?.third?.first ?: minOf(html.length, range.last + 3000)
+            // The next trophy's markup (its icon, its type) starts before its link: stop at its image or list item.
+            var after = html.substring(range.last + 1, nextStart)
+            listOf(after.indexOf("<img", ignoreCase = true), after.indexOf("<li", ignoreCase = true))
+                .filter { it >= 0 }.minOrNull()?.let { after = after.substring(0, it) }
+            val afterText = text(after)
+            val rarityMatch = percent.find(afterText)
+            val description = (if (rarityMatch != null) afterText.substring(0, rarityMatch.range.first) else afterText)
+                .trim().trimEnd('(', '-', '·').trim()
+            TrophyDef(
+                name = name,
+                description = description,
+                iconUrl = awardImg.findAll(before).lastOrNull()?.groupValues?.get(1)?.let(::unescape)?.let { if (it.startsWith("//")) "https:$it" else it },
+                type = typeIn(before.takeLast(1500)) ?: typeOf(name, description),
+                rarity = rarityMatch?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull(),
+            )
+        }
+    }
+
+    /** Type from class names or alt texts near the trophy (Exophase marks PSN trophies that way). */
+    private fun typeIn(markup: String): TrophyType? {
+        val attrs = Regex("""(?:class|alt|title|data-[a-z-]+)="([^"]*)"""", RegexOption.IGNORE_CASE)
+            .findAll(markup).map { it.groupValues[1] }.joinToString(" ")
+        return typeWord.findAll(attrs).lastOrNull()?.let { TrophyType.valueOf(it.value.uppercase()) }
+    }
+
+    /** The platinum says so in its description on every PlayStation game. */
+    private fun typeOf(name: String, description: String): TrophyType? {
+        val d = (name + " " + description).lowercase()
+        return if ("all trophies" in d || "todos os troféus" in d || "platinum" in d) TrophyType.PLATINUM else null
+    }
+
+    private fun text(html: String): String =
+        unescape(html.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), " ").replace(Regex("<[^>]+>"), " "))
+            .replace(Regex("\\s+"), " ").trim()
+
+    private fun unescape(s: String): String = s
+        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
+        .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value }
+
+    private fun get(url: String): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")
+            conn.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
+            val code = conn.responseCode
+            if (code !in 200..299) throw TrophyException("A Exophase respondeu com erro $code.")
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: TrophyException) {
+            throw e
+        } catch (e: Exception) {
+            throw TrophyException("Não foi possível conectar. Verifique sua internet.")
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
