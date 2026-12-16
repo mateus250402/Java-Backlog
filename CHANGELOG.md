@@ -4,6 +4,13 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.424 (16/12/2026)
+- Diário: guarde as fotos que você tira jogando, com data e legenda, numa linha do tempo por jogo
+- Troféus: puxe a lista de troféus do jogo (PS4, PS5, Steam) e marque à mão os que pegou, mesmo jogando offline
+- Ao marcar o último troféu, o jogo vira Platinado sozinho
+- Onde parei: uma nota opcional por jogo, oferecida com um toque ao parar o cronômetro
+- Notícias e trailers: só o que fala dos jogos e franquias da sua lista (botão de jornal em Meus jogos)
+
 ## 1.3.413 (16/12/2026)
 - Recomendações agora têm só 3 abas: Para você, Aclamados e Em breve (saíram Em alta e Retro)
 - "Em breve" não mostra mais os jogos que você já acompanha
