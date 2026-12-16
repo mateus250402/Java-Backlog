@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.485 (16/12/2026)
+- Steam: ao sincronizar, os jogos de PC do app que ainda não tinham lista ganham a lista da Steam, e as conquistas desbloqueadas são marcadas.
+- Novo em Ajustes → APIs e contas: "Adicionar jogos das contas". Mostra os jogos da sua PSN e da Steam que ainda não estão no app; você escolhe quais adicionar e cada um vem da IGDB já com troféus e o que você ganhou online.
+- Steam: chave da API opcional para ler a biblioteca toda (sem ela, entram os jogos recentes do perfil).
+
 ## 1.3.482 (16/12/2026)
 - Cards alinhados com a nota
 
