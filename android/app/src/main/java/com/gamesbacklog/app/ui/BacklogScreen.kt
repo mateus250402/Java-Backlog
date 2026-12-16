@@ -3,15 +3,12 @@
 package com.gamesbacklog.app.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -398,15 +395,17 @@ fun GameCard(game: Game, onClick: () -> Unit) {
             }
         }
         Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
-                fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
-                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).height(26.dp)) {
-                if (game.score > 0) {
-                    ScoreBadge(game.score)
-                } else if (game.playing) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
+                    fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
+                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (game.score > 0) ScoreDial(game.score, Modifier.padding(start = 8.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).height(20.dp)) {
+                if (game.playing) {
                     // Playing: a play icon with the hours played so far.
                     androidx.compose.material3.Icon(
                         androidx.compose.material.icons.Icons.Rounded.PlayCircle,
@@ -439,23 +438,32 @@ fun GameCard(game: Game, onClick: () -> Unit) {
     }
 }
 
-/** Score chip: star + number on a soft tint of the score colour. */
+/** Metacritic-style score: a ring that closes with the score, green / yellow / red. */
 @Composable
-private fun ScoreBadge(score: Double) {
-    val color = Palette.scoreColor(score)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
-            .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(50))
-            .padding(start = 7.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
-    ) {
-        Icon(Icons.Rounded.Star, contentDescription = "Nota", tint = color, modifier = Modifier.size(15.dp))
+private fun ScoreDial(score: Double, modifier: Modifier = Modifier) {
+    val color = when {
+        score >= 7.5 -> Color(0xFF66CC33)
+        score >= 5.0 -> Color(0xFFFFCC33)
+        else -> Color(0xFFFF4A3D)
+    }
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Box(modifier.size(42.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = 3.5.dp.toPx()
+            val inset = w / 2
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawCircle(color.copy(alpha = 0.14f), radius = size.minDimension / 2 - w)
+            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            drawArc(
+                color, -90f, 360f * (score / 10.0).toFloat().coerceIn(0f, 1f), false, topLeft, arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
         Text(
             formatScore(score),
-            color = color, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+            color = color, fontSize = if (score % 1.0 == 0.0) 16.sp else 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
             fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
-            modifier = Modifier.padding(start = 3.dp),
         )
     }
 }
