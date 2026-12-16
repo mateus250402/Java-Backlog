@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.454 (16/12/2026)
+- PSN: seus próprios jogos entram na busca mesmo quando a lista de amigos falha.
+- Ajustes → APIs e contas mostra quantos jogos seus e de amigos o app leu da PSN, e o erro, se houver.
+
 ## 1.3.451 (16/12/2026)
 - Detalhes: deslizar entre jogos da lista
 
