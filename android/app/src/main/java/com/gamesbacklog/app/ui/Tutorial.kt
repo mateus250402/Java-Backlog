@@ -245,7 +245,7 @@ object Tutorial {
                 ),
                 TutorialTip(
                     Icons.Rounded.Edit, "Legenda e onde parei",
-                    "Na foto aberta dá para pôr legenda, compartilhar ou remover. Onde parei é uma anotação opcional para lembrar de onde continuar.",
+                    "Na foto aberta dá para pôr legenda, compartilhar ou remover. Onde parei é uma anotação opcional: ela aparece quando você der ▶ de novo (no app ou no widget), e Fechar apaga.",
                 ),
             ),
         ),

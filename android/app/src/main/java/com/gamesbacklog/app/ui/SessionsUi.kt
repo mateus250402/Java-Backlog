@@ -2,6 +2,7 @@
 
 package com.gamesbacklog.app.ui
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -304,7 +305,21 @@ private fun TimerControls(game: Game) {
     val timer by repo.timer.collectAsState(initial = null)
     var askNote by remember { mutableStateOf(false) }
     if (askNote) SessionEndSheet(game) { askNote = false }
-    val start: () -> Unit = { scope.launch { com.gamesbacklog.app.notify.PlayTimer.start(context, game.id) } }
+    val diary = (context.applicationContext as com.gamesbacklog.app.BacklogApp).diary
+    var resumeNote by remember { mutableStateOf<com.gamesbacklog.app.data.NoteEntity?>(null) }
+    resumeNote?.let { n ->
+        ResumeNoteDialog(game.title, n) { clear ->
+            resumeNote = null
+            if (clear) scope.launch { diary.setNote(game.id, "") }
+        }
+    }
+    val start: () -> Unit = {
+        scope.launch {
+            com.gamesbacklog.app.notify.PlayTimer.start(context, game.id)
+            // Starting a session brings back where you stopped, if you wrote it down.
+            resumeNote = diary.note(game.id).first()
+        }
+    }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { start() }
