@@ -145,7 +145,10 @@ class PsnStore(private val context: Context) {
         val age = System.currentTimeMillis() - (context.psnData.data.first()[indexedAtKey] ?: 0L)
         var index = if (age > 86_400_000) null else readIndex()
         if (index == null) { runCatching { rebuildIndex() }; index = readIndex() }
-        fun pick(list: List<PsnHit>) = Psn.bestTitle(list.map { it.title }, gameTitle)?.let { t -> list.first { it.title == t } }
+        // The version the user played (own titles) wins over a friend's PS5 or remaster.
+        fun pick(list: List<PsnHit>) = list.filter { it.accountId == "me" }.let { own ->
+            Psn.bestTitle(own.map { it.title }, gameTitle)?.let { t -> own.first { it.title == t } }
+        } ?: Psn.bestTitle(list.map { it.title }, gameTitle)?.let { t -> list.first { it.title == t } }
         pick(index.orEmpty()) ?: if (age > 3_600_000) {
             runCatching { rebuildIndex() }
             pick(readIndex().orEmpty())
@@ -154,9 +157,16 @@ class PsnStore(private val context: Context) {
 
     /** Index entries matching [query], for the manual "Escolher" search. */
     suspend fun search(query: String): List<PsnHit> = withContext(Dispatchers.IO) {
-        if (access() == null) return@withContext emptyList()
+        val access = access() ?: return@withContext emptyList()
         val index = readIndex() ?: run { runCatching { rebuildIndex() }; readIndex() }.orEmpty()
-        Psn.searchTitles(index.map { it.title }, query).map { t -> index.first { it.title == t } }
+        // The user's own games are read fresh, so a game just synced shows up without waiting for the index.
+        val own = runCatching { Psn.titles(access) }.getOrNull()?.map { PsnHit(it, "me") }
+            ?: index.filter { it.accountId == "me" }
+        val ownIds = own.map { it.title.npCommunicationId }.toSet()
+        val all = own + index.filter { it.title.npCommunicationId !in ownIds }
+        Psn.searchTitles(all.map { it.title }, query, limit = 30)
+            .map { t -> all.first { it.title == t } }
+            .sortedBy { if (it.accountId == "me") 0 else 1 }
     }
 
     suspend fun trophies(hit: PsnHit): List<TrophyDef> = withContext(Dispatchers.IO) {
