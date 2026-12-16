@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.482 (16/12/2026)
+- Cards alinhados com a nota
+
 ## 1.3.479 (16/12/2026)
 - Mostrar "Onde parei" ao iniciar sessão
 
