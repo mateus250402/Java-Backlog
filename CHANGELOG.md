@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.466 (16/12/2026)
+- Tutorial: cada tela mostra suas dicas na primeira vez que você abre (dá para pular).
+- Ajustes → Tutorial e dicas: rever o tutorial do começo ou ler todas as dicas.
+
 ## 1.3.464 (16/12/2026)
 - Em "Trocar lista", seus jogos da PSN são lidos na hora e aparecem primeiro, marcados como "você jogou".
 - A busca automática prefere a versão que você jogou (ex.: PS4) em vez da de PS5 ou remaster de um amigo.
