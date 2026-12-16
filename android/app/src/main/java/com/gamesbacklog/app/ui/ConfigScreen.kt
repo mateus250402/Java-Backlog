@@ -9,7 +9,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
@@ -66,8 +65,7 @@ import kotlinx.coroutines.launch
 /** Categorias de Ajustes. Para incluir um item novo, adicione aqui e trate em [ConfigSectionScreen]. */
 enum class ConfigSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     APPEARANCE("aparencia", "Aparência", "Modo claro/escuro e temas especiais", Icons.Rounded.Palette, "Geral"),
-    IGDB("igdb", "API IGDB e dados dos jogos", "Chaves da Twitch, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
-    PSN("psn", "PlayStation Network", "Troféus dos jogos de PlayStation", Icons.Rounded.SportsEsports, "Contas"),
+    IGDB("igdb", "APIs e contas", "IGDB, PlayStation Network, tempo para zerar e lançamentos", Icons.Rounded.Key, "Geral"),
     BACKUP("backup", "Backup", "Exportar, restaurar, backup automático e importar do PC", Icons.Rounded.CloudSync, "Seus dados"),
     SHARE("compartilhar", "Compartilhar com amigos", "Comparar backlogs, indicados e seu nome nos links", Icons.Rounded.Share, "Amigos"),
     UPDATES("atualizacoes", "Atualizações", "Versão instalada e novas versões", Icons.Rounded.SystemUpdate, "Sobre o app"),
@@ -108,8 +106,8 @@ fun ConfigScreen(themeMode: ThemeMode, onOpenSection: (ConfigSection) -> Unit) {
                             if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             val subtitle = when (section) {
                                 ConfigSection.APPEARANCE -> "Modo ${themeMode.label.lowercase()} e temas especiais"
-                                ConfigSection.IGDB -> if (saved?.isComplete == true) "Conectada" else "Não configurada: busca e recomendações desligadas"
-                                ConfigSection.PSN -> if (psnIn) "Conectada: troféus dos jogos de PlayStation" else "Entre para achar os troféus dos exclusivos"
+                                ConfigSection.IGDB -> (if (saved?.isComplete == true) "IGDB conectada" else "IGDB não configurada: busca desligada") +
+                                    if (psnIn) " · PSN conectada" else " · PSN desconectada"
                                 else -> section.subtitle
                             }
                             ListItem(
@@ -159,7 +157,8 @@ fun ConfigSectionScreen(
                 SectionCard("Temas especiais") { SpecialThemeSection() }
             }
             ConfigSection.IGDB -> {
-                SectionCard("Chaves da API") { IgdbSection() }
+                SectionCard("Chaves da API IGDB") { IgdbSection() }
+                SectionCard("PlayStation Network") { PsnSection() }
                 SectionCard("Tempo para zerar e lançamentos") { GameDataSection() }
             }
             ConfigSection.BACKUP -> {
@@ -167,7 +166,6 @@ fun ConfigSectionScreen(
                 SectionCard("Importar do PC") { ImportSection(onOpenBacklog) }
             }
             ConfigSection.SHARE -> SectionCard(null) { ShareLinksSection(onCompare, onOpenPicks) }
-            ConfigSection.PSN -> SectionCard(null) { PsnSection() }
             ConfigSection.UPDATES -> SectionCard(null) { UpdateSection() }
             ConfigSection.DIAGNOSTICS -> SectionCard(null) { CrashSection() }
         }
