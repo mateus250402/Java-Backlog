@@ -65,3 +65,24 @@ class TrophiesTest {
         assertEquals("m.png", lists[0].iconUrl)
     }
 }
+
+class SteamTrophiesTest {
+    @Test
+    fun parsesSteamCommunityPage() {
+        val html = javaClass.getResource("/steam_achievements.html")!!.readText()
+        val defs = Trophies.parseSteam(html, 1245620)
+        assertEquals(42, defs.size)
+        assertEquals("Anel Prístino", defs[0].name)
+        assertEquals("Obteve todas as conquistas", defs[0].description)
+        assertEquals(10.5, defs[0].rarity)
+        assertEquals(Trophies.steamIcon(1245620, "1cb1fe89084e822bd7d9ad4df66bc7f917995b38.jpg"), defs[0].iconUrl)
+        assertEquals("Conquistou o final \"Lorde Prístino\"", defs[1].description)
+    }
+
+    @Test
+    fun steamAppIdFromIgdb() {
+        val body = """[{"id":1,"uid":"x","url":"https://www.gog.com/game/x"},{"id":2,"uid":"1245620","url":"https://store.steampowered.com/app/1245620"}]"""
+        assertEquals(1245620L, Trophies.steamAppId(body))
+        assertEquals(null, Trophies.steamAppId("[]"))
+    }
+}

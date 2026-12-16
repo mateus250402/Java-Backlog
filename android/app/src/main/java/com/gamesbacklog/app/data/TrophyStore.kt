@@ -63,6 +63,7 @@ data class Trophy(
     val rarity: Double?,
     /** When it was marked as earned (epoch millis); null while missing. */
     val earnedAt: Long?,
+    val gameId: Long = 0,
 ) {
     val earned: Boolean get() = earnedAt != null
 }
@@ -83,6 +84,12 @@ interface TrophyDao {
 
     @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
     fun observeTrophies(gameId: Long): Flow<List<TrophyEntity>>
+
+    @Query("SELECT game_id FROM trophy_lists")
+    suspend fun gamesWithList(): List<Long>
+
+    @Query("SELECT * FROM trophies WHERE earned_at IS NOT NULL AND game_id IN (SELECT id FROM games) ORDER BY earned_at DESC")
+    fun observeEarned(): Flow<List<TrophyEntity>>
 
     @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
     suspend fun trophies(gameId: Long): List<TrophyEntity>
@@ -121,20 +128,59 @@ interface TrophyDao {
     }
 }
 
+/** Where a game's list came from, kept in [TrophyListEntity.platform]. */
+private const val SOURCE_STEAM = "Steam"
+/** A PlayStation game whose list comes from its Steam version: same trophies, plus a platinum added here. */
+private const val SOURCE_STEAM_FOR_PS = "Lista da versão Steam"
+
+val TROPHY_PLATFORMS = setOf("PlayStation", "PC", "Xbox")
+
 class TrophyStore(private val context: android.content.Context, private val dao: TrophyDao) {
-    /** Plain request first; when Exophase blocks it (Cloudflare), the same URL through a hidden WebView. */
+    /** Plain request first; when a site blocks it (Cloudflare), the same URL through a hidden WebView. */
     private fun http(url: String): String = try {
         Trophies.get(url)
     } catch (e: com.gamesbacklog.core.TrophyException) {
         if (e.status?.let { it in setOf(403, 429, 503) } != true) throw e
         kotlinx.coroutines.runBlocking { BrowserFetch.get(context, url) }
-            ?: throw com.gamesbacklog.core.TrophyException("A Exophase bloqueou a busca. Tente de novo em instantes.")
+            ?: throw com.gamesbacklog.core.TrophyException("O site da lista bloqueou a busca. Tente de novo em instantes.")
     }
 
     fun forGame(gameId: Long): Flow<GameTrophies?> =
         kotlinx.coroutines.flow.combine(dao.observeList(gameId), dao.observeTrophies(gameId)) { list, rows ->
             list?.let { GameTrophies(it, rows.map(::toTrophy)) }
         }
+
+    /** Every marked trophy of games still in the list (stats). */
+    val earned: Flow<List<Trophy>> = dao.observeEarned().map { rows -> rows.map(::toTrophy) }
+
+    private val tried = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    /**
+     * Finds and saves the game's list with no questions: its Steam version first (IGDB knows the
+     * store link; PlayStation games get the same list plus a platinum), then, for PlayStation
+     * exclusives, the closest Exophase list. Returns false when nothing was found; tries again
+     * only after an hour unless [force].
+     */
+    suspend fun autoFind(game: com.gamesbacklog.core.Game, repo: BacklogRepository, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (!force && (tried[game.id] ?: 0L) > now - 3_600_000) return@withContext false
+        tried[game.id] = now
+        val ps = game.platform == "PlayStation"
+        val appId = runCatching { repo.steamAppId(game) }.getOrNull()
+        if (appId != null && runCatching { load(game.id, Trophies.steamUrl(appId), game.title, if (ps) SOURCE_STEAM_FOR_PS else SOURCE_STEAM) }.isSuccess) {
+            return@withContext true
+        }
+        if (game.platform == "PC" && appId == null) return@withContext false
+        val list = runCatching { Trophies.search(game.title, game.platform, ::http) }.getOrNull()?.firstOrNull { it.total > 0 }
+            ?: return@withContext false
+        runCatching { choose(game.id, list) }.isSuccess
+    }
+
+    /** Background pass at app start: games in progress on PlayStation or PC that still have no list. */
+    suspend fun autoFindMissing(games: List<com.gamesbacklog.core.Game>, repo: BacklogRepository) = withContext(Dispatchers.IO) {
+        val have = dao.gamesWithList().toSet()
+        games.filter { it.playing && it.platform in TROPHY_PLATFORMS && it.id !in have }.forEach { runCatching { autoFind(it, repo) } }
+    }
 
     suspend fun search(title: String, platform: String): List<TrophyList> =
         withContext(Dispatchers.IO) { Trophies.search(title, platform, ::http) }
@@ -145,15 +191,27 @@ class TrophyStore(private val context: android.content.Context, private val dao:
     suspend fun refresh(current: TrophyListEntity) = load(current.gameId, current.url, current.title, current.platform)
 
     private suspend fun load(gameId: Long, url: String, title: String, platform: String) = withContext(Dispatchers.IO) {
-        val defs = Trophies.fetch(url, ::http)
+        val steamApp = Regex("""steamcommunity\.com/stats/(\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        var defs = if (steamApp != null) Trophies.fetchSteam(steamApp, ::http) else Trophies.fetch(url, ::http)
+        if (platform == SOURCE_STEAM_FOR_PS && defs.none { it.type == TrophyType.PLATINUM }) {
+            defs = listOf(TrophyDef("Platina", "Conquiste todos os outros troféus", null, TrophyType.PLATINUM, null)) + defs
+        }
         dao.replace(
             TrophyListEntity(gameId, url, title, platform, System.currentTimeMillis()),
             defs.mapIndexed { i, d -> d.toEntity(gameId, i) },
         )
     }
 
-    suspend fun setEarned(trophy: Trophy, earned: Boolean) =
-        dao.setEarned(trophy.id, if (earned) System.currentTimeMillis() else null)
+    /** Marks or unmarks; the platinum follows by itself once every other trophy is marked. */
+    suspend fun setEarned(trophy: Trophy, earned: Boolean, gameId: Long) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        dao.setEarned(trophy.id, if (earned) now else null)
+        val rows = dao.trophies(gameId)
+        val platinum = rows.firstOrNull { it.type == TrophyType.PLATINUM.name } ?: return@withContext
+        val othersDone = rows.filter { it.id != platinum.id }.all { it.earnedAt != null }
+        if (othersDone && platinum.earnedAt == null) dao.setEarned(platinum.id, now)
+        if (!othersDone && platinum.earnedAt != null && !earned && trophy.id != platinum.id) dao.setEarned(platinum.id, null)
+    }
 
     suspend fun earnAll(gameId: Long) = dao.earnAll(gameId, System.currentTimeMillis())
 
@@ -165,6 +223,6 @@ class TrophyStore(private val context: android.content.Context, private val dao:
     private fun toTrophy(e: TrophyEntity) = Trophy(
         e.id, e.name, e.description, e.iconUrl,
         e.type?.let { t -> runCatching { TrophyType.valueOf(t) }.getOrNull() },
-        e.rarity, e.earnedAt,
+        e.rarity, e.earnedAt, e.gameId,
     )
 }

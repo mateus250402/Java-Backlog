@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
@@ -85,6 +86,8 @@ private fun diaryStore(): DiaryStore = (LocalContext.current.applicationContext 
 private val ptBr = Locale.forLanguageTag("pt-BR")
 private val longDay = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", ptBr)
 private val timeOfDay = DateTimeFormatter.ofPattern("HH:mm", ptBr)
+
+private fun millisToDay(millis: Long): Long = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 private fun GamePhoto.day(): Long = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
@@ -177,11 +180,9 @@ fun GameDiaryCard(gameId: Long, onOpenDiary: () -> Unit) {
                 Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(18.dp))
                 Text("  Adicionar fotos")
             }
-            if (photos.isNotEmpty()) {
-                FilledTonalButton(onClick = onOpenDiary, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp))
-                    Text("  Abrir diário")
-                }
+            FilledTonalButton(onClick = onOpenDiary, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp))
+                Text("  Abrir diário")
             }
         }
     }
@@ -194,14 +195,21 @@ fun GameDiaryCard(gameId: Long, onOpenDiary: () -> Unit) {
 fun DiaryScreen(gameId: Long) {
     val store = diaryStore()
     val repo = LocalRepository.current
+    val context = LocalContext.current
     val photos by remember(gameId) { store.photos(gameId) }.collectAsState(initial = emptyList())
     val sessions by remember(gameId) { repo.sessionsFor(gameId) }.collectAsState(initial = emptyList())
     val game by remember(gameId) { repo.game(gameId) }.collectAsState(initial = null)
     val addPhotos = rememberPhotoAdder(gameId)
     var viewing by remember { mutableStateOf<Int?>(null) }
 
+    val trophyData by remember(gameId) { (context.applicationContext as BacklogApp).trophies.forGame(gameId) }.collectAsState(initial = null)
     val minutesByDay = remember(sessions) { sessions.groupBy { it.day }.mapValues { (_, s) -> s.sumOf { it.minutes } } }
-    val days = remember(photos) { photos.groupBy { it.day() }.toList() }
+    val trophiesByDay = remember(trophyData) {
+        trophyData?.trophies.orEmpty().filter { it.earnedAt != null }.groupBy { millisToDay(it.earnedAt!!) }
+    }
+    val photosByDay = remember(photos) { photos.groupBy { it.day() } }
+    // The timeline is every day with a photo or a trophy, newest first.
+    val days = remember(photosByDay, trophiesByDay) { (photosByDay.keys + trophiesByDay.keys).distinct().sortedDescending() }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -211,15 +219,17 @@ fun DiaryScreen(gameId: Long) {
             item {
                 Text(game?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            if (photos.isEmpty()) {
+            if (days.isEmpty()) {
                 item {
                     Text(
-                        "Nenhuma foto ainda. Toque em Adicionar fotos e escolha as da sua galeria.",
+                        "Nenhuma foto ainda. Toque em Adicionar fotos e escolha as da sua galeria. Troféus marcados também aparecem aqui, no dia em que você pegou.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            items(days, key = { it.first }) { (day, dayPhotos) ->
+            items(days, key = { it }) { day ->
+                val dayPhotos = photosByDay[day].orEmpty()
+                val dayTrophies = trophiesByDay[day].orEmpty()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(dayTitle(day), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -231,7 +241,13 @@ fun DiaryScreen(gameId: Long) {
                             )
                         }
                     }
-                    PhotoGrid(dayPhotos, columns = 2) { viewing = photos.indexOf(it) }
+                    dayTrophies.forEach { t ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.EmojiEvents, null, tint = trophyColor(t.type ?: com.gamesbacklog.core.TrophyType.GOLD), modifier = Modifier.size(18.dp))
+                            Text("  ${t.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (dayPhotos.isNotEmpty()) PhotoGrid(dayPhotos, columns = 2) { viewing = photos.indexOf(it) }
                     dayPhotos.mapNotNull { it.caption }.forEach {
                         Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

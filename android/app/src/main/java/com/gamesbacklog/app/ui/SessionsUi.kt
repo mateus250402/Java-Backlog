@@ -303,7 +303,7 @@ private fun TimerControls(game: Game) {
     val scope = rememberCoroutineScope()
     val timer by repo.timer.collectAsState(initial = null)
     var askNote by remember { mutableStateOf(false) }
-    if (askNote) NoteDialog(game.id, "") { askNote = false }
+    if (askNote) SessionEndSheet(game) { askNote = false }
     val start: () -> Unit = { scope.launch { com.gamesbacklog.app.notify.PlayTimer.start(context, game.id) } }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -334,8 +334,8 @@ private fun TimerControls(game: Game) {
                 scope.launch {
                     val minutes = com.gamesbacklog.app.notify.PlayTimer.stop(context, save = true)
                     if (minutes > 0) {
-                        // One optional tap to note where you stopped; ignoring the snackbar costs nothing.
-                        val r = snackbar.showSnackbar("Registrado: ${Sessions.formatMinutes(minutes)}", "Onde parei?")
+                        // One optional tap for trophies and where you stopped; ignoring the snackbar costs nothing.
+                        val r = snackbar.showSnackbar("Registrado: ${Sessions.formatMinutes(minutes)}", "Troféus e nota")
                         if (r == SnackbarResult.ActionPerformed) askNote = true
                     } else {
                         snackbar.showSnackbar("Menos de 1 minuto: nada registrado")
