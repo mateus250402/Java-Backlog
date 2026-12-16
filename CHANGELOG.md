@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.439 (16/12/2026)
+- O login da PSN agora abre em uma tela própria, com botão de recarregar e aviso quando a página da Sony não carrega.
+- PSN fica em Ajustes → APIs e contas, junto da IGDB.
+
 ## 1.3.436 (16/12/2026)
 - Entre na PSN em Ajustes → PlayStation Network, com o login da própria Sony
 - Jogos de PlayStation passam a usar a lista oficial da PSN, com bronze, prata, ouro e platina
