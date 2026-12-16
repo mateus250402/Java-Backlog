@@ -4,6 +4,12 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.436 (16/12/2026)
+- Entre na PSN em Ajustes → PlayStation Network, com o login da própria Sony
+- Jogos de PlayStation passam a usar a lista oficial da PSN, com bronze, prata, ouro e platina
+- Exclusivos como GTA VI são achados pelos jogos seus e dos seus amigos da PSN
+- A marcação continua sua: funciona com o console offline
+
 ## 1.3.433 (16/12/2026)
 - Troféus achados sozinhos: o app busca a lista assim que você abre o jogo, sem escolher versão
 - Jogos de PC e jogos de PlayStation que também saíram na Steam usam a lista da Steam, em português, com a % de jogadores
