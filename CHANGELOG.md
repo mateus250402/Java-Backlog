@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.451 (16/12/2026)
+- Detalhes: deslizar entre jogos da lista
+
 ## 1.3.450 (16/12/2026)
 - Na tela de troféus, botões "Trocar lista" e "Remover lista" ficam visíveis logo abaixo do progresso.
 - PSN: perfis extras para busca (Ajustes → APIs e contas). Adicione o ID da PSN de alguém com muitos jogos e troféus públicos para achar versões que nenhum amigo seu jogou, como a de PS4.
