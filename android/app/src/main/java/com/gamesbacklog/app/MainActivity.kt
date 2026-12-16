@@ -101,11 +101,14 @@ object Routes {
     const val SHARED = "shared?n={n}&id={id}&de={de}&rec={rec}"
     const val PICKS = "picks"
     const val UPCOMING = "upcoming"
+    const val DIARY = "diary/{id}"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
 
     fun game(id: Long) = "game/$id"
+
+    fun diary(id: Long) = "diary/$id"
 
     fun config(section: ConfigSection) = "config/${section.key}"
 
@@ -217,6 +220,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.PICKS -> "Indicados por amigos"
                             Routes.CONFIG_SECTION -> ConfigSection.from(backStack?.arguments?.getString("section"))?.title ?: "Ajustes"
                             Routes.UPCOMING -> "Aguardados"
+                            Routes.DIARY -> "Diário"
                             Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
@@ -304,6 +308,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 GameDetailScreen(
                     id = entry.arguments?.getLong("id") ?: 0L,
                     onBack = { nav.popBackStack() },
+                    onOpenDiary = { nav.navigate(Routes.diary(entry.arguments?.getLong("id") ?: 0L)) { launchSingleTop = true } },
                     onSaved = {
                         nav.popBackStack()
                         scope.launch { snackbar.showSnackbar("Alterações salvas") }
@@ -388,6 +393,9 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.DIARY, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                com.gamesbacklog.app.ui.DiaryScreen(entry.arguments?.getLong("id") ?: 0L)
+            }
             composable(Routes.COMPARE) { CompareScreen(onOpenPicks = { nav.navigate(Routes.PICKS) { launchSingleTop = true } }) }
             composable(Routes.PICKS) {
                 FriendPicksScreen(

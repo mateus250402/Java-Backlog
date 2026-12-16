@@ -10,6 +10,7 @@ import com.gamesbacklog.app.data.AppDatabase
 import com.gamesbacklog.app.data.AutoBackup
 import com.gamesbacklog.app.data.BacklogRepository
 import com.gamesbacklog.app.data.CrashLog
+import com.gamesbacklog.app.data.DiaryStore
 import com.gamesbacklog.app.data.ReleaseTracker
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
@@ -29,6 +30,9 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
     lateinit var repository: BacklogRepository
         private set
 
+    lateinit var diary: DiaryStore
+        private set
+
     val updater by lazy { Updater(this) }
 
     val releases by lazy { ReleaseTracker(this) }
@@ -41,6 +45,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         val db = AppDatabase.create(this)
         repository = BacklogRepository(db.gameDao(), SettingsStore(this), db.sessionDao(), db.collectionDao())
+        diary = DiaryStore(this, db.photoDao())
         appScope.launch { runCatching { AutoBackup.onAppStart(this@BacklogApp) } }
         appScope.launch {
             repository.timer.collect {
