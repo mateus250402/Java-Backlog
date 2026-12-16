@@ -266,7 +266,7 @@ fun GameSessionsCard(game: Game, onLog: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
-            val shown = if (showAll) sessions else sessions.take(5)
+            val shown = if (showAll) sessions else sessions.take(2)
             shown.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(formatDay(s.day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -280,7 +280,7 @@ fun GameSessionsCard(game: Game, onLog: () -> Unit) {
                     }) { Icon(Icons.Rounded.DeleteOutline, "Remover sessão", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            if (sessions.size > 5) {
+            if (sessions.size > 2) {
                 TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Mostrar menos" else "Ver todas (${sessions.size})") }
             }
         }

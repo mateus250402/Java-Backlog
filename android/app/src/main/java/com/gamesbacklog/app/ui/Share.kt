@@ -104,7 +104,7 @@ private suspend fun coverFile(context: Context, url: String?): File? {
 }
 
 @Composable
-fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Boolean = false) {
+fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Boolean = false, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
@@ -118,9 +118,9 @@ fun ShareIconButton(name: String, igdbId: Long?, coverUrl: String?, filled: Bool
         }
     }
     if (filled) {
-        FilledTonalIconButton(onClick = onClick) { Icon(Icons.Rounded.Share, "Compartilhar") }
+        FilledTonalIconButton(onClick = onClick, modifier = modifier) { Icon(Icons.Rounded.Share, "Compartilhar") }
     } else {
-        androidx.compose.material3.IconButton(onClick = onClick) {
+        androidx.compose.material3.IconButton(onClick = onClick, modifier = modifier) {
             Icon(Icons.Rounded.Share, "Compartilhar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

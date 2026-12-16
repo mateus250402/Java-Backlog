@@ -148,10 +148,10 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     }
                     game.played -> {
                         ScoreCard(game, update)
-                        SectionCard("Campanha") { ProgressFields(game, update) }
-                        GameSessionsCard(game) { showSessionSheet = true }
                         if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
                         GameDiaryCard(game.id, onOpenDiary)
+                        SectionCard("Campanha") { ProgressFields(game, update) }
+                        GameSessionsCard(game) { showSessionSheet = true }
                         GameRatingsCard(info, game.timeToBeat)
                         info?.let { GameAboutCard(it) }
                     }

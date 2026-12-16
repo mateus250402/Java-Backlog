@@ -365,18 +365,21 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onOpenSheet:
                 }
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { uri.openUri(youtubeReviewUrl(game.name)) }) {
+                    IconButton(onClick = { uri.openUri(youtubeReviewUrl(game.name)) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.PlayCircleOutline, "Ver review", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    ShareIconButton(game.name, game.id, game.coverUrl)
-                    Spacer(Modifier.weight(1f))
+                    ShareIconButton(game.name, game.id, game.coverUrl, modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.width(4.dp))
                     FilledTonalButton(
                         onClick = onQuickAdd,
-                        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
-                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.weight(1f).height(40.dp),
                     ) {
                         Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                        Text(" Quero jogar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text(
+                            " Quero jogar", style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -434,18 +437,22 @@ private fun PopularReleaseCard(item: UpcomingGame, onOpenSheet: () -> Unit, onTr
                 }
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { uri.openUri("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("${game.name} trailer")) }) {
+                    IconButton(onClick = { uri.openUri("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("${game.name} trailer")) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.PlayCircleOutline, "Ver trailer", tint = scheme.onSurfaceVariant)
                     }
-                    ShareIconButton(game.name, game.id, game.coverUrl)
-                    Spacer(Modifier.weight(1f))
-                    FilledTonalButton(
+                    ShareIconButton(game.name, game.id, game.coverUrl, modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.width(4.dp))
+                    // Takes the rest of the row, so the label always has room (it used to be squeezed out).
+                    androidx.compose.material3.Button(
                         onClick = onTrack,
-                        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
-                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.weight(1f).height(40.dp),
                     ) {
                         Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
-                        Text(" Acompanhar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text(
+                            " Acompanhar", style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
