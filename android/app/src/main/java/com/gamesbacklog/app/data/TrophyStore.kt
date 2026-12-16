@@ -1,0 +1,161 @@
+package com.gamesbacklog.app.data
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import com.gamesbacklog.core.TrophyDef
+import com.gamesbacklog.core.TrophyList
+import com.gamesbacklog.core.TrophyType
+import com.gamesbacklog.core.Trophies
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+/** The trophy list chosen for a game. No foreign key, like sessions: "Desfazer" on a deleted game keeps it. */
+@Entity(tableName = "trophy_lists")
+data class TrophyListEntity(
+    @PrimaryKey @ColumnInfo(name = "game_id") val gameId: Long,
+    val url: String,
+    val title: String,
+    val platform: String,
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+) {
+    companion object {
+        const val CREATE_SQL =
+            "CREATE TABLE IF NOT EXISTS `trophy_lists` (`game_id` INTEGER NOT NULL, `url` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `platform` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`game_id`))"
+    }
+}
+
+@Entity(tableName = "trophies", indices = [Index("game_id")])
+data class TrophyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "game_id") val gameId: Long,
+    val position: Int,
+    val name: String,
+    val description: String,
+    @ColumnInfo(name = "icon_url") val iconUrl: String?,
+    val type: String?,
+    val rarity: Double?,
+    @ColumnInfo(name = "earned_at") val earnedAt: Long? = null,
+) {
+    companion object {
+        const val CREATE_SQL =
+            "CREATE TABLE IF NOT EXISTS `trophies` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `game_id` INTEGER NOT NULL, " +
+                "`position` INTEGER NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `icon_url` TEXT, " +
+                "`type` TEXT, `rarity` REAL, `earned_at` INTEGER)"
+        const val INDEX_SQL = "CREATE INDEX IF NOT EXISTS `index_trophies_game_id` ON `trophies` (`game_id`)"
+    }
+}
+
+data class Trophy(
+    val id: Long,
+    val name: String,
+    val description: String,
+    val iconUrl: String?,
+    val type: TrophyType?,
+    val rarity: Double?,
+    /** When it was marked as earned (epoch millis); null while missing. */
+    val earnedAt: Long?,
+) {
+    val earned: Boolean get() = earnedAt != null
+}
+
+data class GameTrophies(val list: TrophyListEntity, val trophies: List<Trophy>) {
+    val earned: Int get() = trophies.count { it.earned }
+    val total: Int get() = trophies.size
+    val percent: Int get() = if (total == 0) 0 else earned * 100 / total
+    fun count(type: TrophyType) = trophies.count { it.type == type }
+    fun earned(type: TrophyType) = trophies.count { it.type == type && it.earned }
+    val complete: Boolean get() = total > 0 && earned == total
+}
+
+@Dao
+interface TrophyDao {
+    @Query("SELECT * FROM trophy_lists WHERE game_id = :gameId")
+    fun observeList(gameId: Long): Flow<TrophyListEntity?>
+
+    @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
+    fun observeTrophies(gameId: Long): Flow<List<TrophyEntity>>
+
+    @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
+    suspend fun trophies(gameId: Long): List<TrophyEntity>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putList(list: TrophyListEntity)
+
+    @Insert
+    suspend fun insertTrophies(trophies: List<TrophyEntity>)
+
+    @Query("DELETE FROM trophies WHERE game_id = :gameId")
+    suspend fun clearTrophies(gameId: Long)
+
+    @Query("DELETE FROM trophy_lists WHERE game_id = :gameId")
+    suspend fun clearList(gameId: Long)
+
+    @Query("UPDATE trophies SET earned_at = :earnedAt WHERE id = :id")
+    suspend fun setEarned(id: Long, earnedAt: Long?)
+
+    @Query("UPDATE trophies SET earned_at = :earnedAt WHERE game_id = :gameId AND earned_at IS NULL")
+    suspend fun earnAll(gameId: Long, earnedAt: Long)
+
+    /** Replaces the list, keeping what was already marked (matched by name). */
+    @Transaction
+    suspend fun replace(list: TrophyListEntity, trophies: List<TrophyEntity>) {
+        val marked = trophies(list.gameId).filter { it.earnedAt != null }.associate { it.name.lowercase() to it.earnedAt }
+        clearTrophies(list.gameId)
+        putList(list)
+        insertTrophies(trophies.map { it.copy(earnedAt = marked[it.name.lowercase()]) })
+    }
+
+    @Transaction
+    suspend fun remove(gameId: Long) {
+        clearTrophies(gameId)
+        clearList(gameId)
+    }
+}
+
+class TrophyStore(private val dao: TrophyDao) {
+    fun forGame(gameId: Long): Flow<GameTrophies?> =
+        kotlinx.coroutines.flow.combine(dao.observeList(gameId), dao.observeTrophies(gameId)) { list, rows ->
+            list?.let { GameTrophies(it, rows.map(::toTrophy)) }
+        }
+
+    suspend fun search(title: String, platform: String): List<TrophyList> =
+        withContext(Dispatchers.IO) { Trophies.search(title, platform) }
+
+    /** Downloads [list] and makes it the game's list; marks already made on the old list are kept. */
+    suspend fun choose(gameId: Long, list: TrophyList) = load(gameId, list.url, list.title, list.platforms.joinToString(" / "))
+
+    suspend fun refresh(current: TrophyListEntity) = load(current.gameId, current.url, current.title, current.platform)
+
+    private suspend fun load(gameId: Long, url: String, title: String, platform: String) = withContext(Dispatchers.IO) {
+        val defs = Trophies.fetch(url)
+        dao.replace(
+            TrophyListEntity(gameId, url, title, platform, System.currentTimeMillis()),
+            defs.mapIndexed { i, d -> d.toEntity(gameId, i) },
+        )
+    }
+
+    suspend fun setEarned(trophy: Trophy, earned: Boolean) =
+        dao.setEarned(trophy.id, if (earned) System.currentTimeMillis() else null)
+
+    suspend fun earnAll(gameId: Long) = dao.earnAll(gameId, System.currentTimeMillis())
+
+    suspend fun remove(gameId: Long) = dao.remove(gameId)
+
+    private fun TrophyDef.toEntity(gameId: Long, position: Int) =
+        TrophyEntity(gameId = gameId, position = position, name = name, description = description, iconUrl = iconUrl, type = type?.name, rarity = rarity)
+
+    private fun toTrophy(e: TrophyEntity) = Trophy(
+        e.id, e.name, e.description, e.iconUrl,
+        e.type?.let { t -> runCatching { TrophyType.valueOf(t) }.getOrNull() },
+        e.rarity, e.earnedAt,
+    )
+}

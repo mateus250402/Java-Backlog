@@ -67,7 +67,7 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.Game
 
 @Composable
-fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit, onOpenDiary: () -> Unit = {}) {
+fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit, onOpenDiary: () -> Unit = {}, onOpenTrophies: () -> Unit = {}) {
     val repo = LocalRepository.current
     val vm: GameDetailViewModel = viewModel(key = "game-$id") { GameDetailViewModel(repo, id) }
     val stored by vm.game.collectAsState()
@@ -140,6 +140,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     game.playing -> {
                         SectionCard("Tempo de jogo") { ProgressFields(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
+                        if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
                         GameDiaryCard(game.id, onOpenDiary)
                         info?.let { GameAboutCard(it) }
                         GameRatingsCard(info, game.timeToBeat)
@@ -148,6 +149,7 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         ScoreCard(game, update)
                         SectionCard("Campanha") { ProgressFields(game, update) }
                         GameSessionsCard(game) { showSessionSheet = true }
+                        if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
                         GameDiaryCard(game.id, onOpenDiary)
                         GameRatingsCard(info, game.timeToBeat)
                         info?.let { GameAboutCard(it) }
@@ -272,3 +274,5 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
         }
     }
 }
+
+private val TROPHY_PLATFORMS = setOf("PlayStation", "PC", "Xbox")

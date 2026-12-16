@@ -169,19 +169,20 @@ interface GameDao {
 }
 
 @Database(
-    entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class, CollectionEntity::class, CollectionGameEntity::class, PhotoEntity::class],
-    version = 9,
+    entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class, CollectionEntity::class, CollectionGameEntity::class, PhotoEntity::class, TrophyListEntity::class, TrophyEntity::class],
+    version = 10,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
     abstract fun sessionDao(): SessionDao
     abstract fun collectionDao(): CollectionDao
     abstract fun photoDao(): PhotoDao
+    abstract fun trophyDao(): TrophyDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE, MIGRATION_FRANCHISE_NAMES, MIGRATION_DIARY)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE, MIGRATION_FRANCHISE_NAMES, MIGRATION_DIARY, MIGRATION_TROPHIES)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -236,6 +237,15 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(PhotoEntity.CREATE_SQL)
                 db.execSQL(PhotoEntity.INDEX_SQL)
+            }
+        }
+
+        /** Trophy lists marked by hand: only creates the tables. */
+        private val MIGRATION_TROPHIES = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(TrophyListEntity.CREATE_SQL)
+                db.execSQL(TrophyEntity.CREATE_SQL)
+                db.execSQL(TrophyEntity.INDEX_SQL)
             }
         }
 
