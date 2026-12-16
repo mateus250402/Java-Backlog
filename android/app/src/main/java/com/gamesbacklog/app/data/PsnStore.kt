@@ -36,6 +36,7 @@ class PsnStore(private val context: Context) {
     private val accessKey = stringPreferencesKey("access")
     private val accessExpKey = longPreferencesKey("access_exp")
     private val indexedAtKey = longPreferencesKey("indexed_at")
+    private val infoKey = stringPreferencesKey("index_info")
     /** Extra public profiles ("onlineId=accountId") whose games also feed the index. */
     private val extraKey = androidx.datastore.preferences.core.stringSetPreferencesKey("extra_profiles")
     private val lock = Mutex()
@@ -47,6 +48,9 @@ class PsnStore(private val context: Context) {
 
     /** How many trophy sets the index knows, and when it was built (0 = never). */
     val indexedAt: Flow<Long> = context.psnData.data.map { it[indexedAtKey] ?: 0L }
+
+    /** What the last index read found (own games, friends, problems), shown in Ajustes. */
+    val indexInfo: Flow<String?> = context.psnData.data.map { it[infoKey] }
 
     /** PSN IDs of the extra profiles the index also reads. */
     val extraProfiles: Flow<List<String>> = context.psnData.data.map { p -> p[extraKey].orEmpty().map { it.substringBefore('=') }.sorted() }
@@ -108,13 +112,30 @@ class PsnStore(private val context: Context) {
     suspend fun rebuildIndex(): Int = withContext(Dispatchers.IO) {
         val access = access() ?: return@withContext 0
         val hits = LinkedHashMap<String, PsnHit>()
-        Psn.titles(access).forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, "me")) }
+        val problems = ArrayList<String>()
+        // Each source on its own: a failing friends list must not hide the user's own games.
+        val own = runCatching { Psn.titles(access) }.onFailure { problems += "seus jogos: ${it.message}" }.getOrDefault(emptyList())
+        own.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, "me")) }
+        val friends = runCatching { Psn.friends(access) }.onFailure { problems += "amigos: ${it.message}" }.getOrDefault(emptyList())
         val extras = context.psnData.data.first()[extraKey].orEmpty().map { it.substringAfter('=') }
-        (Psn.friends(access) + extras).distinct().forEach { other ->
-            runCatching { Psn.titles(access, other) }.getOrNull()?.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, other)) }
+        var readable = 0
+        (friends + extras).distinct().forEach { other ->
+            runCatching { Psn.titles(access, other) }.getOrNull()?.let { list ->
+                readable++
+                list.forEach { hits.putIfAbsent(it.npCommunicationId, PsnHit(it, other)) }
+            }
+        }
+        if (hits.isEmpty() && problems.isNotEmpty()) {
+            context.psnData.edit { it[infoKey] = "Falhou ao ler a PSN (${problems.joinToString("; ")})." }
+            throw com.gamesbacklog.core.PsnException("Falhou ao ler a PSN: ${problems.first()}")
         }
         writeIndex(hits.values)
-        context.psnData.edit { it[indexedAtKey] = System.currentTimeMillis() }
+        val info = "${own.size} jogos seus, ${friends.size} amigos ($readable com troféus visíveis), ${hits.size} listas no total." +
+            if (problems.isEmpty()) "" else " Problemas: ${problems.joinToString("; ")}."
+        context.psnData.edit {
+            it[indexedAtKey] = System.currentTimeMillis()
+            it[infoKey] = info
+        }
         hits.size
     }
 
