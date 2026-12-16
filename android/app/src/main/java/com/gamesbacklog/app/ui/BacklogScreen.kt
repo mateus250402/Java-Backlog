@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -394,17 +395,22 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                 game.playing -> Pill("▶ Jogando", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, Modifier.padding(8.dp))
             }
         }
-        Column(Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
-                    fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
-                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (game.score > 0) ScoreDial(game.score, Modifier.padding(start = 8.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).height(20.dp)) {
+        // Fixed height (two title lines + one info line, following the font scale) so every
+        // card in the grid lines up, with or without a score.
+        val infoHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 18.sp.toDp() }
+        val areaHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 40.sp.toDp() } + infoHeight + 16.dp
+        Row(
+            Modifier.themeMotif(LocalCardTheme.current.takeIf { colored }, game.id).fillMaxWidth().height(areaHeight).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(Modifier.weight(1f).fillMaxHeight()) {
+            Text(
+                game.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp,
+                fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(infoHeight)) {
                 if (game.playing) {
                     // Playing: a play icon with the hours played so far.
                     androidx.compose.material3.Icon(
@@ -433,6 +439,8 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                     )
                 }
             }
+          }
+          if (game.score > 0) ScoreDial(game.score, Modifier.padding(start = 8.dp))
         }
         PlatformBorder(game.platform, colors, colored, height = 10.dp)
     }
@@ -447,7 +455,7 @@ private fun ScoreDial(score: Double, modifier: Modifier = Modifier) {
         else -> Color(0xFFFF4A3D)
     }
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    Box(modifier.size(42.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(40.dp), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = 3.5.dp.toPx()
             val inset = w / 2
