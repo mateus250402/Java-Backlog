@@ -37,6 +37,7 @@ class PsnStore(private val context: Context) {
     private val accessExpKey = longPreferencesKey("access_exp")
     private val indexedAtKey = longPreferencesKey("indexed_at")
     private val infoKey = stringPreferencesKey("index_info")
+    private val steamKey = stringPreferencesKey("steam_profile")
     /** Extra public profiles ("onlineId=accountId") whose games also feed the index. */
     private val extraKey = androidx.datastore.preferences.core.stringSetPreferencesKey("extra_profiles")
     private val lock = Mutex()
@@ -51,6 +52,19 @@ class PsnStore(private val context: Context) {
 
     /** What the last index read found (own games, friends, problems), shown in Ajustes. */
     val indexInfo: Flow<String?> = context.psnData.data.map { it[infoKey] }
+
+    /** The user's public Steam profile page (base URL), to read unlocked achievements. */
+    val steamProfile: Flow<String?> = context.psnData.data.map { it[steamKey] }
+
+    suspend fun setSteamProfile(base: String?) {
+        context.psnData.edit { if (base == null) it.remove(steamKey) else it[steamKey] = base }
+    }
+
+    /** Trophies the signed-in user earned in [hit]'s set (name lowercase → epoch millis). */
+    suspend fun earned(hit: PsnHit): Map<String, Long> = withContext(Dispatchers.IO) {
+        val access = access() ?: return@withContext emptyMap()
+        Psn.earned(access, hit.title)
+    }
 
     /** PSN IDs of the extra profiles the index also reads. */
     val extraProfiles: Flow<List<String>> = context.psnData.data.map { p -> p[extraKey].orEmpty().map { it.substringBefore('=') }.sorted() }
@@ -84,7 +98,13 @@ class PsnStore(private val context: Context) {
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
-        context.psnData.edit { p -> val extras = p[extraKey]; p.clear(); extras?.let { p[extraKey] = it } }
+        context.psnData.edit { p ->
+            val extras = p[extraKey]
+            val steam = p[steamKey]
+            p.clear()
+            extras?.let { p[extraKey] = it }
+            steam?.let { p[steamKey] = it }
+        }
         indexFile.delete()
     }
 

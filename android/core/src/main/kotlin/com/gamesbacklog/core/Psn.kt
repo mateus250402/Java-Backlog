@@ -6,6 +6,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.net.HttpURLConnection
@@ -157,6 +158,37 @@ object Psn {
             }.getOrNull()
         }.orEmpty()
         return parseTrophies(defs, rates)
+    }
+
+    /**
+     * Trophies the signed-in user earned in a set: name (lowercase) to earned time in epoch millis.
+     * Empty when the user never played that set.
+     */
+    fun earned(access: String, title: PsnTitle): Map<String, Long> {
+        val q = "npServiceName=${title.service}"
+        val mine = try {
+            json.parseToJsonElement(request("$TROPHY/users/me/npCommunicationIds/${title.npCommunicationId}/trophyGroups/all/trophies?$q", access)).jsonObject
+        } catch (e: PsnException) {
+            if (e.status == 404) return emptyMap() else throw e
+        }
+        val defs = json.parseToJsonElement(request("$TROPHY/npCommunicationIds/${title.npCommunicationId}/trophyGroups/all/trophies?$q", access)).jsonObject
+        return parseEarned(defs, mine)
+    }
+
+    fun parseEarned(defs: JsonObject, mine: JsonObject): Map<String, Long> {
+        val names = defs["trophies"]?.jsonArray.orEmpty().mapNotNull { el ->
+            val t = el as? JsonObject ?: return@mapNotNull null
+            val id = t["trophyId"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            t.str("trophyName")?.let { id to it }
+        }.toMap()
+        return mine["trophies"]?.jsonArray.orEmpty().mapNotNull { el ->
+            val t = el as? JsonObject ?: return@mapNotNull null
+            if (t["earned"]?.jsonPrimitive?.booleanOrNull != true) return@mapNotNull null
+            val name = names[t["trophyId"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null] ?: return@mapNotNull null
+            val time = t.str("earnedDateTime")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+                ?: System.currentTimeMillis()
+            name.lowercase() to time
+        }.toMap()
     }
 
     fun parseTrophies(defs: JsonObject, rates: Map<Int, Double> = emptyMap()): List<TrophyDef> =

@@ -6,6 +6,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URL
@@ -141,6 +143,47 @@ object Trophies {
     }
 
     /** The JS string literal right after [marker], quotes included (a scan: a regex overflows on long strings). */
+    /**
+     * Steam profile page from what the user typed: a profile link (/id/name or /profiles/7656…),
+     * a 17-digit SteamID64 or a custom URL name. Null when it can't be one.
+     */
+    fun steamProfileBase(input: String): String? {
+        val t = input.trim().trimEnd('/')
+        Regex("""steamcommunity\.com/(id|profiles)/([^/?#\s]+)""").find(t)?.let { return "https://steamcommunity.com/${it.groupValues[1]}/${it.groupValues[2]}" }
+        if (Regex("""7656\d{13}""").matches(t)) return "https://steamcommunity.com/profiles/$t"
+        if (Regex("""[A-Za-z0-9_-]{2,32}""").matches(t)) return "https://steamcommunity.com/id/$t"
+        return null
+    }
+
+    fun steamUserUrl(profileBase: String, appId: Long) = "$profileBase/achievements/$appId"
+
+    /**
+     * Achievements a user unlocked, from their public achievements page: name (lowercase, in the
+     * page's language) to unlock time in epoch millis. Empty when the profile or game details are private.
+     */
+    fun parseSteamEarned(html: String): Map<String, Long> {
+        val literal = stringLiteralAfter(html, "\"queryData\":") ?: return emptyMap()
+        val data = json.parseToJsonElement(json.decodeFromString<String>(literal)).jsonObject
+        val queries = data["queries"]?.jsonArray ?: return emptyMap()
+        fun dataWhere(test: (List<String?>) -> Boolean) = queries.firstNotNullOfOrNull { q ->
+            val o = q as? JsonObject ?: return@firstNotNullOfOrNull null
+            val key = o["queryKey"]?.jsonArray?.map { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }.orEmpty()
+            if (test(key)) o["state"]?.jsonObject?.get("data") as? JsonObject else null
+        }
+        val unlocked = dataWhere { "user_achievements" in it }?.get("achievements") as? JsonObject ?: return emptyMap()
+        val names = dataWhere { it.lastOrNull() == "schema_v2" }?.get("groups")?.jsonArray.orEmpty()
+            .flatMap { g -> (g as? JsonObject)?.get("achievements")?.jsonArray.orEmpty() }
+            .mapNotNull { a -> (a as? JsonObject)?.let { o -> o.str("internal_key")?.let { k -> o.str("name")?.let { k to it } } } }
+            .toMap()
+        return unlocked.entries.mapNotNull { (key, v) ->
+            val o = v as? JsonObject ?: return@mapNotNull null
+            if (o["unlocked"]?.jsonPrimitive?.booleanOrNull != true) return@mapNotNull null
+            val name = names[key] ?: return@mapNotNull null
+            val time = o["unlock_time"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }?.times(1000) ?: System.currentTimeMillis()
+            name.lowercase() to time
+        }.toMap()
+    }
+
     private fun stringLiteralAfter(text: String, marker: String): String? {
         val start = text.indexOf(marker).takeIf { it >= 0 }?.let { it + marker.length } ?: return null
         if (start >= text.length || text[start] != '"') return null
