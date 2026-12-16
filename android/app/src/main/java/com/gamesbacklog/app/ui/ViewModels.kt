@@ -132,6 +132,10 @@ data class RecommendationUiState(
     val result: RecommendationResult? = null,
     val error: String? = null,
     val info: String? = null,
+    /** "Em breve" tab: loaded the first time the tab opens. */
+    val upcoming: List<com.gamesbacklog.core.UpcomingGame>? = null,
+    val upcomingLoading: Boolean = false,
+    val upcomingError: String? = null,
 )
 
 class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel() {
@@ -184,6 +188,22 @@ class RecommendationViewModel(private val repo: BacklogRepository) : ViewModel()
         beforeQuickAdd = null
         if (id != null) viewModelScope.launch { runCatching { repo.delete(id) } }
     }
+
+    fun loadUpcoming() {
+        if (state.value.upcomingLoading) return
+        state.update { it.copy(upcomingLoading = true, upcomingError = null) }
+        viewModelScope.launch {
+            val result = runCatching { repo.popularReleases() }
+            state.update {
+                it.copy(upcomingLoading = false, upcoming = result.getOrNull() ?: it.upcoming, upcomingError = result.exceptionOrNull()?.message)
+            }
+        }
+    }
+
+    /** "Acompanhar": adds the game to the backlog, so it joins the awaited list (countdown + launch-day notice). */
+    fun track(game: Game, onDone: (Long?) -> Unit) = viewModelScope.launch { onDone(runCatching { repo.add(game) }.getOrNull()) }
+
+    fun untrack(id: Long) = viewModelScope.launch { runCatching { repo.delete(id) } }
 
     fun unignore(game: GameResult) {
         beforeIgnore?.let { previous -> state.update { it.copy(result = previous) } }

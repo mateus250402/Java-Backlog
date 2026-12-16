@@ -134,6 +134,48 @@ object Releases {
         releases.filter { it.exact && it.igdbId !in notified && day(it) == today }
 }
 
+/** A game not out yet, from IGDB, with how many people follow it ([hypes]: IGDB follows before launch). */
+data class UpcomingGame(val game: GameResult, val release: Release, val hypes: Int)
+
+/** The most awaited games, for the "Em breve" tab: everyone's, not only the user's. */
+object PopularReleases {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * Unreleased games (future or unknown date) with at least [minHypes] followers, most followed first.
+     * Editions (version_parent) and DLCs (parent_game) are left out.
+     */
+    fun query(nowEpoch: Long, minHypes: Int = 3, limit: Int = 60): String =
+        "fields id, name, platforms.name, first_release_date, cover.url, genres.name, themes.name, summary, hypes, " +
+            "release_dates.date, release_dates.human; " +
+            "where (first_release_date > $nowEpoch | first_release_date = null) & hypes >= $minHypes" +
+            " & version_parent = null & parent_game = null; sort hypes desc; limit $limit;"
+
+    /** Parses a [query] response, keeping only games still to come on [today], most followed first. */
+    fun parse(body: String, today: LocalDate): List<UpcomingGame> {
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyList()
+        val hypes = root.mapNotNull { node ->
+            val obj = node as? JsonObject ?: return@mapNotNull null
+            val id = obj["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            id to (obj["hypes"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0)
+        }.toMap()
+        val releases = Releases.parse(body).associateBy { it.igdbId }
+        return IgdbQueries.parse(body).mapNotNull { game ->
+            val id = game.id ?: return@mapNotNull null
+            val release = releases[id] ?: return@mapNotNull null
+            if (!Releases.isUpcoming(release, today)) return@mapNotNull null
+            UpcomingGame(game, release, hypes[id] ?: 0)
+        }.distinctBy { it.game.id }.sortedByDescending { it.hypes }
+    }
+
+    /** "1,2 mil" style follower count. */
+    fun hypesLabel(hypes: Int): String = when {
+        hypes >= 1000 -> String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f mil", hypes / 1000.0).replace(",0 mil", " mil")
+        else -> hypes.toString()
+    }
+}
+
 /** What the app keeps about releases between runs (releases.json). */
 @Serializable
 data class ReleaseState(

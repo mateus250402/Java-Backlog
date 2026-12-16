@@ -27,7 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
@@ -48,7 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
@@ -72,6 +75,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
 import com.gamesbacklog.core.GameResult
+import com.gamesbacklog.core.PopularReleases
+import com.gamesbacklog.core.Releases
+import com.gamesbacklog.core.UpcomingGame
 import kotlinx.coroutines.launch
 
 @Composable
@@ -130,15 +136,37 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         Triple(Icons.Rounded.AutoAwesome, "Para você", result?.recommended.orEmpty()),
         Triple(Icons.Rounded.WorkspacePremium, "Aclamados", result?.acclaimed.orEmpty()),
         Triple(Icons.Rounded.VideogameAsset, "Retro", result?.retro.orEmpty()),
+        Triple(Icons.Rounded.Event, "Em breve", emptyList()),
     )
-    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "Clássicos dos consoles antigos (até PS2, GameCube, Dreamcast, Xbox, GBA e DS) que combinam com seu gosto")
+    val subtitles = listOf("Populares dos últimos anos", "Escolhidos pelo seu gosto", "Os mais bem avaliados de todos os tempos", "Clássicos dos consoles antigos (até PS2, GameCube, Dreamcast, Xbox, GBA e DS) que combinam com seu gosto", "")
     var tab by rememberSaveable { mutableIntStateOf(1) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Each tab starts at the top instead of keeping the previous tab's scroll.
     LaunchedEffect(tab) { listState.scrollToItem(0) }
+    val upcomingTab = tab == UpcomingTab
+    LaunchedEffect(upcomingTab) { if (upcomingTab && state.upcoming == null) vm.loadUpcoming() }
+    // Games already in the backlog show "Acompanhando" in the "Em breve" tab.
+    val owned by repo.games.collectAsState(initial = emptyList())
+    val ownedIds = androidx.compose.runtime.remember(owned) { owned.mapNotNull { it.igdbId }.toSet() }
+    val ownedTitles = androidx.compose.runtime.remember(owned) { owned.map { it.title.lowercase() }.toSet() }
+
+    // "Acompanhar": adds to the backlog, so the game joins the awaited list; the snackbar offers undo.
+    fun track(item: UpcomingGame) {
+        val game = item.game
+        vm.track(com.gamesbacklog.core.Game(title = game.name, coverUrl = game.coverUrl, platform = guessPlatform(game), igdbId = game.id)) { id ->
+            scope.launch {
+                if (id == null) {
+                    snackbar.showSnackbar("Não foi possível acompanhar \"${game.name}\"")
+                    return@launch
+                }
+                val r = snackbar.showSnackbar("Acompanhando \"${game.name}\": aparece em Aguardados", "Desfazer", duration = androidx.compose.material3.SnackbarDuration.Long)
+                if (r == SnackbarResult.ActionPerformed) vm.untrack(id)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
-    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+    PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 0.dp) {
         tabs.forEachIndexed { index, (icon, label, games) ->
             Tab(
                 selected = tab == index,
@@ -154,6 +182,46 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.weight(1f),
     ) {
+        if (upcomingTab) {
+            item {
+                Column {
+                    Text(
+                        "Os jogos que ainda vão sair e que a galera mais aguarda, pelo número de pessoas que seguem cada um no IGDB.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "\"Acompanhar\" coloca o jogo em Aguardados, com contagem regressiva e aviso no dia.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    if (state.upcomingLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp).clip(CircleShape))
+                    state.upcomingError?.let { error ->
+                        MessageCard(error, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            if (error.contains("API")) TextButton(onClick = onOpenConfig) { Text("Configurar API") }
+                            TextButton(onClick = { vm.loadUpcoming() }) { Text("Tentar novamente") }
+                        }
+                    }
+                }
+            }
+            val upcoming = state.upcoming
+            if (upcoming != null && upcoming.isEmpty() && !state.upcomingLoading) {
+                item { EmptyState(Icons.Rounded.Event, "Nenhum lançamento encontrado", "Tente de novo mais tarde.") }
+            }
+            items(upcoming.orEmpty(), key = { "up-${it.game.id}" }) { u ->
+                val tracked = u.game.id?.let { it in ownedIds } == true || u.game.name.lowercase() in ownedTitles
+                PopularReleaseCard(
+                    u,
+                    tracked = tracked,
+                    onOpenSheet = {
+                        quickInfo = u.game
+                        quickAdd = com.gamesbacklog.core.Game(title = u.game.name, coverUrl = u.game.coverUrl, platform = guessPlatform(u.game), igdbId = u.game.id)
+                    },
+                    onTrack = { track(u) },
+                )
+            }
+        } else {
         item {
             Column {
                 Text(
@@ -222,6 +290,7 @@ fun RecommendationScreen(onAdd: (String) -> Unit, onOpenConfig: () -> Unit) {
                 onQuickAdd = { quickAddNow(game) },
                 onIgnore = { ignore(game) },
             )
+        }
         }
     }
     }
@@ -322,3 +391,71 @@ private fun RecommendationCard(game: GameResult, onAdd: () -> Unit, onOpenSheet:
 }
 
 private val CardHeight = 164.dp
+
+private const val UpcomingTab = 4
+
+/** "Em breve" card: same layout as the recommendation card, with the release date and how awaited the game is. */
+@Composable
+private fun PopularReleaseCard(item: UpcomingGame, tracked: Boolean, onOpenSheet: () -> Unit, onTrack: () -> Unit) {
+    val game = item.game
+    val uri = LocalUriHandler.current
+    val today = java.time.LocalDate.now()
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Escolher plataforma e status", onClick = onOpenSheet),
+    ) {
+        Row(Modifier.height(CardHeight)) {
+            Cover(game.coverUrl, Modifier.width(120.dp).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 10.dp, bottom = 6.dp, end = 12.dp)) {
+                Text(
+                    game.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    when {
+                        item.release.exact -> Releases.dateLabel(item.release) + " · " + Releases.countdown(item.release, today)
+                        item.release.date == null -> "Sem data anunciada"
+                        else -> Releases.countdown(item.release, today)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (item.hypes > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
+                        Text(
+                            " ${PopularReleases.hypesLabel(item.hypes)} aguardando",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { uri.openUri("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("${game.name} trailer")) }) {
+                        Icon(Icons.Rounded.PlayCircleOutline, "Ver trailer", tint = scheme.onSurfaceVariant)
+                    }
+                    ShareIconButton(game.name, game.id, game.coverUrl)
+                    Spacer(Modifier.weight(1f))
+                    FilledTonalButton(
+                        onClick = onTrack,
+                        enabled = !tracked,
+                        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(if (tracked) Icons.Rounded.Check else Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
+                        Text(if (tracked) " Acompanhando" else " Acompanhar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
