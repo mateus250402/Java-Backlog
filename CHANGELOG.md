@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.535 (17/12/2026)
+- Corrige build do Duelo de notas (import do ícone)
+
 ## 1.3.529 (17/12/2026)
 - Corrigido o erro "is not a JsonObject" ao escolher a lista de troféus (ex.: Project Zomboid)
 - "Escolher lista" agora mostra a lista da Steam primeiro quando o jogo existe lá (jogos de PC, ou PlayStation sem lista na PSN)
