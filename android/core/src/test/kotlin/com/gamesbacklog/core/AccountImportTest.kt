@@ -10,6 +10,11 @@ class AccountImportTest {
         assertEquals("The Last of Us Part II", AccountImport.cleanTitle("The Last of Us™ Part II"))
         assertEquals("Marvel's Spider-Man", AccountImport.cleanTitle("Marvel's Spider-Man Trophies"))
         assertEquals("Hades", AccountImport.cleanTitle("Hades (PS5)"))
+        assertEquals("Battlefield 4", AccountImport.cleanTitle("Troféus do Battlefield 4"))
+        assertEquals("Arise", AccountImport.cleanTitle("Troféus de Arise"))
+        assertEquals("Apex Legends", AccountImport.cleanTitle("Troféus Apex Legends"))
+        assertEquals("STAR WARS: Squadrons", AccountImport.cleanTitle("Troféus de STAR WARS: Squadrons"))
+        assertEquals("Trophy Hunter", AccountImport.cleanTitle("Trophy Hunter"))
     }
 
     @Test

@@ -78,6 +78,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
             kotlinx.coroutines.delay(6_000)
             runCatching { trophies.autoFindMissing(repository.allGames(), repository) }
             runCatching { AccountImporter(repository, psn, trophies).fixImportedOnce(db.trophyDao()) }
+            runCatching { AccountImporter(repository, psn, trophies).fixTrophyNamesOnce() }
         }
         // Awaited games: daily check (dates + launch-day notification), plus a check when the backlog
         // gains a game that may be unreleased.

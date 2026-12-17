@@ -88,6 +88,29 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
         psn.setFlag("dropped_30")
     }
 
+    /**
+     * Once: the first imports kept PSN's Portuguese set names ("Troféus do Battlefield 4"). Those games
+     * get the plain name, then the IGDB match (name and cover) when it can be reached.
+     */
+    suspend fun fixTrophyNamesOnce() = withContext(Dispatchers.IO) {
+        if (psn.flag("trophy_names")) return@withContext
+        val bad = Regex("(?i)^\\s*(trof[eé]us?|trophies)\\s")
+        repo.allGames().filter { bad.containsMatchIn(it.title) }.forEach { g ->
+            val name = AccountImport.cleanTitle(g.title)
+            val match = runCatching { IgdbQueries.bestMatch(repo.search(name), name, null, g.platform) }.getOrNull()
+            repo.update(
+                g.copy(
+                    title = match?.name ?: name,
+                    coverUrl = match?.coverUrl ?: g.coverUrl,
+                    // null = look it up again: the background update fills genres, length and franchise.
+                    igdbId = null,
+                ),
+            )
+        }
+        psn.setFlag("trophy_names")
+        repo.startBackfill()
+    }
+
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */
     suspend fun add(games: List<AccountGame>, onProgress: (Int) -> Unit = {}): Int = withContext(Dispatchers.IO) {
         var added = 0

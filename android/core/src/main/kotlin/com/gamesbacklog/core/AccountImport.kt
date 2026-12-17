@@ -51,6 +51,8 @@ object AccountImport {
     /** Store-style names → plain game names: no ™/®, no "Trophies" or "(PS4)" tails. */
     fun cleanTitle(name: String): String = name
         .replace(Regex("[™®©]"), "")
+        // PSN in Portuguese names sets "Troféus do/de/da X"; other languages alike.
+        .replace(Regex("(?i)^\\s*(trof[eé]us?|trophées|trofeos|trofei|trophäen|trophies)\\s+(d[eoa]s?|du|des|di|del|della|of)?\\s*"), "")
         .replace(Regex("(?i)\\s*[-–:]?\\s*\\b(trophies|trophy set)\\b\\s*$"), "")
         .replace(Regex("(?i)\\s*[(\\[](ps4|ps5|ps vita|ps3|playstation ?[345]|pc)[)\\]]\\s*"), " ")
         .replace(Regex("\\s+"), " ")
