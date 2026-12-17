@@ -82,6 +82,74 @@ object Backlog {
         val hours = known.sumOf { g -> (g.timeToBeat!! - (g.hours ?: 0.0)).coerceAtLeast(0.0) }
         return QueueTime(hours, known.size, queue.size)
     }
+
+    /**
+     * The same game entered twice on the same platform (an account import next to the entry the user
+     * already had): same IGDB id, or same title without a conflicting id or year. An entry without a
+     * cover is a poor IGDB match, so it also joins a same-titled one (or one with the same name before
+     * ":", like "Arise" and "Arise: A Simple Story") whatever its id. Each group: the entry to keep (the
+     * oldest one, which carries the user's own status and score) and the ones to fold into it.
+     */
+    fun samePlatform(games: List<Game>): List<Pair<Game, List<Game>>> =
+        games.groupBy { it.platform }.values.flatMap { onPlatform ->
+            val parent = IntArray(onPlatform.size) { it }
+            fun root(i: Int): Int {
+                var r = i
+                while (parent[r] != r) r = parent[r]
+                return r
+            }
+            for (i in onPlatform.indices) for (j in i + 1 until onPlatform.size) {
+                if (sameEntry(onPlatform[i], onPlatform[j])) parent[root(j)] = root(i)
+            }
+            onPlatform.indices.groupBy(::root).values.filter { it.size > 1 }.map { idx ->
+                val group = idx.map { onPlatform[it] }.sortedWith(compareBy<Game>({ it.addedAt ?: 0L }, { it.id }))
+                group.first() to group.drop(1)
+            }
+        }
+
+    private fun sameEntry(a: Game, b: Game): Boolean {
+        val ida = GameIdentity.igdbId(a)
+        val idb = GameIdentity.igdbId(b)
+        if (ida != null && ida == idb) return true
+        val ka = titleKey(a.title)
+        if (ka.isEmpty()) return false
+        val sameTitle = ka == titleKey(b.title)
+        if (sameTitle && GameIdentity.compatible(GameIdentity.ref(a), GameIdentity.ref(b))) return true
+        val noCover = a.coverUrl.isNullOrBlank() || b.coverUrl.isNullOrBlank()
+        return noCover && (sameTitle || baseKey(a.title) == baseKey(b.title))
+    }
+
+    private fun baseKey(title: String) = titleKey(title.split(':', '–', '—').first())
+
+    /**
+     * [keep] with [other] folded in: what the user set on [keep] (status, score, notes) wins; empty
+     * fields are filled from [other]; a platinum or a "played" on either counts.
+     */
+    fun merge(keep: Game, other: Game): Game {
+        val played = keep.played || other.played
+        return keep.copy(
+            coverUrl = keep.coverUrl?.takeIf { it.isNotBlank() } ?: other.coverUrl,
+            score = if (keep.score > 0) keep.score else other.score,
+            played = played,
+            platinumed = keep.platinumed || other.platinumed,
+            dropped = when {
+                keep.platinumed || other.platinumed -> false
+                keep.played -> keep.dropped
+                else -> other.dropped
+            },
+            playing = keep.playing || other.playing,
+            wishlist = keep.wishlist && other.wishlist && !played,
+            genres = keep.genres ?: other.genres,
+            themes = keep.themes ?: other.themes,
+            scoreDetails = keep.scoreDetails ?: other.scoreDetails,
+            finishedAt = keep.finishedAt ?: other.finishedAt.takeIf { played },
+            hours = listOfNotNull(keep.hours, other.hours).maxOrNull(),
+            igdbId = keep.igdbId?.takeIf { it > 0 } ?: other.igdbId?.takeIf { it > 0 } ?: keep.igdbId ?: other.igdbId,
+            timeToBeat = keep.timeToBeat ?: other.timeToBeat,
+            releaseDate = keep.releaseDate ?: other.releaseDate,
+            franchise = keep.franchise ?: other.franchise,
+        )
+    }
 }
 
 data class QueueTime(val hours: Double, val withData: Int, val total: Int)

@@ -73,6 +73,8 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
         // Time to beat and release date for games added before they existed (or while offline).
         appScope.launch {
             kotlinx.coroutines.delay(4_000)
+            // Duplicates from the account import become one entry first, so the update sees the final list.
+            runCatching { AccountImporter(repository, psn, trophies).cleanUpImported() }
             repository.startBackfill()
             // Trophy lists for games in progress, found by themselves.
             kotlinx.coroutines.delay(6_000)

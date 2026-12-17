@@ -111,6 +111,22 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
         repo.startBackfill()
     }
 
+    /**
+     * Every start: games entered twice on the same platform (the import next to the user's own entry,
+     * or a renamed "Troféus do X") become one. Once: imported games still without a cover are matched
+     * on IGDB again, so the background update brings the cover.
+     */
+    suspend fun cleanUpImported() = withContext(Dispatchers.IO) {
+        val merged = repo.mergeDuplicates()
+        var rematch = 0
+        if (!psn.flag("cover_rematch")) {
+            val since = java.time.LocalDate.of(2026, 12, 16).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            rematch = repo.rematchImportedWithoutCover(since)
+            psn.setFlag("cover_rematch")
+        }
+        if (merged > 0 || rematch > 0) repo.startBackfill()
+    }
+
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */
     suspend fun add(games: List<AccountGame>, onProgress: (Int) -> Unit = {}): Int = withContext(Dispatchers.IO) {
         var added = 0

@@ -356,7 +356,11 @@ class GameDetailViewModel(private val repo: BacklogRepository, id: Long) : ViewM
     }
 
     fun save(game: Game, onDone: () -> Unit) = viewModelScope.launch {
-        repo.update(game)
+        // A game without a cover whose name was fixed is looked up on IGDB again (cover, genres, length).
+        val old = repo.game(id).first()
+        val rematch = old != null && old.title.trim() != game.title.trim() && game.coverUrl.isNullOrBlank()
+        repo.update(if (rematch) game.copy(igdbId = null) else game)
+        if (rematch) repo.startBackfill()
         onDone()
     }
 }
