@@ -74,7 +74,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 
 @Composable
@@ -162,12 +161,15 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         GameDiaryCard(game.id, onOpenDiary)
                     }
                 }
+                // Hours, finish date and sessions together: one group for everything about time played.
                 val timeSection: @Composable (String) -> Unit = { title ->
-                    CollapsibleSection("time", title, Icons.Rounded.Schedule, timeSummary(game)) { ProgressFields(game, update) }
-                }
-                val sessionsSection: @Composable () -> Unit = {
-                    CollapsibleSection("sessions", "Sessões", Icons.Rounded.Timer, rememberSessionsSummary(game.id)) {
-                        GameSessionsCard(game) { showSessionSheet = true }
+                    val sessions = rememberSessionsSummary(game.id)
+                    CollapsibleSection("time", title, Icons.Rounded.Schedule, listOfNotNull(timeSummary(game), sessions).joinToString(" · ")) {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            ProgressFields(game, update)
+                            SectionTitle("Sessões")
+                            GameSessionsCard(game) { showSessionSheet = true }
+                        }
                     }
                 }
                 val aboutSection: @Composable () -> Unit = {
@@ -189,7 +191,6 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                     game.playing -> {
                         WhereILeftCard(game.id)
                         timeSection("Tempo de jogo")
-                        sessionsSection()
                         trophySection()
                         diarySection()
                         aboutSection()
@@ -200,7 +201,6 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                         trophySection()
                         diarySection()
                         timeSection("Campanha")
-                        sessionsSection()
                         aboutSection()
                         extrasSection(false, false)
                     }
@@ -368,10 +368,10 @@ private fun rememberDiarySummary(gameId: Long): String {
 }
 
 @Composable
-private fun rememberSessionsSummary(gameId: Long): String {
+private fun rememberSessionsSummary(gameId: Long): String? {
     val repo = LocalRepository.current
     val sessions by remember(gameId) { repo.sessionsFor(gameId) }.collectAsState(initial = emptyList())
-    if (sessions.isEmpty()) return "Cronômetro e registro de tempo"
+    if (sessions.isEmpty()) return null
     val n = sessions.size
     return "$n ${if (n == 1) "sessão" else "sessões"} · ${Sessions.formatMinutes(sessions.sumOf { it.minutes })}"
 }
@@ -380,7 +380,7 @@ private fun timeSummary(game: Game): String {
     val hours = game.hours?.takeIf { it > 0 }?.let { formatHours(it) + " jogadas" }
     val ttb = game.timeToBeat?.takeIf { it > 0 }?.let { "~" + formatHours(Math.round(it).toDouble().coerceAtLeast(1.0)) + " para zerar" }
     val finished = game.finishedAt?.takeIf { game.played }?.let { "terminado em " + formatDate(it) }
-    return listOfNotNull(hours, finished ?: ttb).joinToString(" · ").ifEmpty { "Horas jogadas e data de término" }
+    return listOfNotNull(hours, finished ?: ttb).joinToString(" · ").ifEmpty { "Horas, data de término e sessões" }
 }
 
 private fun aboutSummary(info: GameResult?, game: Game): String =

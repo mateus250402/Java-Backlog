@@ -76,7 +76,13 @@ object Chronicle {
         trophies.forEach { add(it.gameId, day(it.at, zone)) }
         sessions.forEach { add(it.gameId, LocalDate.ofEpochDay(it.day)) }
         photos.forEach { (id, at) -> add(id, day(at, zone)) }
-        games.forEach { g -> g.finishedAt?.let { add(g.id, Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()) } }
+        // The finish date is set to "today" whenever a status changes in the app (and on imports), so it
+        // usually says when the game was marked, not played. Trophy dates are the real thing: the finish
+        // date only counts for games without any trophy date.
+        val withTrophies = trophies.map { it.gameId }.toSet()
+        games.filter { it.id !in withTrophies }.forEach { g ->
+            g.finishedAt?.let { add(g.id, Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+        }
         return out
     }
 
@@ -130,11 +136,11 @@ object Chronicle {
         val byId = games.associateBy { it.id }
         val yearTrophies = trophies.filter { it.gameId in byId && day(it.at, zone).year == year }
         val yearSessions = sessions.filter { it.gameId in byId && LocalDate.ofEpochDay(it.day).year == year }
-        val acts = activity(games, trophies, sessions, photos, zone).mapValues { (_, d) -> d.filter { it.year == year } }.filterValues { it.isNotEmpty() }
+        val all = activity(games, trophies, sessions, photos, zone)
+        val acts = all.mapValues { (_, d) -> d.filter { it.year == year } }.filterValues { it.isNotEmpty() }
         val played = acts.keys.mapNotNull { byId[it] }
-        val finished = played.filter { g ->
-            g.played && !g.dropped && g.finishedAt?.let { Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).year == year } == true
-        }
+        // Finished that year: played (not dropped, not in progress) and last played in that year.
+        val finished = played.filter { g -> g.played && !g.dropped && !g.playing && all[g.id]?.max()?.year == year }
         val platinums = yearTrophies.filter { it.type == TrophyType.PLATINUM }.sortedBy { it.at }
             .mapNotNull { t -> byId[t.gameId]?.let { it to day(t.at, zone) } }
         val rarest = yearTrophies.filter { it.rarity != null && it.type != TrophyType.PLATINUM }.minByOrNull { it.rarity!! }

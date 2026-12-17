@@ -36,6 +36,16 @@ class ChronicleTest {
     }
 
     @Test
+    fun finishDateOnlyWithoutTrophies() {
+        // Marked as finished "today" in the app, but the trophies say 2023.
+        val marked = games.map { if (it.id == 1L) it.copy(finishedAt = at(2026, 12, 16)) else it } +
+            Game(id = 5, title = "Sem troféus", played = true, finishedAt = at(2022, 1, 2))
+        val t = Chronicle.timeline(marked, trophies, zone = utc)
+        assertEquals(listOf(2024, 2023, 2022), t.years.map { it.year })
+        assertEquals(LocalDate.of(2023, 6, 3), t.years[1].entries.single().end)
+    }
+
+    @Test
     fun wrappedOfAYear() {
         val w = Chronicle.wrapped(2023, games, trophies, zone = utc)
         assertEquals(3, w.trophies)
@@ -44,7 +54,7 @@ class ChronicleTest {
         assertEquals("Bloodborne", w.topGame?.title)
         assertEquals(6, w.busiestMonth)
         assertEquals("RPG", w.topGenre)
-        assertTrue(w.finished.isEmpty())
+        assertEquals(listOf("Bloodborne"), w.finished.map { it.title })
         assertEquals(listOf("Hades"), Chronicle.wrapped(2024, games, trophies, zone = utc).finished.map { it.title })
         assertTrue(Chronicle.wrapped(2020, games, trophies, zone = utc).empty)
         assertEquals(listOf(2024, 2023), Chronicle.years(games, trophies, zone = utc))

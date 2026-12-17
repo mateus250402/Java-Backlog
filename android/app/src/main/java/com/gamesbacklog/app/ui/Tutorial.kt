@@ -191,7 +191,7 @@ object Tutorial {
             listOf(
                 TutorialTip(
                     Icons.Rounded.UnfoldLess, "Tela mais limpa",
-                    "Agora só a nota fica aberta. Troféus, diário, campanha, sessões e o resto viram grupos fechados, com um resumo de uma linha. Toque no título de um grupo para abrir ou fechar; ele fica aberto ao passar para o próximo jogo.",
+                    "Agora só a nota fica aberta. Troféus, diário, tempo de jogo (com as sessões) e o resto viram grupos fechados, com um resumo de uma linha. Toque no título de um grupo para abrir ou fechar; ele fica aberto ao passar para o próximo jogo.",
                 ),
                 TutorialTip(
                     Icons.Rounded.Star, "Nota simples primeiro",
