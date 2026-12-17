@@ -290,7 +290,7 @@ fun SessionEndSheet(game: Game, onDismiss: () -> Unit) {
                     .sortedByDescending { it.rarity ?: -1.0 }
                     .take(if (q.isEmpty()) 25 else 60)
                 items(shown, key = { it.id }) { t ->
-                    TrophyRow(t) { earned -> scope.launch { store.setEarned(t, earned, game.id) } }
+                    TrophyRow(t, game.title, game.platform) { earned -> scope.launch { store.setEarned(t, earned, game.id) } }
                 }
             }
             item {
