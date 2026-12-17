@@ -35,4 +35,26 @@ class AccountImportTest {
         assertEquals("76561198979190832", AccountImport.parseSteamId64("<profile><steamID64>76561198979190832</steamID64>"))
         assertEquals(listOf(10L to "Counter-Strike"), AccountImport.parseSteamOwned("""{"response":{"game_count":1,"games":[{"appid":10,"name":"Counter-Strike","playtime_forever":5}]}}"""))
     }
+
+    @Test
+    fun groupsPlayedSimilarAndUnplayed() {
+        val found = AccountImport.fromPsn(
+            listOf(
+                PsnTitle("1", "trophy", "Bad North", "PS4", null, 30, earnedCount = 5, progress = 20),
+                PsnTitle("2", "trophy", "Absolver", "PS4", null, 30),
+                PsnTitle("3", "trophy", "BioShock 2 Remastered", "PS4", null, 50, earnedCount = 3),
+                PsnTitle("4", "trophy", "Hades", "PS4", null, 49, earnedCount = 49),
+                PsnTitle("5", "trophy", "Celeste", "PS4", null, 30, earnedCount = 2),
+            ),
+        )
+        val owned = listOf(Game(title = "BioShock 2", platform = "PC"), Game(title = "Hades", platform = "PlayStation"), Game(title = "Celeste", platform = "PC"))
+        val out = AccountImport.classify(found, owned).associateBy { it.name }
+        assertEquals(null, out["Hades"])
+        assertEquals(ImportGroup.NEW, out["Bad North"]?.group)
+        assertEquals("5 troféus · 20%", out["Bad North"]?.playedInfo)
+        assertEquals(ImportGroup.UNPLAYED, out["Absolver"]?.group)
+        assertEquals(ImportGroup.SIMILAR, out["BioShock 2 Remastered"]?.group)
+        assertEquals("BioShock 2 · PC", out["BioShock 2 Remastered"]?.similarTo)
+        assertEquals(ImportGroup.SIMILAR, out["Celeste"]?.group)
+    }
 }
