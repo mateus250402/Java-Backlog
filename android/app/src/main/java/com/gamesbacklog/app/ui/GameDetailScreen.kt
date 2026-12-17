@@ -66,6 +66,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.data.TROPHY_PLATFORMS
 import com.gamesbacklog.core.Game
+import com.gamesbacklog.core.GameResult
+import com.gamesbacklog.core.PlatinumDifficulty
+import com.gamesbacklog.core.Sessions
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 
 @Composable
 fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onSaved: () -> Unit, onOpenDiary: () -> Unit = {}, onOpenTrophies: () -> Unit = {}, onChangedChange: (Boolean) -> Unit = {}) {
@@ -137,25 +147,62 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                 val update: (Game) -> Unit = { draft = it }
                 val igdbId = game.igdbId ?: info?.id
                 val awaited = !game.played && rememberIsAwaited(igdbId)
-                // Each status puts first what is used most in it; platform and status always go last.
+                // Only the score is open up front; everything else sits in groups that start closed,
+                // each with a one-line summary. Each status puts first what is used most in it.
+                val trophies = game.platform in TROPHY_PLATFORMS
+                val trophySection: @Composable () -> Unit = {
+                    if (trophies) {
+                        CollapsibleSection("trophies", "Troféus", Icons.Rounded.EmojiEvents, rememberTrophySummary(game.id)) {
+                            GameTrophyCard(game, onOpenTrophies)
+                        }
+                    }
+                }
+                val diarySection: @Composable () -> Unit = {
+                    CollapsibleSection("diary", "Diário", Icons.Rounded.PhotoLibrary, rememberDiarySummary(game.id)) {
+                        GameDiaryCard(game.id, onOpenDiary)
+                    }
+                }
+                val timeSection: @Composable (String) -> Unit = { title ->
+                    CollapsibleSection("time", title, Icons.Rounded.Schedule, timeSummary(game)) { ProgressFields(game, update) }
+                }
+                val sessionsSection: @Composable () -> Unit = {
+                    CollapsibleSection("sessions", "Sessões", Icons.Rounded.Timer, rememberSessionsSummary(game.id)) {
+                        GameSessionsCard(game) { showSessionSheet = true }
+                    }
+                }
+                val aboutSection: @Composable () -> Unit = {
+                    if (info != null || (game.timeToBeat ?: 0.0) > 0.0) {
+                        CollapsibleSection("about", "Sobre o jogo", Icons.Rounded.Info, aboutSummary(info, game)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                GameRatingsCard(info, game.timeToBeat)
+                                info?.let { GameAboutCard(it) }
+                            }
+                        }
+                    }
+                }
+                val extrasSection: @Composable (Boolean, Boolean) -> Unit = { price, trailer ->
+                    CollapsibleSection("extras", "Trilha, guias e vídeos", Icons.Rounded.LibraryMusic, "Trilha sonora no Spotify, detonado, guia de troféus") {
+                        GameExtras(game, showPrice = price, showTrailer = trailer)
+                    }
+                }
                 when {
                     game.playing -> {
                         WhereILeftCard(game.id)
-                        SectionCard("Tempo de jogo") { ProgressFields(game, update) }
-                        GameSessionsCard(game) { showSessionSheet = true }
-                        if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
-                        GameDiaryCard(game.id, onOpenDiary)
-                        info?.let { GameAboutCard(it) }
-                        GameRatingsCard(info, game.timeToBeat)
+                        timeSection("Tempo de jogo")
+                        sessionsSection()
+                        trophySection()
+                        diarySection()
+                        aboutSection()
+                        extrasSection(false, false)
                     }
                     game.played -> {
                         ScoreCard(game, update)
-                        if (game.platform in TROPHY_PLATFORMS) GameTrophyCard(game, onOpenTrophies)
-                        GameDiaryCard(game.id, onOpenDiary)
-                        SectionCard("Campanha") { ProgressFields(game, update) }
-                        GameSessionsCard(game) { showSessionSheet = true }
-                        GameRatingsCard(info, game.timeToBeat)
-                        info?.let { GameAboutCard(it) }
+                        trophySection()
+                        diarySection()
+                        timeSection("Campanha")
+                        sessionsSection()
+                        aboutSection()
+                        extrasSection(false, false)
                     }
                     awaited -> {
                         ReleaseBanner(igdbId)
@@ -163,11 +210,9 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             ReviewButton(game.title, Modifier.weight(1f), trailer = true)
                             ReviewButton(game.title, Modifier.weight(1f))
                         }
-                        GameRatingsCard(info, game.timeToBeat)
-                        info?.let { GameAboutCard(it) }
+                        aboutSection()
                     }
                     else -> {
-                        // Actions together at the top, cards below without loose buttons in between.
                         Button(
                             onClick = {
                                 val started = game.withStatus(PlayStatus.PLAYING)
@@ -179,22 +224,37 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
                             Text("  Começar a jogar")
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ReviewButton(game.title, Modifier.weight(1f))
-                            PriceButton(game.title, game.platform, Modifier.weight(1f))
+                        aboutSection()
+                        if (trophies) {
+                            CollapsibleSection("platinum", "Platina", Icons.Rounded.EmojiEvents, rememberTrophySummary(game.id) ?: "Dificuldade e lista de troféus") {
+                                GameTrophyCard(game, onOpenTrophies)
+                            }
                         }
-                        GameRatingsCard(info, game.timeToBeat)
-                        info?.let { GameAboutCard(it) }
+                        extrasSection(true, false)
                     }
                 }
-                GameCollectionsSection(
-                    gameId = game.id,
-                    collections = collections,
-                    onToggle = { cid, inside -> vm.setInCollection(cid, game.id, inside) },
-                    onCreate = { vm.createCollection(it, game.id) },
-                )
-                PlatformCard(game, update)
-                StatusCard(game, update)
+                CollapsibleSection(
+                    "organize", "Status, plataforma e coleções", Icons.Rounded.Tune,
+                    listOfNotNull(
+                        game.status().label,
+                        game.platform,
+                        collections.count { game.id in it.gameIds }.takeIf { it > 0 }?.let { if (it == 1) "1 coleção" else "$it coleções" },
+                    ).joinToString(" · "),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SectionTitle("Status")
+                        StatusCard(game, update)
+                        SectionTitle("Plataforma")
+                        PlatformCard(game, update)
+                        SectionTitle("Coleções")
+                        GameCollectionsSection(
+                            gameId = game.id,
+                            collections = collections,
+                            onToggle = { cid, inside -> vm.setInCollection(cid, game.id, inside) },
+                            onCreate = { vm.createCollection(it, game.id) },
+                        )
+                    }
+                }
                 Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
@@ -277,3 +337,55 @@ fun GameDetailScreen(id: Long, onBack: () -> Unit, onDelete: (Game) -> Unit, onS
         }
     }
 }
+
+@Composable
+private fun SectionTitle(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+
+/** "12/45 · 26% · Platina difícil"; null while the game has no list. */
+@Composable
+private fun rememberTrophySummary(gameId: Long): String? {
+    val store = trophyStore()
+    val data by remember(gameId) { store.forGame(gameId) }.collectAsState(initial = null)
+    val d = data ?: return null
+    val difficulty = if (d.complete) null else PlatinumDifficulty.of(d.platinumRarity())
+    return listOfNotNull(
+        "${d.earned}/${d.total}",
+        "${d.percent}%",
+        if (d.complete) "completo 🏆" else difficulty?.let { "platina ${it.label.lowercase()}" },
+    ).joinToString(" · ")
+}
+
+@Composable
+private fun rememberDiarySummary(gameId: Long): String {
+    val store = diaryStore()
+    val photos by remember(gameId) { store.photos(gameId) }.collectAsState(initial = emptyList())
+    return when (photos.size) {
+        0 -> "Nenhuma foto ainda"
+        1 -> "1 foto"
+        else -> "${photos.size} fotos"
+    }
+}
+
+@Composable
+private fun rememberSessionsSummary(gameId: Long): String {
+    val repo = LocalRepository.current
+    val sessions by remember(gameId) { repo.sessionsFor(gameId) }.collectAsState(initial = emptyList())
+    if (sessions.isEmpty()) return "Cronômetro e registro de tempo"
+    val n = sessions.size
+    return "$n ${if (n == 1) "sessão" else "sessões"} · ${Sessions.formatMinutes(sessions.sumOf { it.minutes })}"
+}
+
+private fun timeSummary(game: Game): String {
+    val hours = game.hours?.takeIf { it > 0 }?.let { formatHours(it) + " jogadas" }
+    val ttb = game.timeToBeat?.takeIf { it > 0 }?.let { "~" + formatHours(Math.round(it).toDouble().coerceAtLeast(1.0)) + " para zerar" }
+    val finished = game.finishedAt?.takeIf { game.played }?.let { "terminado em " + formatDate(it) }
+    return listOfNotNull(hours, finished ?: ttb).joinToString(" · ").ifEmpty { "Horas jogadas e data de término" }
+}
+
+private fun aboutSummary(info: GameResult?, game: Game): String =
+    listOfNotNull(
+        info?.genres?.take(2)?.joinToString(", ")?.takeIf { it.isNotEmpty() },
+        info?.year?.toString(),
+        info?.criticRating?.let { "crítica ${Math.round(it)}" },
+    ).joinToString(" · ").ifEmpty { game.timeToBeat?.takeIf { it > 0 }?.let { "~" + formatHours(Math.round(it).toDouble()) + " para zerar" } ?: "Notas, gêneros e resumo" }

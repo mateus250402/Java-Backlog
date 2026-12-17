@@ -76,6 +76,9 @@ interface PhotoDao {
     @Query("SELECT * FROM game_photos WHERE game_id = :gameId ORDER BY taken_at DESC, id DESC")
     fun observeFor(gameId: Long): Flow<List<PhotoEntity>>
 
+    @Query("SELECT * FROM game_photos ORDER BY taken_at DESC, id DESC")
+    fun observeAll(): Flow<List<PhotoEntity>>
+
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 
@@ -91,6 +94,10 @@ class DiaryStore(private val context: Context, private val dao: PhotoDao) {
 
     fun photos(gameId: Long): Flow<List<GamePhoto>> =
         dao.observeFor(gameId).map { list -> list.map { GamePhoto(it.id, it.gameId, File(dir, it.file), it.takenAt, it.caption) } }
+
+    /** Every photo of every game, newest first (timeline). */
+    val allPhotos: Flow<List<GamePhoto>> =
+        dao.observeAll().map { list -> list.map { GamePhoto(it.id, it.gameId, File(dir, it.file), it.takenAt, it.caption) } }
 
     /** Copies the picked images into the diary. Returns how many were added. */
     suspend fun add(gameId: Long, uris: List<Uri>): Int = withContext(Dispatchers.IO) {

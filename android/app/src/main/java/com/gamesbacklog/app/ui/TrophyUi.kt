@@ -82,7 +82,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-private fun trophyStore(): TrophyStore = (LocalContext.current.applicationContext as BacklogApp).trophies
+internal fun trophyStore(): TrophyStore = (LocalContext.current.applicationContext as BacklogApp).trophies
 
 fun trophyColor(type: TrophyType?): Color = when (type) {
     TrophyType.PLATINUM -> Color(0xFFB9D7EA)
@@ -197,6 +197,7 @@ fun GameTrophyCard(game: Game, onOpen: () -> Unit) {
             TrophyProgress(d)
             Spacer(Modifier.height(10.dp))
             TrophyCounts(d)
+            PlatinumDifficultyLine(d)
             val recent = d.trophies.filter { it.earned }.maxByOrNull { it.earnedAt ?: 0 }
             recent?.let {
                 Text(
@@ -519,7 +520,7 @@ fun TrophyScreen(gameId: Long) {
                 }
             }
             items(shown, key = { it.id }) { t ->
-                TrophyRow(t) { earned ->
+                TrophyRow(t, game?.title.orEmpty(), game?.platform.orEmpty()) { earned ->
                     scope.launch { store.setEarned(t, earned, gameId) }
                 }
             }
@@ -553,7 +554,7 @@ fun TrophyScreen(gameId: Long) {
 }
 
 @Composable
-private fun TrophyRow(trophy: Trophy, onToggle: (Boolean) -> Unit) {
+private fun TrophyRow(trophy: Trophy, gameTitle: String, platform: String, onToggle: (Boolean) -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (trophy.earned) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -594,6 +595,7 @@ private fun TrophyRow(trophy: Trophy, onToggle: (Boolean) -> Unit) {
                     Text(details.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
+            if (!trophy.earned && gameTitle.isNotBlank()) TrophyGuideButton(gameTitle, platform, trophy.name)
             Checkbox(checked = trophy.earned, onCheckedChange = onToggle)
         }
     }
@@ -641,4 +643,24 @@ private fun TrophyNumber(value: String, label: String, modifier: Modifier) {
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Share of players with the platinum (or the rarest trophy when the list has none). */
+fun GameTrophies.platinumRarity(): Double? =
+    trophies.firstOrNull { it.type == TrophyType.PLATINUM }?.rarity ?: trophies.mapNotNull { it.rarity }.minOrNull()
+
+/** "Platina: 4,2% dos jogadores · 🟠 Difícil" under the trophy counts, while it isn't earned. */
+@Composable
+private fun PlatinumDifficultyLine(d: GameTrophies) {
+    if (d.complete) return
+    val rarity = d.platinumRarity() ?: return
+    val difficulty = com.gamesbacklog.core.PlatinumDifficulty.of(rarity) ?: return
+    val hasPlatinum = d.trophies.any { it.type == TrophyType.PLATINUM }
+    Text(
+        (if (hasPlatinum) "Platina: " else "100%: ") + "%.1f".format(Locale.forLanguageTag("pt-BR"), rarity) +
+            "% dos jogadores · ${difficulty.emoji} ${difficulty.label}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }

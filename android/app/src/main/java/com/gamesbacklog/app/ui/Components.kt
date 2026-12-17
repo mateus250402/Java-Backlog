@@ -199,6 +199,11 @@ fun EmptyState(
 
 @Composable
 fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    // Inside a collapsible group the group draws the frame and the title.
+    if (LocalBareSection.current) {
+        Column(modifier.fillMaxWidth()) { content() }
+        return
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,

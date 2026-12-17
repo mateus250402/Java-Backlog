@@ -82,7 +82,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-private fun diaryStore(): DiaryStore = (LocalContext.current.applicationContext as BacklogApp).diary
+internal fun diaryStore(): DiaryStore = (LocalContext.current.applicationContext as BacklogApp).diary
 
 private val ptBr = Locale.forLanguageTag("pt-BR")
 private val longDay = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", ptBr)
@@ -138,7 +138,7 @@ private fun PhotoThumb(photo: GamePhoto, modifier: Modifier = Modifier, onClick:
 
 /** Grid of [columns] without lazy layout, so it fits inside the detail screen's scrolling column. */
 @Composable
-private fun PhotoGrid(photos: List<GamePhoto>, columns: Int, onOpen: (GamePhoto) -> Unit) {
+internal fun PhotoGrid(photos: List<GamePhoto>, columns: Int, onOpen: (GamePhoto) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         photos.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,7 +268,7 @@ fun DiaryScreen(gameId: Long) {
 
 /** Full-screen photos, swiping between them, with caption, share and delete. */
 @Composable
-private fun PhotoViewer(photos: List<GamePhoto>, start: Int, onDismiss: () -> Unit) {
+internal fun PhotoViewer(photos: List<GamePhoto>, start: Int, onDismiss: () -> Unit) {
     if (photos.isEmpty()) {
         LaunchedEffect(Unit) { onDismiss() }
         return

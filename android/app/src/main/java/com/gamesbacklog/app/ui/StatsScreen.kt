@@ -2,6 +2,11 @@ package com.gamesbacklog.app.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +44,7 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.core.Bar
 
 @Composable
-fun StatsScreen() {
+fun StatsScreen(onOpen: (String) -> Unit = {}) {
     var logging by remember { mutableStateOf(false) }
     val logSession = rememberSessionLogger()
     if (logging) SessionSheet(gameId = null, onDismiss = { logging = false }, onConfirm = logSession)
@@ -56,6 +61,7 @@ fun StatsScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        HistoryLinks(onOpen)
         SectionCard("Resumo") {
             Row(Modifier.fillMaxWidth()) {
                 BigNumber("${s.completionRate}%", "concluído", Modifier.weight(1f))
@@ -167,6 +173,28 @@ private fun ColumnBars(bars: List<Bar>, color: Color?) {
                 )
                 Text(bar.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
+        }
+    }
+}
+
+/** Entry points to the timeline, the year's retrospective and the platinum hunter. */
+@Composable
+private fun HistoryLinks(onOpen: (String) -> Unit) {
+    val year = java.time.LocalDate.now().year
+    SectionCard("Sua história") {
+        listOf(
+            Triple(androidx.compose.material.icons.Icons.Rounded.Timeline, "Linha do tempo", "Todos os seus jogos, ano a ano, com troféus e fotos") to com.gamesbacklog.app.Routes.TIMELINE,
+            Triple(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, "Retrospectiva", "Seu $year em jogos, no estilo Wrapped") to com.gamesbacklog.app.Routes.WRAPPED,
+            Triple(androidx.compose.material.icons.Icons.Rounded.EmojiEvents, "Caçador de platina", "As platinas mais fáceis e rápidas que faltam") to com.gamesbacklog.app.Routes.PLATINUM,
+        ).forEach { (item, route) ->
+            androidx.compose.material3.ListItem(
+                headlineContent = { Text(item.second, fontWeight = FontWeight.SemiBold) },
+                supportingContent = { Text(item.third) },
+                leadingContent = { androidx.compose.material3.Icon(item.first, null, tint = MaterialTheme.colorScheme.primary) },
+                trailingContent = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onOpen(route) },
+            )
         }
     }
 }
