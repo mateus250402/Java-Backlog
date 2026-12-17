@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.523 (17/12/2026)
+- Tela do jogo: tempo de jogo (horas, data de término) e sessões agora ficam num grupo recolhível só
+- Retrospectiva e Linha do tempo usam as datas reais dos troféus: antes, a data de término (que o app marca como "hoje" ao mudar o status ou importar) jogava quase tudo para 2026
+- https://claude.ai/code/session019Jd187F4t34vD167ZCruAG
+
 ## 1.3.518 (17/12/2026)
 - Tela do jogo mais limpa: só a nota fica aberta (sempre no modo direto); troféus, diário, campanha, sessões, sobre o jogo e status/plataforma/coleções viram grupos recolhíveis com resumo de uma linha
 - Linha do tempo: todos os seus jogos ano a ano, com período, troféus, platina e fotos do diário (Estatísticas → Sua história)
