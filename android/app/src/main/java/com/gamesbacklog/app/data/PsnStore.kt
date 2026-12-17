@@ -61,6 +61,13 @@ class PsnStore(private val context: Context) {
         context.psnData.edit { if (base == null) it.remove(steamKey) else it[steamKey] = base }
     }
 
+    /** One-time jobs already done. */
+    suspend fun flag(name: String): Boolean = context.psnData.data.first()[androidx.datastore.preferences.core.booleanPreferencesKey("flag_$name")] == true
+
+    suspend fun setFlag(name: String) {
+        context.psnData.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("flag_$name")] = true }
+    }
+
     /** Optional Steam Web API key: lets the import read the whole Steam library, not just recent games. */
     val steamApiKeyFlow: Flow<String?> = context.psnData.data.map { it[steamApiKey] }
 

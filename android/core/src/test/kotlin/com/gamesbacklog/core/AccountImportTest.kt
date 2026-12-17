@@ -57,4 +57,20 @@ class AccountImportTest {
         assertEquals("BioShock 2 · PC", out["BioShock 2 Remastered"]?.similarTo)
         assertEquals(ImportGroup.SIMILAR, out["Celeste"]?.group)
     }
+
+    @Test
+    fun playedGamesEnterAsFinished() {
+        val played = AccountGame("Bad North", "PlayStation", "PSN", null, played = true, lastPlayedAt = 1_000L)
+        assertEquals(true, AccountImport.toGame(played, "Bad North", null, 1).played)
+        assertEquals(1_000L, AccountImport.toGame(played, "Bad North", null, 1).finishedAt)
+        val plat = AccountImport.toGame(AccountGame("Hades", "PlayStation", "PSN", null, platinum = true), "Hades", null, 2, now = 5L)
+        assertEquals(true, plat.played && plat.platinumed)
+        val want = AccountImport.toGame(AccountGame("Absolver", "PlayStation", "PSN", null, played = false), "Absolver", null, 3)
+        assertEquals(false, want.played)
+        assertEquals(null, want.finishedAt)
+        val low = AccountImport.fromPsn(listOf(PsnTitle("9", "trophy", "Absolver", "PS4", null, 40, earnedCount = 2, progress = 5))).single()
+        assertEquals(true, AccountImport.toGame(low, "Absolver", null, 4).dropped)
+        val deep = AccountImport.fromPsn(listOf(PsnTitle("8", "trophy", "Bad North", "PS4", null, 40, earnedCount = 20, progress = 60))).single()
+        assertEquals(false, AccountImport.toGame(deep, "Bad North", null, 5).dropped)
+    }
 }

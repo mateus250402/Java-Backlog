@@ -13,6 +13,7 @@ import com.gamesbacklog.app.data.CrashLog
 import com.gamesbacklog.app.data.DiaryStore
 import com.gamesbacklog.app.data.TrophyStore
 import com.gamesbacklog.app.data.PsnStore
+import com.gamesbacklog.app.data.AccountImporter
 import com.gamesbacklog.app.data.ReleaseTracker
 import com.gamesbacklog.app.data.SettingsStore
 import com.gamesbacklog.app.data.Updater
@@ -76,6 +77,7 @@ class BacklogApp : Application(), SingletonImageLoader.Factory {
             // Trophy lists for games in progress, found by themselves.
             kotlinx.coroutines.delay(6_000)
             runCatching { trophies.autoFindMissing(repository.allGames(), repository) }
+            runCatching { AccountImporter(repository, psn, trophies).fixImportedOnce(db.trophyDao()) }
         }
         // Awaited games: daily check (dates + launch-day notification), plus a check when the backlog
         // gains a game that may be unreleased.

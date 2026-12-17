@@ -39,16 +39,17 @@ data class GameEntity(
     @ColumnInfo(name = "time_to_beat") val timeToBeat: Double? = null,
     @ColumnInfo(name = "release_date") val releaseDate: Long? = null,
     val franchise: String? = null,
+    @ColumnInfo(defaultValue = "0") val dropped: Boolean = false,
 ) {
     fun toGame() = Game(
         id, title, coverUrl, score, platform, played, platinumed, genres, themes, scoreDetails,
-        playing, finishedAt, hours, addedAt, wishlist, igdbId, timeToBeat, releaseDate, franchise,
+        playing, finishedAt, hours, addedAt, wishlist, igdbId, timeToBeat, releaseDate, franchise, dropped,
     )
 
     companion object {
         fun from(g: Game) = GameEntity(
             g.id, g.title, g.coverUrl, g.score, g.platform, g.played, g.platinumed, g.genres, g.themes, g.scoreDetails,
-            g.playing, g.finishedAt, g.hours, g.addedAt, g.wishlist, g.igdbId, g.timeToBeat, g.releaseDate, g.franchise,
+            g.playing, g.finishedAt, g.hours, g.addedAt, g.wishlist, g.igdbId, g.timeToBeat, g.releaseDate, g.franchise, g.dropped,
         )
     }
 }
@@ -170,7 +171,7 @@ interface GameDao {
 
 @Database(
     entities = [GameEntity::class, IgnoredEntity::class, SessionEntity::class, CollectionEntity::class, CollectionGameEntity::class, PhotoEntity::class, TrophyListEntity::class, TrophyEntity::class, NoteEntity::class],
-    version = 11,
+    version = 12,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
@@ -182,7 +183,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "backlog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE, MIGRATION_FRANCHISE_NAMES, MIGRATION_DIARY, MIGRATION_TROPHIES, MIGRATION_NOTES)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_SESSIONS, MIGRATION_4_5, MIGRATION_COLLECTIONS, MIGRATION_FRANCHISE, MIGRATION_FRANCHISE_NAMES, MIGRATION_DIARY, MIGRATION_TROPHIES, MIGRATION_NOTES, MIGRATION_DROPPED)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -250,6 +251,13 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /** "Onde parei" notes: only creates the table. */
+        /** "Abandonado" status. */
+        private val MIGRATION_DROPPED = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN dropped INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         private val MIGRATION_NOTES = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(NoteEntity.CREATE_SQL)

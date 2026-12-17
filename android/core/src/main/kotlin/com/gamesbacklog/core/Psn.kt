@@ -30,6 +30,8 @@ data class PsnTitle(
     val earnedCount: Int = 0,
     /** Completion 0–100 of the account read. */
     val progress: Int = 0,
+    /** Last trophy activity of the account read, epoch millis. */
+    val lastPlayedAt: Long? = null,
 )
 
 class PsnException(message: String, val status: Int? = null) : Exception(message)
@@ -150,6 +152,7 @@ object Psn {
                 earnedPlatinum = ((t["earnedTrophies"] as? JsonObject)?.get("platinum")?.jsonPrimitive?.intOrNull ?: 0) > 0,
                 earnedCount = (t["earnedTrophies"] as? JsonObject)?.values?.sumOf { runCatching { it.jsonPrimitive.intOrNull ?: 0 }.getOrDefault(0) } ?: 0,
                 progress = t["progress"]?.jsonPrimitive?.intOrNull ?: 0,
+                lastPlayedAt = t.str("lastUpdatedDateTime")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() },
             )
         }
 

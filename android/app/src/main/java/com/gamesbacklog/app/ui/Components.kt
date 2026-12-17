@@ -359,11 +359,13 @@ enum class PlayStatus(val label: String) {
     WANT("Quero jogar"),
     PLAYING("Jogando"),
     PLAYED("Finalizado"),
+    DROPPED("Abandonado"),
     PLATINUM("Platinado"),
 }
 
 fun Game.status(): PlayStatus = when {
     platinumed -> PlayStatus.PLATINUM
+    dropped -> PlayStatus.DROPPED
     played -> PlayStatus.PLAYED
     playing -> PlayStatus.PLAYING
     else -> PlayStatus.WANT
@@ -372,10 +374,11 @@ fun Game.status(): PlayStatus = when {
 fun Game.withStatus(status: PlayStatus): Game {
     val finished = finishedAt ?: java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
     return when (status) {
-        PlayStatus.WANT -> copy(wishlist = false, playing = false, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
-        PlayStatus.PLAYING -> copy(wishlist = false, playing = true, played = false, platinumed = false, score = 0.0, scoreDetails = null, finishedAt = null)
-        PlayStatus.PLAYED -> copy(wishlist = false, playing = false, played = true, platinumed = false, finishedAt = finished)
-        PlayStatus.PLATINUM -> copy(wishlist = false, playing = false, played = true, platinumed = true, finishedAt = finished)
+        PlayStatus.WANT -> copy(wishlist = false, playing = false, played = false, platinumed = false, dropped = false, score = 0.0, scoreDetails = null, finishedAt = null)
+        PlayStatus.PLAYING -> copy(wishlist = false, playing = true, played = false, platinumed = false, dropped = false, score = 0.0, scoreDetails = null, finishedAt = null)
+        PlayStatus.PLAYED -> copy(wishlist = false, playing = false, played = true, platinumed = false, dropped = false, finishedAt = finished)
+        PlayStatus.DROPPED -> copy(wishlist = false, playing = false, played = true, platinumed = false, dropped = true, finishedAt = finished)
+        PlayStatus.PLATINUM -> copy(wishlist = false, playing = false, played = true, platinumed = true, dropped = false, finishedAt = finished)
     }
 }
 
