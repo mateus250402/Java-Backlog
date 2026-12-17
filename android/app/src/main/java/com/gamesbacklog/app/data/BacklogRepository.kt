@@ -477,6 +477,12 @@ class BacklogRepository(
         Compare.of(dao.all().map { it.toGame() }.filter { !it.wishlist }, friend.filter { !it.wishlist })
     }
 
+    val duelRatings: Flow<Map<Long, com.gamesbacklog.core.DuelRating>> =
+        settings.duelRatings.map { com.gamesbacklog.core.ScoreDuel.parse(it) }
+
+    suspend fun setDuelRatings(ratings: Map<Long, com.gamesbacklog.core.DuelRating>) =
+        settings.setDuelRatings(com.gamesbacklog.core.ScoreDuel.serialize(ratings))
+
     val playingOrder: Flow<List<Long>> = settings.playingOrder
 
     suspend fun setPlayingOrder(ids: List<Long>) = settings.setPlayingOrder(ids)

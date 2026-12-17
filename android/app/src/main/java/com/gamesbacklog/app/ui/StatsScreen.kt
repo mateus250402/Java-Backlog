@@ -177,7 +177,7 @@ private fun ColumnBars(bars: List<Bar>, color: Color?) {
     }
 }
 
-/** Entry points to the timeline, the year's retrospective and the platinum hunter. */
+/** Entry points to the timeline, the year's retrospective, the platinum hunter and the score duel. */
 @Composable
 private fun HistoryLinks(onOpen: (String) -> Unit) {
     val year = java.time.LocalDate.now().year
@@ -186,6 +186,7 @@ private fun HistoryLinks(onOpen: (String) -> Unit) {
             Triple(androidx.compose.material.icons.Icons.Rounded.Timeline, "Linha do tempo", "Todos os seus jogos, ano a ano, com troféus e fotos") to com.gamesbacklog.app.Routes.TIMELINE,
             Triple(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, "Retrospectiva", "Seu $year em jogos, no estilo Wrapped") to com.gamesbacklog.app.Routes.WRAPPED,
             Triple(androidx.compose.material.icons.Icons.Rounded.EmojiEvents, "Caçador de platina", "As platinas mais fáceis e rápidas que faltam") to com.gamesbacklog.app.Routes.PLATINUM,
+            Triple(androidx.compose.material.icons.Icons.Rounded.CompareArrows, "Duelo de notas", "Escolha o melhor de dois jogos e deixe suas notas mais críticas") to com.gamesbacklog.app.Routes.DUEL,
         ).forEach { (item, route) ->
             androidx.compose.material3.ListItem(
                 headlineContent = { Text(item.second, fontWeight = FontWeight.SemiBold) },
