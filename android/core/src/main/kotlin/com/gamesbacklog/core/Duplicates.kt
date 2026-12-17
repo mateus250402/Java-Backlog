@@ -53,35 +53,6 @@ object Duplicates {
         join { g -> g.igdbId?.takeIf { it > 0 }?.toString() }
         return games.indices.groupBy(::root).values.filter { it.size > 1 }.map { idx -> idx.map { games[it] } }
     }
-}
-
-/** Length filter, by IGDB time to beat (main story). */
-enum class GameLength(val label: String, val chip: String) {
-    SHORT("Curtos (até 10 h)", "Curtos"),
-    MEDIUM("Médios (10 a 30 h)", "Médios"),
-    LONG("Longos (mais de 30 h)", "Longos"),
-    ;
-
-    fun matches(game: Game): Boolean {
-        val h = game.timeToBeat ?: return false
-        if (h <= 0.0) return false
-        // Ranges touch at 10 h and 30 h: the boundary belongs to the shorter one.
-        return when (this) {
-            SHORT -> h <= 10.0
-            MEDIUM -> h > 10.0 && h <= 30.0
-            LONG -> h > 30.0
-        }
-    }
-}
-
-object Backlog {
-    /** Hours left to beat the queue: time to beat minus hours already played, for games with data. */
-    fun hoursToBeat(games: List<Game>): QueueTime {
-        val queue = games.filter { !it.played && !it.wishlist }
-        val known = queue.filter { (it.timeToBeat ?: 0.0) > 0.0 }
-        val hours = known.sumOf { g -> (g.timeToBeat!! - (g.hours ?: 0.0)).coerceAtLeast(0.0) }
-        return QueueTime(hours, known.size, queue.size)
-    }
 
     /**
      * The same game entered twice on the same platform (an account import next to the entry the user
@@ -149,6 +120,35 @@ object Backlog {
             releaseDate = keep.releaseDate ?: other.releaseDate,
             franchise = keep.franchise ?: other.franchise,
         )
+    }
+}
+
+/** Length filter, by IGDB time to beat (main story). */
+enum class GameLength(val label: String, val chip: String) {
+    SHORT("Curtos (até 10 h)", "Curtos"),
+    MEDIUM("Médios (10 a 30 h)", "Médios"),
+    LONG("Longos (mais de 30 h)", "Longos"),
+    ;
+
+    fun matches(game: Game): Boolean {
+        val h = game.timeToBeat ?: return false
+        if (h <= 0.0) return false
+        // Ranges touch at 10 h and 30 h: the boundary belongs to the shorter one.
+        return when (this) {
+            SHORT -> h <= 10.0
+            MEDIUM -> h > 10.0 && h <= 30.0
+            LONG -> h > 30.0
+        }
+    }
+}
+
+object Backlog {
+    /** Hours left to beat the queue: time to beat minus hours already played, for games with data. */
+    fun hoursToBeat(games: List<Game>): QueueTime {
+        val queue = games.filter { !it.played && !it.wishlist }
+        val known = queue.filter { (it.timeToBeat ?: 0.0) > 0.0 }
+        val hours = known.sumOf { g -> (g.timeToBeat!! - (g.hours ?: 0.0)).coerceAtLeast(0.0) }
+        return QueueTime(hours, known.size, queue.size)
     }
 }
 
