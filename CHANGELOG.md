@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.500 (16/12/2026)
+- Jogos importados da PSN não entram mais com nomes como "Troféus do Battlefield 4". Os que já entraram assim são renomeados e ganham capa e dados da IGDB.
+
 ## 1.3.497 (16/12/2026)
 - Fica na tela do jogo ao salvar
 
