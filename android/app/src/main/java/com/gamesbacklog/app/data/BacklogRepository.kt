@@ -148,6 +148,16 @@ class BacklogRepository(
     }
 
     /** Time to beat (hours) of a game outside the backlog: IGDB, else HowLongToBeat; null when unknown. */
+    /** IGDB "completionist" hours by IGDB id (platinum hunter); empty without keys or network. */
+    suspend fun completionHours(igdbIds: Collection<Long>): Map<Long, Double> = withContext(Dispatchers.IO) {
+        if (igdbIds.isEmpty()) return@withContext emptyMap()
+        val client = runCatching { igdb() }.getOrNull() ?: return@withContext emptyMap()
+        igdbIds.chunked(400).flatMap { ids ->
+            runCatching { client.timeToBeat(ids) }.getOrNull().orEmpty()
+                .mapNotNull { (id, t) -> (t.completely ?: t.normally)?.takeIf { it > 0 }?.let { id to it } }
+        }.toMap()
+    }
+
     suspend fun timeToBeatOf(info: GameResult): Double? = withContext(Dispatchers.IO) {
         val ttb = info.id?.let { id -> runCatching { igdb().timeToBeat(listOf(id)) }.getOrNull() }
         resolveTimeToBeat(info.id?.let { ttb?.get(it)?.main }, ttb != null, info.name).value?.takeIf { it > 0.0 }

@@ -42,7 +42,8 @@ import com.gamesbacklog.core.Performance
 
 @Composable
 fun ScoreSection(game: Game, onChange: (Game) -> Unit) {
-    var detailed by rememberSaveable { mutableStateOf(game.scoreDetails != null) }
+    // Always opens in the simple mode; the detailed breakdown is one tap away.
+    var detailed by rememberSaveable(game.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(
@@ -60,6 +61,13 @@ fun ScoreSection(game: Game, onChange: (Game) -> Unit) {
             DetailedScoreForm(game, onChange)
         } else {
             ScoreInput(game.score) { onChange(game.copy(score = it, scoreDetails = null)) }
+            if (game.scoreDetails != null) {
+                Text(
+                    "Nota calculada pela avaliação detalhada. Mudar aqui troca pela nota direta.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

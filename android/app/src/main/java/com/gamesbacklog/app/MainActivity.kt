@@ -109,6 +109,9 @@ object Routes {
     const val DIARY = "diary/{id}"
     const val TROPHIES = "trophies/{id}"
     const val NEWS = "news"
+    const val TIMELINE = "timeline"
+    const val WRAPPED = "wrapped"
+    const val PLATINUM = "platinum"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
@@ -233,6 +236,9 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.DIARY -> "Diário"
                             Routes.TROPHIES -> "Troféus"
                             Routes.NEWS -> "Notícias e trailers"
+                            Routes.TIMELINE -> "Linha do tempo"
+                            Routes.WRAPPED -> "Retrospectiva"
+                            Routes.PLATINUM -> "Caçador de platina"
                             Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
@@ -411,7 +417,10 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     onOpenGame = { nav.navigate(Routes.game(it)) },
                 )
             }
-            composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.STATS) { StatsScreen(onOpen = { nav.navigate(it) { launchSingleTop = true } }) }
+            composable(Routes.TIMELINE) { com.gamesbacklog.app.ui.TimelineScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
+            composable(Routes.WRAPPED) { com.gamesbacklog.app.ui.WrappedScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
+            composable(Routes.PLATINUM) { com.gamesbacklog.app.ui.PlatinumHunterScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
             composable(Routes.NEWS) { com.gamesbacklog.app.ui.NewsScreen() }
             composable(Routes.DIARY, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 com.gamesbacklog.app.ui.DiaryScreen(entry.arguments?.getLong("id") ?: 0L)

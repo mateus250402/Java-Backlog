@@ -112,10 +112,19 @@ class ReleaseTracker(private val context: Context) {
         val pending = PendingIntent.getActivity(
             context, NOTIFICATION_BASE + game.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // "Ver trailer" opens the YouTube search for the launch trailer, in the app when installed.
+        val trailer = PendingIntent.getActivity(
+            context, TRAILER_BASE + game.id.toInt(),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(trailerUrl(game.title))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_release)
             .setContentTitle("${game.title} chegou")
             .setContentText("Lança hoje. Hora de tirar da fila de espera.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Lança hoje na ${game.platform}. Veja o trailer de lançamento ou abra o jogo para começar a jogar."))
+            .addAction(0, "Ver trailer", trailer)
+            .addAction(0, "Abrir jogo", pending)
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -126,6 +135,10 @@ class ReleaseTracker(private val context: Context) {
     companion object {
         private const val CHANNEL = "releases"
         private const val NOTIFICATION_BASE = 40_000
+        private const val TRAILER_BASE = 45_000
+
+        fun trailerUrl(title: String) =
+            "https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$title launch trailer")
         private const val WORK = "release-check"
 
         fun createChannel(context: Context) {

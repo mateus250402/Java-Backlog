@@ -98,6 +98,9 @@ interface TrophyDao {
     @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
     suspend fun trophies(gameId: Long): List<TrophyEntity>
 
+    @Query("SELECT * FROM trophies WHERE game_id IN (SELECT id FROM games)")
+    fun observeAll(): Flow<List<TrophyEntity>>
+
     @Query("SELECT * FROM trophies WHERE earned_at IS NOT NULL")
     suspend fun allEarned(): List<TrophyEntity>
 
@@ -159,6 +162,9 @@ class TrophyStore(private val context: android.content.Context, private val dao:
 
     /** Every marked trophy of games still in the list (stats). */
     val earned: Flow<List<Trophy>> = dao.observeEarned().map { rows -> rows.map(::toTrophy) }
+
+    /** Every trophy of every list of games still in the list, earned or not (platinum hunter). */
+    val all: Flow<List<Trophy>> = dao.observeAll().map { rows -> rows.map(::toTrophy) }
 
     private val tried = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 

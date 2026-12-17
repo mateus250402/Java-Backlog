@@ -27,6 +27,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Casino
@@ -168,7 +174,7 @@ object Tutorial {
                 ),
                 TutorialTip(
                     Icons.Rounded.Tune, "A tela muda com o status",
-                    "Na fila aparece Começar a jogar. Jogando mostra tempo, sessões, troféus e diário. Zerado põe a sua nota em primeiro lugar. Status e plataforma ficam no fim da tela.",
+                    "Na fila aparece Começar a jogar. Jogando mostra tempo, sessões, troféus e diário. Finalizado põe a sua nota em primeiro lugar. Status, plataforma e coleções ficam no fim da tela.",
                 ),
                 TutorialTip(
                     Icons.Rounded.Save, "Salvar alterações",
@@ -177,6 +183,89 @@ object Tutorial {
                 TutorialTip(
                     Icons.Rounded.Share, "Compartilhar e excluir",
                     "No topo, envie o jogo para um amigo ou exclua da lista. Ao excluir, dá para desfazer logo em seguida.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "game.v2", "Novidades no jogo",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.UnfoldLess, "Tela mais limpa",
+                    "Agora só a nota fica aberta. Troféus, diário, campanha, sessões e o resto viram grupos fechados, com um resumo de uma linha. Toque no título de um grupo para abrir ou fechar; ele fica aberto ao passar para o próximo jogo.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.Star, "Nota simples primeiro",
+                    "A nota abre sempre no modo direto. A avaliação detalhada continua a um toque, em Nota detalhada.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.LibraryMusic, "Trilha, guias e vídeos",
+                    "No grupo Trilha, guias e vídeos: a trilha sonora no Spotify, o detonado no YouTube e o guia de troféus na web.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.EmojiEvents, "Dificuldade da platina",
+                    "O grupo Troféus mostra quantos jogadores têm a platina e se ela é fácil ou difícil. Nos jogos da fila, abra o grupo Platina para buscar a lista.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "trophies.v2", "Guias de troféus",
+            listOf(
+                TutorialTip(
+                    Icons.AutoMirrored.Rounded.HelpOutline, "Travou num troféu?",
+                    "Toque no ? ao lado de um troféu que falta para abrir um vídeo no YouTube ou um guia escrito só daquele troféu.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "stats.v2", "Sua história",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.Timeline, "Linha do tempo, Retrospectiva e Caçador de platina",
+                    "No topo das Estatísticas: seus jogos ano a ano, o resumo do ano no estilo Wrapped e as platinas mais fáceis que faltam. Tudo montado com as datas dos troféus da PSN e da Steam.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "timeline", "Linha do tempo",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.Timeline, "Sua vida gamer",
+                    "Cada jogo entra no ano em que você jogou por último, com o período, os troféus, a platina e as fotos do diário. Toque num ano para abrir ou fechar e num jogo para ver os detalhes.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.Event, "Jogos sem data",
+                    "Os que ainda não têm nenhuma data ficam no fim. Marque um troféu, registre uma sessão, adicione uma foto ou escolha a data de término para eles entrarem.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "wrapped", "Retrospectiva",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.AutoAwesome, "Seu ano em jogos",
+                    "Jogo do ano, platinas, troféu mais raro, mês mais ativo e maior nota. Troque o ano no topo para ver os anteriores.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "platinum", "Caçador de platina",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.EmojiEvents, "Platinas ao seu alcance",
+                    "A dificuldade vem da porcentagem de jogadores com a platina; o tempo, do 100% do IGDB menos o que você já pegou. Ordene por Mais fáceis, Mais rápidas ou Mais perto.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.Search, "Inclua a sua fila",
+                    "Jogos da fila ainda sem lista de troféus não entram. Use Buscar troféus para trazer as listas de todos de uma vez.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "upcoming.v2", "Aviso de lançamento",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.NotificationsActive, "Com trailer",
+                    "No dia em que um jogo aguardado lança, o aviso agora tem o botão Ver trailer, além de abrir o jogo.",
                 ),
             ),
         ),
@@ -302,6 +391,15 @@ object Tutorial {
 
     fun page(key: String?): TutorialPage? = pages.firstOrNull { it.key == key }
 
+    /**
+     * Pages of tips for a navigation route, in order: the screen's own page, then pages of later
+     * novelties ("game.v2"...), which also show to people who already saw the first one.
+     */
+    fun keysFor(route: String?): List<String> {
+        val base = keyFor(route) ?: return emptyList()
+        return listOf(base) + pages.map { it.key }.filter { it.startsWith("$base.v") }
+    }
+
     /** Which page of tips belongs to a navigation route. */
     fun keyFor(route: String?): String? = when (route) {
         Routes.BACKLOG -> "backlog"
@@ -315,6 +413,9 @@ object Tutorial {
         Routes.NEWS -> "news"
         Routes.STATS -> "stats"
         Routes.COMPARE -> "compare"
+        Routes.TIMELINE -> "timeline"
+        Routes.WRAPPED -> "wrapped"
+        Routes.PLATINUM -> "platinum"
         else -> null
     }
 }
@@ -346,12 +447,13 @@ fun TutorialHost(route: String?) {
     val scope = rememberCoroutineScope()
     val seen by repo.tutorialSeen.collectAsState(initial = null)
     val off by repo.tutorialOff.collectAsState(initial = null)
-    val key = Tutorial.keyFor(route)
+    val keys = Tutorial.keysFor(route)
     var showing by remember { mutableStateOf<TutorialPage?>(null) }
 
-    LaunchedEffect(key, seen, off) {
+    LaunchedEffect(keys, seen, off) {
         val s = seen ?: return@LaunchedEffect
-        if (off != false || key == null || key in s) {
+        val key = keys.firstOrNull { it !in s }
+        if (off != false || key == null) {
             if (showing?.key != key) showing = null
             return@LaunchedEffect
         }
