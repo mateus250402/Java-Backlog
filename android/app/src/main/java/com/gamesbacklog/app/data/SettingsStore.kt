@@ -59,6 +59,15 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[recentKey] = titles.joinToString("\n") }
     }
 
+    private val duelRatingsKey = stringPreferencesKey("duel_ratings")
+
+    /** "Duelo de notas" Elo ratings, as [com.gamesbacklog.core.ScoreDuel.serialize] writes them. */
+    val duelRatings: Flow<String> = context.dataStore.data.map { it[duelRatingsKey].orEmpty() }
+
+    suspend fun setDuelRatings(raw: String) {
+        context.dataStore.edit { it[duelRatingsKey] = raw }
+    }
+
     private val playingOrderKey = stringPreferencesKey("playing_order")
 
     /** Order the user chose for the "Jogando agora" cards (game ids, first = top). */

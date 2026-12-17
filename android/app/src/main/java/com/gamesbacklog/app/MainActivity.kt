@@ -112,6 +112,7 @@ object Routes {
     const val TIMELINE = "timeline"
     const val WRAPPED = "wrapped"
     const val PLATINUM = "platinum"
+    const val DUEL = "duel"
 
     fun add(name: String = "", fromRecommendation: Boolean = false) =
         "add?name=${android.net.Uri.encode(name)}&fromRecommendation=$fromRecommendation"
@@ -239,6 +240,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                             Routes.TIMELINE -> "Linha do tempo"
                             Routes.WRAPPED -> "Retrospectiva"
                             Routes.PLATINUM -> "Caçador de platina"
+                            Routes.DUEL -> "Duelo de notas"
                             Routes.ADD -> "Adicionar jogo"
                             else -> "Ajustes"
                         }
@@ -421,6 +423,7 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
             composable(Routes.TIMELINE) { com.gamesbacklog.app.ui.TimelineScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
             composable(Routes.WRAPPED) { com.gamesbacklog.app.ui.WrappedScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
             composable(Routes.PLATINUM) { com.gamesbacklog.app.ui.PlatinumHunterScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
+            composable(Routes.DUEL) { com.gamesbacklog.app.ui.DuelScreen(onOpenGame = { nav.navigate(Routes.game(it)) }) }
             composable(Routes.NEWS) { com.gamesbacklog.app.ui.NewsScreen() }
             composable(Routes.DIARY, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 com.gamesbacklog.app.ui.DiaryScreen(entry.arguments?.getLong("id") ?: 0L)

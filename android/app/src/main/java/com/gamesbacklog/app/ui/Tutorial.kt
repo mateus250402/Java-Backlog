@@ -248,6 +248,28 @@ object Tutorial {
             ),
         ),
         TutorialPage(
+            "stats.v3", "Notas mais críticas",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.CompareArrows, "Duelo de notas",
+                    "Notas muito altas? Em Sua história > Duelo de notas, escolha o melhor de dois jogos várias vezes e o app sugere notas novas de 3 a 10.",
+                ),
+            ),
+        ),
+        TutorialPage(
+            "duel", "Duelo de notas",
+            listOf(
+                TutorialTip(
+                    Icons.Rounded.CompareArrows, "Toque no melhor dos dois",
+                    "Compare só o que você sentiu jogando, não o que o jogo propôs. Na dúvida, pense em qual recomendaria primeiro a um amigo. A nota atual fica escondida para não influenciar.",
+                ),
+                TutorialTip(
+                    Icons.Rounded.CheckCircle, "Notas novas, de 3 a 10",
+                    "Cada jogo precisa de 2 duelos para ganhar uma nota sugerida. Em Ver notas sugeridas, aceite todas de uma vez ou uma por uma. Empate, Pular e Desfazer ajudam nos casos difíceis.",
+                ),
+            ),
+        ),
+        TutorialPage(
             "platinum", "Caçador de platina",
             listOf(
                 TutorialTip(
@@ -416,6 +438,7 @@ object Tutorial {
         Routes.TIMELINE -> "timeline"
         Routes.WRAPPED -> "wrapped"
         Routes.PLATINUM -> "platinum"
+        Routes.DUEL -> "duel"
         else -> null
     }
 }
