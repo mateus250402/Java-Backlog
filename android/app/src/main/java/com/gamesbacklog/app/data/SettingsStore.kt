@@ -68,6 +68,15 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[duelRatingsKey] = raw }
     }
 
+    private val duelOriginalsKey = stringPreferencesKey("duel_originals")
+
+    /** Scores games had before a "Duelo de notas" suggestion was accepted, to undo it. */
+    val duelOriginals: Flow<String> = context.dataStore.data.map { it[duelOriginalsKey].orEmpty() }
+
+    suspend fun setDuelOriginals(raw: String) {
+        context.dataStore.edit { it[duelOriginalsKey] = raw }
+    }
+
     private val playingOrderKey = stringPreferencesKey("playing_order")
 
     /** Order the user chose for the "Jogando agora" cards (game ids, first = top). */

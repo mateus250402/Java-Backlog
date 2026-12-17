@@ -483,6 +483,40 @@ class BacklogRepository(
     suspend fun setDuelRatings(ratings: Map<Long, com.gamesbacklog.core.DuelRating>) =
         settings.setDuelRatings(com.gamesbacklog.core.ScoreDuel.serialize(ratings))
 
+    val duelOriginals: Flow<Map<Long, Double>> =
+        settings.duelOriginals.map { com.gamesbacklog.core.ScoreDuel.parseScores(it) }
+
+    /** Applies duel scores, keeping each game's score from before its first accepted suggestion. */
+    suspend fun acceptDuelScores(changes: List<Pair<Game, Double>>) = withContext(Dispatchers.IO) {
+        val originals = com.gamesbacklog.core.ScoreDuel.parseScores(settings.duelOriginals.first()).toMutableMap()
+        changes.forEach { (game, score) ->
+            originals.putIfAbsent(game.id, game.score)
+            dao.update(GameEntity.from(game.copy(score = score, scoreDetails = null)))
+        }
+        settings.setDuelOriginals(com.gamesbacklog.core.ScoreDuel.serializeScores(originals))
+    }
+
+    /** Puts back the scores from before the duel. Returns how many games changed. */
+    suspend fun undoDuelScores(): Int = withContext(Dispatchers.IO) {
+        val originals = com.gamesbacklog.core.ScoreDuel.parseScores(settings.duelOriginals.first())
+        var n = 0
+        dao.all().map { it.toGame() }.forEach { g ->
+            val old = originals[g.id] ?: return@forEach
+            if (old != g.score) { dao.update(GameEntity.from(g.copy(score = old))); n++ }
+        }
+        settings.setDuelOriginals("")
+        n
+    }
+
+    /** Puts back the scores a backup file has for games whose score changed since. */
+    suspend fun restoreScoresFromBackup(text: String): Int = withContext(Dispatchers.IO) {
+        val backup = com.gamesbacklog.core.Backup.decode(text).games
+        val changed = com.gamesbacklog.core.ScoreDuel.restoreScores(dao.all().map { it.toGame() }, backup)
+        changed.forEach { dao.update(GameEntity.from(it)) }
+        settings.setDuelOriginals("")
+        changed.size
+    }
+
     val playingOrder: Flow<List<Long>> = settings.playingOrder
 
     suspend fun setPlayingOrder(ids: List<Long>) = settings.setPlayingOrder(ids)

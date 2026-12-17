@@ -13,13 +13,16 @@ data class DuelSuggestion(val game: Game, val current: Double, val suggested: Do
  * "Duelo de notas": the user picks the better of two played games, an Elo rating ranks them,
  * and the ranking turns into scores spread from [MIN_SCORE] to [MAX_SCORE].
  * Ratings start from the current score, so a few duels already sort out the ties.
+ * The suggestion leans on the current score while a game has few duels ([CONFIDENCE]).
  */
 object ScoreDuel {
-    const val MIN_SCORE = 3.0
+    const val MIN_SCORE = 4.0
     const val MAX_SCORE = 10.0
 
     /** Duels a game needs before its suggested score is shown. */
     const val MIN_DUELS = 2
+    /** Duels at which the ranking and the current score weigh the same. */
+    const val CONFIDENCE = 4.0
     const val BASE = 1500.0
     private const val PER_POINT = 60.0
     private const val K = 32.0
@@ -73,14 +76,48 @@ object ScoreDuel {
         return DetailedScore.roundHalf(MIN_SCORE + fraction * (MAX_SCORE - MIN_SCORE))
     }
 
-    /** Ranks every eligible game and returns the ones with [MIN_DUELS] or more, best first. */
-    fun suggestions(games: List<Game>, ratings: Map<Long, DuelRating>): List<DuelSuggestion> {
+    /**
+     * Ranks every eligible game and returns the ones with [MIN_DUELS] or more, best first.
+     * [originals] holds scores from before an accepted suggestion: the blend starts from them,
+     * so accepting twice doesn't pull a score down twice.
+     */
+    fun suggestions(games: List<Game>, ratings: Map<Long, DuelRating>, originals: Map<Long, Double> = emptyMap()): List<DuelSuggestion> {
         val ranked = eligible(games).sortedWith(compareByDescending<Game> { rating(it, ratings) }.thenByDescending { it.score })
         return ranked.mapIndexedNotNull { i, g ->
             val duels = ratings[g.id]?.duels ?: 0
-            if (duels < MIN_DUELS) null else DuelSuggestion(g, g.score, scoreForRank(i, ranked.size), duels)
+            if (duels < MIN_DUELS) null else DuelSuggestion(g, g.score, blend(originals[g.id] ?: g.score, scoreForRank(i, ranked.size), duels), duels)
         }
     }
+
+    /** Mixes the current score with the ranking's, trusting the ranking more as duels add up. */
+    fun blend(current: Double, ranked: Double, duels: Int): Double {
+        val w = duels / (duels + CONFIDENCE)
+        return DetailedScore.roundHalf(current * (1 - w) + ranked * w)
+    }
+
+    /**
+     * Games of [games] whose score differs from the one in [backup], with the backup's score back.
+     * Matches by id and title, or by title alone when the ids differ.
+     */
+    fun restoreScores(games: List<Game>, backup: List<Game>): List<Game> {
+        val byId = backup.associateBy { it.id }
+        val byTitle = backup.groupBy { it.title.trim().lowercase() }
+        return games.mapNotNull { g ->
+            val old = byId[g.id]?.takeIf { it.title.trim().equals(g.title.trim(), ignoreCase = true) }
+                ?: byTitle[g.title.trim().lowercase()]?.singleOrNull { it.platform == g.platform }
+                ?: return@mapNotNull null
+            if (old.score <= 0.0 || old.score == g.score) null else g.copy(score = old.score, scoreDetails = old.scoreDetails)
+        }
+    }
+
+    fun serializeScores(scores: Map<Long, Double>): String = scores.entries.joinToString(";") { "${it.key}:${it.value}" }
+
+    fun parseScores(raw: String?): Map<Long, Double> =
+        raw.orEmpty().split(";").mapNotNull { part ->
+            val p = part.split(":")
+            val id = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            id to (p.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null)
+        }.toMap()
 
     fun serialize(ratings: Map<Long, DuelRating>): String =
         ratings.entries.joinToString(";") { (id, r) -> "$id:${"%.2f".format(java.util.Locale.ROOT, r.rating)}:${r.duels}" }

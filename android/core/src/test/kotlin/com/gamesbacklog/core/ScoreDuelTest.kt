@@ -29,10 +29,42 @@ class ScoreDuelTest {
     }
 
     @Test
-    fun scoresSpreadFromThreeToTen() {
-        assertEquals(10.0, ScoreDuel.scoreForRank(0, 15))
-        assertEquals(3.0, ScoreDuel.scoreForRank(14, 15))
-        assertEquals(6.5, ScoreDuel.scoreForRank(7, 15))
+    fun scoresSpreadFromFourToTen() {
+        assertEquals(10.0, ScoreDuel.scoreForRank(0, 13))
+        assertEquals(4.0, ScoreDuel.scoreForRank(12, 13))
+        assertEquals(7.0, ScoreDuel.scoreForRank(6, 13))
+    }
+
+    @Test
+    fun fewDuelsKeepCloseToCurrentScore() {
+        assertEquals(7.5, ScoreDuel.blend(9.0, 4.0, 2))
+        assertEquals(6.5, ScoreDuel.blend(9.0, 4.0, 4))
+        assertTrue(ScoreDuel.blend(9.0, 4.0, 40) < 5.0)
+    }
+
+    @Test
+    fun acceptedScoresBlendFromTheOriginal() {
+        val games = (1L..5L).map { game(it, 9.0) }
+        var r = emptyMap<Long, DuelRating>()
+        repeat(3) { r = ScoreDuel.record(r, games[4], games[0]) }
+        val accepted = games.map { if (it.id == 1L) it.copy(score = 4.0) else it }
+        val s = ScoreDuel.suggestions(accepted, r, originals = mapOf(1L to 9.0))
+        assertEquals(ScoreDuel.blend(9.0, 4.0, 3), s.last().suggested)
+        assertEquals(4.0, s.last().current)
+    }
+
+    @Test
+    fun restoresScoresFromBackup() {
+        val now = listOf(game(1, 5.0), game(2, 8.0), Game(id = 9, title = "Other", score = 4.0, played = true))
+        val backup = listOf(game(1, 9.0), game(2, 8.0), Game(id = 3, title = "Other", score = 8.5, played = true))
+        val restored = ScoreDuel.restoreScores(now, backup)
+        assertEquals(mapOf(1L to 9.0, 9L to 8.5), restored.associate { it.id to it.score })
+    }
+
+    @Test
+    fun scoresRoundTrip() {
+        val m = mapOf(1L to 8.5, 2L to 10.0)
+        assertEquals(m, ScoreDuel.parseScores(ScoreDuel.serializeScores(m)))
     }
 
     @Test
@@ -42,8 +74,8 @@ class ScoreDuelTest {
         repeat(3) { r = ScoreDuel.record(r, games[4], games[0]) }
         val s = ScoreDuel.suggestions(games, r)
         assertEquals(listOf(5L, 1L), s.map { it.game.id })
-        assertEquals(10.0, s.first().suggested)
-        assertEquals(3.0, s.last().suggested)
+        assertEquals(ScoreDuel.blend(9.0, 10.0, 3), s.first().suggested)
+        assertEquals(ScoreDuel.blend(9.0, 4.0, 3), s.last().suggested)
     }
 
     @Test

@@ -75,6 +75,20 @@ fun DuelScreen(onOpenGame: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     val games by repo.games.collectAsState(initial = null)
     val ratings by repo.duelRatings.collectAsState(initial = null)
+    val originals by repo.duelOriginals.collectAsState(initial = emptyMap())
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+    val backupPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val text = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+                repo.restoreScoresFromBackup(text)
+            }.onSuccess { toast(if (it == 0) "Nenhuma nota diferente no backup." else "$it notas voltaram às do backup.") }
+                .onFailure { toast("Não deu para ler esse backup.") }
+        }
+    }
     var showSuggestions by remember { mutableStateOf(false) }
 
     val g = games ?: return Loading()
@@ -84,7 +98,7 @@ fun DuelScreen(onOpenGame: (Long) -> Unit) {
         EmptyState(Icons.Rounded.SportsEsports, "Poucos jogos com nota", "O duelo compara jogos que você já jogou e avaliou. Dê nota a pelo menos dois.")
         return
     }
-    val suggestions = remember(g, r) { ScoreDuel.suggestions(g, r) }
+    val suggestions = remember(g, r, originals) { ScoreDuel.suggestions(g, r, originals) }
 
     BackHandler(showSuggestions) { showSuggestions = false }
     AnimatedContent(showSuggestions, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "duel") { list ->
@@ -92,8 +106,11 @@ fun DuelScreen(onOpenGame: (Long) -> Unit) {
             SuggestionList(
                 suggestions = suggestions,
                 onOpenGame = onOpenGame,
-                onAccept = { items -> scope.launch { items.forEach { repo.update(it.game.copy(score = it.suggested, scoreDetails = null)) } } },
+                onAccept = { items -> scope.launch { repo.acceptDuelScores(items.map { it.game to it.suggested }) } },
                 onReset = { scope.launch { repo.setDuelRatings(emptyMap()) } },
+                acceptedCount = originals.size,
+                onUndo = { scope.launch { toast("${repo.undoDuelScores()} notas voltaram ao que eram antes do Duelo.") } },
+                onRestoreBackup = { backupPicker.launch(arrayOf("*/*")) },
             )
         } else {
             DuelArena(
@@ -201,7 +218,11 @@ private fun SuggestionList(
     onOpenGame: (Long) -> Unit,
     onAccept: (List<DuelSuggestion>) -> Unit,
     onReset: () -> Unit,
+    acceptedCount: Int,
+    onUndo: () -> Unit,
+    onRestoreBackup: () -> Unit,
 ) {
+    var confirmUndo by remember { mutableStateOf(false) }
     val changes = suggestions.filter { it.suggested != it.current }
     var confirmAll by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -220,7 +241,7 @@ private fun SuggestionList(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "As notas vão de 3 a 10 conforme a posição de cada jogo no ranking dos duelos. Toque em ✓ para aceitar só uma.",
+                    "A nota vem da posição no ranking (de 4 a 10), misturada com a sua nota atual: quanto mais duelos o jogo tiver, mais o ranking pesa. Toque em ✓ para aceitar só uma.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -230,6 +251,12 @@ private fun SuggestionList(
                         Text("Aceitar todas (${changes.size})")
                     }
                     TextButton(onClick = { confirmReset = true }) { Text("Recomeçar") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (acceptedCount > 0) {
+                        TextButton(onClick = { confirmUndo = true }) { Text("Desfazer aceitas ($acceptedCount)") }
+                    }
+                    TextButton(onClick = onRestoreBackup) { Text("Restaurar de um backup") }
                 }
             }
         }
@@ -277,6 +304,15 @@ private fun SuggestionList(
             text = { Text("A nota de cada jogo passa a ser a sugerida. Você ainda pode mudar qualquer uma na tela do jogo.") },
             confirmButton = { TextButton(onClick = { confirmAll = false; onAccept(changes) }) { Text("Aceitar") } },
             dismissButton = { TextButton(onClick = { confirmAll = false }) { Text("Cancelar") } },
+        )
+    }
+    if (confirmUndo) {
+        AlertDialog(
+            onDismissRequest = { confirmUndo = false },
+            title = { Text("Desfazer notas aceitas?") },
+            text = { Text("Os $acceptedCount jogos voltam à nota que tinham antes do Duelo. O ranking dos duelos continua.") },
+            confirmButton = { TextButton(onClick = { confirmUndo = false; onUndo() }) { Text("Desfazer") } },
+            dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text("Cancelar") } },
         )
     }
     if (confirmReset) {
