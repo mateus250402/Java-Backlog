@@ -268,7 +268,8 @@ class TrophyStore(private val context: android.content.Context, private val dao:
 
     /**
      * Marks what the user already earned online: PSN lists from the signed-in account, Steam lists from
-     * the public Steam profile. Only adds marks; never removes one. Returns how many were marked.
+     * the public Steam profile. Only adds marks; never removes one. Marks made by hand get the real,
+     * earlier date from the account. Returns how many were newly marked.
      */
     suspend fun syncEarned(gameId: Long): Int = withContext(Dispatchers.IO) {
         val list = dao.allLists().firstOrNull { it.gameId == gameId } ?: return@withContext 0
@@ -281,8 +282,14 @@ class TrophyStore(private val context: android.content.Context, private val dao:
         if (earned.isEmpty()) return@withContext 0
         val rows = dao.trophies(gameId)
         var n = 0
-        rows.filter { it.earnedAt == null }.forEach { r ->
-            earned[r.name.lowercase()]?.let { dao.setEarned(r.id, it); n++ }
+        rows.forEach { r ->
+            val online = earned[r.name.lowercase()] ?: return@forEach
+            when {
+                r.earnedAt == null -> { dao.setEarned(r.id, online); n++ }
+                // Marked by hand (or by setting the status) after it was really earned online: the
+                // online date is the real one. Never moves a date later.
+                online < r.earnedAt -> dao.setEarned(r.id, online)
+            }
         }
         // Lists without a platinum of their own (Steam stand-in): it follows once all others are earned.
         val after = dao.trophies(gameId)
