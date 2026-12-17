@@ -4,6 +4,11 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.491 (16/12/2026)
+- Novo status "Abandonado", para jogos que você testou ou largou. Conta como já jogado.
+- Jogos importados da PSN e da Steam com troféu ou tempo de jogo entram como "Finalizado"; com menos de 15% dos troféus (ou menos de 2 h na Steam), como "Abandonado"; platinados como "Platinado".
+- Os jogos que já tinham sido importados como "Quero jogar" e têm troféus ganhos são corrigidos sozinhos.
+
 ## 1.3.488 (16/12/2026)
 - "Adicionar jogos das contas" agora separa a lista em grupos: jogados e novos (já marcados), parecidos com o que você tem (outra plataforma, remaster ou edição, mostrando "Você tem: ..."), sem sinal de que você jogou, e demos/programas.
 - Cada jogo mostra a prova de que você jogou: troféus ganhos e % na PSN, horas na Steam (com a chave da API).
