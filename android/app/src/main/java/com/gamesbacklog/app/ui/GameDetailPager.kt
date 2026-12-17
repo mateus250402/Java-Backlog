@@ -6,9 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.gamesbacklog.core.Game
+import kotlinx.coroutines.launch
 
 /**
  * The list a game was opened from (Backlog with its filters and order, Em breve...), so the detail
@@ -31,12 +33,14 @@ object GameBrowse {
 fun GameDetailPager(
     startId: Long,
     onBack: () -> Unit,
-    onDelete: (Game) -> Unit,
+    /** [leave]: it was the only game of the list, so the screen closes; otherwise the next one shows. */
+    onDelete: (game: Game, leave: Boolean) -> Unit,
     onSaved: () -> Unit,
     onOpenDiary: (Long) -> Unit,
     onOpenTrophies: (Long) -> Unit,
 ) {
-    val ids = rememberSaveable { GameBrowse.take(startId).toLongArray() }
+    var ids by rememberSaveable { mutableStateOf(GameBrowse.take(startId).toLongArray()) }
+    val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = ids.indexOf(startId).coerceAtLeast(0)) { ids.size }
     // Games with unsaved edits: swiping away from one would lose them, so the swipe stays off there.
     var dirty by remember { mutableStateOf(emptySet<Long>()) }
@@ -51,7 +55,18 @@ fun GameDetailPager(
         GameDetailScreen(
             id = id,
             onBack = onBack,
-            onDelete = onDelete,
+            // Deleting a game of a list shows the next one (the previous one at the end) instead of closing.
+            onDelete = { game ->
+                val at = ids.indexOf(game.id)
+                if (ids.size <= 1 || at < 0) {
+                    onDelete(game, true)
+                } else {
+                    ids = ids.filterIndexed { i, _ -> i != at }.toLongArray()
+                    dirty = dirty - game.id
+                    scope.launch { pager.scrollToPage(at.coerceAtMost(ids.size - 1)) }
+                    onDelete(game, false)
+                }
+            },
             onSaved = onSaved,
             onOpenDiary = { onOpenDiary(id) },
             onOpenTrophies = { onOpenTrophies(id) },

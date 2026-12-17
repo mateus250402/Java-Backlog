@@ -332,8 +332,8 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                         snackbar.currentSnackbarData?.dismiss()
                         scope.launch { snackbar.showSnackbar("Alterações salvas", duration = androidx.compose.material3.SnackbarDuration.Short) }
                     },
-                    onDelete = { game ->
-                        nav.popBackStack()
+                    onDelete = { game, leave ->
+                        if (leave) nav.popBackStack()
                         scope.launch {
                             repo.delete(game.id)
                             val r = snackbar.showSnackbar("\"${game.title}\" removido", "Desfazer", duration = androidx.compose.material3.SnackbarDuration.Long)
