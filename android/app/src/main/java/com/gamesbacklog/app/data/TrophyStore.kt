@@ -98,6 +98,9 @@ interface TrophyDao {
     @Query("SELECT * FROM trophies WHERE game_id = :gameId ORDER BY position")
     suspend fun trophies(gameId: Long): List<TrophyEntity>
 
+    @Query("SELECT * FROM trophies WHERE earned_at IS NOT NULL")
+    suspend fun allEarned(): List<TrophyEntity>
+
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun putList(list: TrophyListEntity)
 

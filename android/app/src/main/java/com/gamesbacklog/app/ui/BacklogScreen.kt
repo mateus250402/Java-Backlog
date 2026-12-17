@@ -204,6 +204,7 @@ private fun BacklogFilter.status(): PlayStatus? = when {
     wantToPlay -> PlayStatus.WANT
     playing -> PlayStatus.PLAYING
     platinumed -> PlayStatus.PLATINUM
+    dropped -> PlayStatus.DROPPED
     played -> PlayStatus.PLAYED
     else -> null
 }
@@ -213,6 +214,7 @@ private fun BacklogFilter.withStatus(s: PlayStatus?) = copy(
     playing = s == PlayStatus.PLAYING,
     played = s == PlayStatus.PLAYED,
     platinumed = s == PlayStatus.PLATINUM,
+    dropped = s == PlayStatus.DROPPED,
 )
 
 /** Search with sort and filter buttons; the filters live in a bottom sheet and show up as removable chips. */

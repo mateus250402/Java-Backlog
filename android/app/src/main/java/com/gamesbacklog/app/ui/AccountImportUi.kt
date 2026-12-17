@@ -114,7 +114,15 @@ private fun AccountImportSheet(onDismiss: () -> Unit) {
                                     Column(Modifier.weight(1f)) {
                                         Text(g.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            listOfNotNull(g.source, g.playedInfo, "platinado".takeIf { g.platinum }).joinToString(" · "),
+                                            listOfNotNull(
+                                                g.source, g.playedInfo,
+                                                when {
+                                                    g.platinum -> "entra como Platinado"
+                                                    g.played == true && g.barelyPlayed -> "entra como Abandonado"
+                                                    g.played == true -> "entra como Finalizado"
+                                                    else -> null
+                                                },
+                                            ).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )

@@ -29,6 +29,8 @@ data class Game(
     val releaseDate: Long? = null,
     /** IGDB franchise and series names, joined by [Franchises.SEP]; "" = IGDB has none; null = not looked up yet. */
     val franchise: String? = null,
+    /** "Abandonado": played but dropped (always with [played] true). */
+    val dropped: Boolean = false,
 ) {
     /** In the "to play" queue: not finished, not just wished for. */
     val inQueue: Boolean get() = !played

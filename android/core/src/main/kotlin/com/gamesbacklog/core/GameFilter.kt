@@ -25,6 +25,7 @@ data class BacklogFilter(
     val playing: Boolean = false,
     val played: Boolean = false,
     val platinumed: Boolean = false,
+    val dropped: Boolean = false,
     val wishlist: Boolean = false,
     /** Id of the collection to show, or null for all games. */
     val collection: Long? = null,
@@ -59,7 +60,8 @@ object GameFilter {
         }
         if (filter.wantToPlay) result = result.filter { it.inQueue && !it.playing }
         if (filter.playing) result = result.filter { it.playing }
-        if (filter.played) result = result.filter { it.played }
+        if (filter.played) result = result.filter { it.played && !it.dropped }
+        if (filter.dropped) result = result.filter { it.dropped }
         if (filter.platinumed) result = result.filter { it.platinumed }
         if (filter.wishlist) result = result.filter { it.wishlist }
         filter.length?.let { l -> result = result.filter(l::matches) }
@@ -74,13 +76,14 @@ object GameFilter {
 
     fun statusLabel(game: Game): String = when {
         game.platinumed -> "Platinado"
+        game.dropped -> "Abandonado"
         game.played -> "Finalizado"
         game.playing -> "Jogando agora"
         game.wishlist -> "Lista de desejos"
         else -> "Quero jogar"
     }
 
-    private val statusOrder = listOf("Jogando agora", "Quero jogar", "Finalizado", "Platinado", "Lista de desejos")
+    private val statusOrder = listOf("Jogando agora", "Quero jogar", "Finalizado", "Abandonado", "Platinado", "Lista de desejos")
 
     fun group(games: List<Game>, by: GroupBy, zone: ZoneId = java.time.ZoneOffset.UTC): List<GameGroup> = when (by) {
         GroupBy.NONE -> listOf(GameGroup("", games))

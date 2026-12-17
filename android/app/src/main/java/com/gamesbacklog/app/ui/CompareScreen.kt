@@ -375,6 +375,7 @@ private fun LazyListScope.readyContent(
 
 private fun statusLabel(g: Game) = when {
     g.playing -> "Jogando"
+    g.dropped -> "Abandonado"
     g.played -> "Finalizado" + if (g.platinumed) " · Platinado" else ""
     else -> "Na fila"
 } + " · " + g.platform

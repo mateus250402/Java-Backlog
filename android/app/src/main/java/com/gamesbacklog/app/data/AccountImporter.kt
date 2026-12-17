@@ -49,6 +49,29 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
         AccountScan(AccountImport.classify(found, repo.allGames()), notes)
     }
 
+    /**
+     * Once: games brought by the first import went in as "Quero jogar". Those with trophies earned
+     * online (or a platinum) become "Finalizado", or "Abandonado" under [AccountImport.DROPPED_PROGRESS]%,
+     * dated by their last trophy.
+     */
+    suspend fun fixImportedOnce(dao: TrophyDao) = withContext(Dispatchers.IO) {
+        if (psn.flag("played_fix_v2")) return@withContext
+        val earned = dao.allEarned().groupBy { it.gameId }
+        repo.allGames().filter { !it.played && !it.playing && !it.wishlist && (it.platinumed || earned[it.id] != null) }.forEach { g ->
+            val mine = earned[g.id].orEmpty()
+            val total = dao.trophies(g.id).size
+            val low = !g.platinumed && total > 0 && mine.size * 100 / total < AccountImport.DROPPED_PROGRESS
+            repo.update(
+                g.copy(
+                    played = true,
+                    dropped = low,
+                    finishedAt = g.finishedAt ?: mine.mapNotNull { it.earnedAt }.maxOrNull() ?: System.currentTimeMillis(),
+                ),
+            )
+        }
+        psn.setFlag("played_fix_v2")
+    }
+
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */
     suspend fun add(games: List<AccountGame>, onProgress: (Int) -> Unit = {}): Int = withContext(Dispatchers.IO) {
         var added = 0
@@ -59,7 +82,7 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
             val existing = repo.findOwned(match?.id, match?.name, g.name)
             if (existing != null && (existing.platform == g.platform || g.group != com.gamesbacklog.core.ImportGroup.SIMILAR)) return@forEachIndexed
             runCatching {
-                repo.add(Game(title = match?.name ?: g.name, coverUrl = match?.coverUrl, platform = g.platform, platinumed = g.platinum, igdbId = match?.id))
+                repo.add(AccountImport.toGame(g, match?.name ?: g.name, match?.coverUrl, match?.id))
             }.onSuccess { added++ } .onFailure { return@forEachIndexed }
             val game = repo.allGames().filter { it.platform == g.platform }
                 .lastOrNull { com.gamesbacklog.core.GameIdentity.key(it.title) == com.gamesbacklog.core.GameIdentity.key(match?.name ?: g.name) }
