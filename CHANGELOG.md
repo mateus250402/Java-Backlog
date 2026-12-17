@@ -4,6 +4,16 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.518 (17/12/2026)
+- Tela do jogo mais limpa: só a nota fica aberta (sempre no modo direto); troféus, diário, campanha, sessões, sobre o jogo e status/plataforma/coleções viram grupos recolhíveis com resumo de uma linha
+- Linha do tempo: todos os seus jogos ano a ano, com período, troféus, platina e fotos do diário (Estatísticas → Sua história)
+- Retrospectiva do ano no estilo Wrapped: jogo do ano, platinas, troféu mais raro, mês mais ativo, maior nota
+- Caçador de platina: platinas que faltam ordenadas por dificuldade (% de jogadores da PSN/Steam), tempo restante (100% do IGDB) ou progresso; busca as listas da fila de uma vez
+- Guia de cada troféu: botão ? abre vídeo no YouTube ou guia escrito
+- Trilha sonora no Spotify, detonado e guia de troféus no grupo "Trilha, guias e vídeos"
+- Aviso de lançamento dos Aguardados agora com o botão Ver trailer
+- Dicas do tutorial para tudo isso, mostradas também para quem já viu o tutorial antes
+
 ## 1.3.513 (17/12/2026)
 - Excluir no detalhe mostra o próximo jogo
 
