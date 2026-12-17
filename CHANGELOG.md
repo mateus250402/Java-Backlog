@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.488 (16/12/2026)
+- "Adicionar jogos das contas" agora separa a lista em grupos: jogados e novos (já marcados), parecidos com o que você tem (outra plataforma, remaster ou edição, mostrando "Você tem: ..."), sem sinal de que você jogou, e demos/programas.
+- Cada jogo mostra a prova de que você jogou: troféus ganhos e % na PSN, horas na Steam (com a chave da API).
+
 ## 1.3.485 (16/12/2026)
 - Steam: ao sincronizar, os jogos de PC do app que ainda não tinham lista ganham a lista da Steam, e as conquistas desbloqueadas são marcadas.
 - Novo em Ajustes → APIs e contas: "Adicionar jogos das contas". Mostra os jogos da sua PSN e da Steam que ainda não estão no app; você escolhe quais adicionar e cada um vem da IGDB já com troféus e o que você ganhou online.
