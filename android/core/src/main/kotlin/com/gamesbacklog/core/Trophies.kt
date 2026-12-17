@@ -2,6 +2,8 @@ package com.gamesbacklog.core
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -78,18 +80,19 @@ object Trophies {
     }
 
     fun parseSearch(body: String): List<TrophyList> {
-        val root = json.parseToJsonElement(body).jsonObject
-        val list = root["games"]?.jsonObject?.get("list")?.jsonArray ?: return emptyList()
+        // Tolerant: a blocked or changed answer (HTML, a bare string, null fields) means "nothing found".
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return emptyList()
+        val list = ((root["games"] as? JsonObject)?.get("list") as? JsonArray) ?: return emptyList()
         return list.mapNotNull { el ->
             val g = el as? JsonObject ?: return@mapNotNull null
             val url = g.str("endpoint_awards") ?: return@mapNotNull null
             TrophyList(
                 title = g.str("title") ?: return@mapNotNull null,
-                platforms = g["platforms"]?.jsonArray?.mapNotNull { (it as? JsonObject)?.str("name") }.orEmpty(),
+                platforms = (g["platforms"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.str("name") }.orEmpty(),
                 environment = g.str("environment_slug").orEmpty(),
                 url = url,
-                total = g["total_awards"]?.jsonPrimitive?.intOrNull ?: 0,
-                iconUrl = g["images"]?.jsonObject?.let { it.str("m") ?: it.str("s") ?: it.str("l") },
+                total = (g["total_awards"] as? JsonPrimitive)?.intOrNull ?: 0,
+                iconUrl = (g["images"] as? JsonObject)?.let { it.str("m") ?: it.str("s") ?: it.str("l") },
             )
         }
     }
@@ -120,16 +123,16 @@ object Trophies {
      */
     fun parseSteam(html: String, appId: Long): List<TrophyDef> {
         val literal = stringLiteralAfter(html, "\"queryData\":") ?: return emptyList()
-        val data = json.parseToJsonElement(json.decodeFromString<String>(literal)).jsonObject
-        val queries = data["queries"]?.jsonArray ?: return emptyList()
+        val data = runCatching { json.parseToJsonElement(json.decodeFromString<String>(literal)) }.getOrNull() as? JsonObject ?: return emptyList()
+        val queries = (data["queries"] as? JsonArray) ?: return emptyList()
         fun dataOf(kind: String) = queries.firstNotNullOfOrNull { q ->
             val o = q as? JsonObject ?: return@firstNotNullOfOrNull null
-            val key = o["queryKey"]?.jsonArray?.lastOrNull()?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
-            if (key == kind) o["state"]?.jsonObject?.get("data") as? JsonObject else null
+            val key = (o["queryKey"] as? JsonArray)?.lastOrNull()?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+            if (key == kind) (o["state"] as? JsonObject)?.get("data") as? JsonObject else null
         }
         val percent = dataOf("globalpercentages")?.get("percentages") as? JsonObject
-        val groups = dataOf("schema_v2")?.get("groups")?.jsonArray ?: return emptyList()
-        return groups.flatMap { g -> (g as? JsonObject)?.get("achievements")?.jsonArray.orEmpty() }.mapNotNull { a ->
+        val groups = (dataOf("schema_v2")?.get("groups") as? JsonArray) ?: return emptyList()
+        return groups.flatMap { g -> ((g as? JsonObject)?.get("achievements") as? JsonArray).orEmpty() }.mapNotNull { a ->
             val o = a as? JsonObject ?: return@mapNotNull null
             val key = o.str("internal_key")
             TrophyDef(
@@ -137,7 +140,7 @@ object Trophies {
                 description = o.str("description").orEmpty(),
                 iconUrl = o.str("icon_achieved")?.let { steamIcon(appId, it) },
                 type = null,
-                rarity = key?.let { percent?.get(it)?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() },
+                rarity = key?.let { (percent?.get(it) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() },
             )
         }
     }
@@ -163,23 +166,23 @@ object Trophies {
      */
     fun parseSteamEarned(html: String): Map<String, Long> {
         val literal = stringLiteralAfter(html, "\"queryData\":") ?: return emptyMap()
-        val data = json.parseToJsonElement(json.decodeFromString<String>(literal)).jsonObject
-        val queries = data["queries"]?.jsonArray ?: return emptyMap()
+        val data = runCatching { json.parseToJsonElement(json.decodeFromString<String>(literal)) }.getOrNull() as? JsonObject ?: return emptyMap()
+        val queries = (data["queries"] as? JsonArray) ?: return emptyMap()
         fun dataWhere(test: (List<String?>) -> Boolean) = queries.firstNotNullOfOrNull { q ->
             val o = q as? JsonObject ?: return@firstNotNullOfOrNull null
-            val key = o["queryKey"]?.jsonArray?.map { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }.orEmpty()
-            if (test(key)) o["state"]?.jsonObject?.get("data") as? JsonObject else null
+            val key = (o["queryKey"] as? JsonArray)?.map { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }.orEmpty()
+            if (test(key)) (o["state"] as? JsonObject)?.get("data") as? JsonObject else null
         }
         val unlocked = dataWhere { "user_achievements" in it }?.get("achievements") as? JsonObject ?: return emptyMap()
-        val names = dataWhere { it.lastOrNull() == "schema_v2" }?.get("groups")?.jsonArray.orEmpty()
-            .flatMap { g -> (g as? JsonObject)?.get("achievements")?.jsonArray.orEmpty() }
+        val names = (dataWhere { it.lastOrNull() == "schema_v2" }?.get("groups") as? JsonArray).orEmpty()
+            .flatMap { g -> ((g as? JsonObject)?.get("achievements") as? JsonArray).orEmpty() }
             .mapNotNull { a -> (a as? JsonObject)?.let { o -> o.str("internal_key")?.let { k -> o.str("name")?.let { k to it } } } }
             .toMap()
         return unlocked.entries.mapNotNull { (key, v) ->
             val o = v as? JsonObject ?: return@mapNotNull null
-            if (o["unlocked"]?.jsonPrimitive?.booleanOrNull != true) return@mapNotNull null
+            if ((o["unlocked"] as? JsonPrimitive)?.booleanOrNull != true) return@mapNotNull null
             val name = names[key] ?: return@mapNotNull null
-            val time = o["unlock_time"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }?.times(1000) ?: System.currentTimeMillis()
+            val time = (o["unlock_time"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 }?.times(1000) ?: System.currentTimeMillis()
             name.lowercase() to time
         }.toMap()
     }
