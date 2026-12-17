@@ -117,6 +117,17 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
      * on IGDB again, so the background update brings the cover.
      */
     suspend fun cleanUpImported() = withContext(Dispatchers.IO) {
+        var renamed = 0
+        if (!psn.flag("igdb_names")) {
+            // Portuguese PSN names IGDB doesn't find: the IGDB name, looked up again (a DLC cover goes too).
+            repo.allGames().forEach { g ->
+                val name = AccountImport.igdbName(g.title) ?: return@forEach
+                val dlc = g.title.contains("McLaren", ignoreCase = true)
+                repo.update(g.copy(title = name, igdbId = null, coverUrl = if (dlc) null else g.coverUrl))
+                renamed++
+            }
+            psn.setFlag("igdb_names")
+        }
         val merged = repo.mergeDuplicates()
         var rematch = 0
         if (!psn.flag("cover_rematch")) {
@@ -124,7 +135,7 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
             rematch = repo.rematchImportedWithoutCover(since)
             psn.setFlag("cover_rematch")
         }
-        if (merged > 0 || rematch > 0) repo.startBackfill()
+        if (renamed > 0 || merged > 0 || rematch > 0) repo.startBackfill()
     }
 
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */

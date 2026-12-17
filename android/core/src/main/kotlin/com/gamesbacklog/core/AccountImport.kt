@@ -58,11 +58,24 @@ object AccountImport {
         .replace(Regex("\\s+"), " ")
         .trim()
 
+    /** PSN names in Portuguese (or of a DLC) that IGDB doesn't find, with the name IGDB knows. */
+    private val igdbNames = mapOf(
+        "Friday the 13: The Game" to "Friday the 13th: The Game",
+        "LEGO NINJAGO O Filme: Video Game" to "The LEGO Ninjago Movie Video Game",
+        "Os Cavaleiros do Zodíaco: Alma Dos Soldados" to "Saint Seiya: Soldiers' Soul",
+        "Terra-média: Sombras da Guerra" to "Middle-earth: Shadow of War",
+        "Terra-média: Sombras de Mordor" to "Middle-earth: Shadow of Mordor",
+        "Need for Speed: Heat - McLaren F1 Black Market Delivery" to "Need for Speed Heat",
+    ).mapKeys { GameIdentity.key(it.key) }
+
+    /** The name IGDB knows for a PSN name it can't find; null when the name is fine. */
+    fun igdbName(name: String): String? = igdbNames[GameIdentity.key(name)]
+
     fun suggested(name: String) = !notAGame.containsMatchIn(name)
 
     fun fromPsn(titles: List<PsnTitle>): List<AccountGame> = dedupe(
         titles.map { t ->
-            val n = cleanTitle(t.name)
+            val n = cleanTitle(t.name).let { igdbName(it) ?: it }
             AccountGame(
                 n, "PlayStation", "PSN · ${t.platform}", t.iconUrl, t.earnedPlatinum, suggested(n),
                 played = t.earnedCount > 0,

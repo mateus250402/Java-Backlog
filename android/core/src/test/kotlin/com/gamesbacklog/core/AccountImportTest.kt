@@ -78,4 +78,11 @@ class AccountImportTest {
         val deep = AccountImport.fromPsn(listOf(PsnTitle("8", "trophy", "Bad North", "PS4", null, 40, earnedCount = 20, progress = 35))).single()
         assertEquals(false, AccountImport.toGame(deep, "Bad North", null, 5).dropped)
     }
+
+    @Test
+    fun portugueseNamesGetTheIgdbName() {
+        kotlin.test.assertEquals("Middle-earth: Shadow of Mordor", AccountImport.igdbName("Terra-média: Sombras de Mordor"))
+        kotlin.test.assertEquals("Saint Seiya: Soldiers' Soul", AccountImport.igdbName("Os Cavaleiros do Zodíaco: Alma dos Soldados"))
+        kotlin.test.assertNull(AccountImport.igdbName("Battlefield 4"))
+    }
 }
