@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.510 (17/12/2026)
+- Trocar nomes em português da PSN pelo nome do IGDB
+
 ## 1.3.507 (16/12/2026)
 - Juntar duplicados da importação e buscar capas que faltam
 
