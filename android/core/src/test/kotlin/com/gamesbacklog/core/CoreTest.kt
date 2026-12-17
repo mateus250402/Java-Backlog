@@ -188,6 +188,18 @@ class ImportMergeTest {
         assertEquals(0L, plan.toAdd.single().id)
         assertEquals(2, plan.duplicates)
     }
+
+    @Test
+    fun sameGameOnAnotherPlatformIsKept() {
+        val existing = listOf(Game(id = 1, title = "Middle-earth: Shadow of War", platform = "PC", igdbId = 27421))
+        val incoming = listOf(
+            Game(id = 2, title = "Middle-earth: Shadow of War", platform = "PlayStation"),
+            Game(id = 3, title = "Middle-earth: Shadow of War", platform = "PC", igdbId = 27421),
+        )
+        val plan = ImportMerge.plan(existing, incoming)
+        assertEquals(listOf("PlayStation"), plan.toAdd.map { it.platform })
+        assertEquals(1, plan.duplicates)
+    }
 }
 
 class DetailedScoreTest {

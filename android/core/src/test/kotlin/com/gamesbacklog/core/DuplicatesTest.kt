@@ -34,6 +34,42 @@ class DuplicatesTest {
     }
 
     @Test
+    fun samePlatformDuplicatesFromAccountImport() {
+        val cover = "https://images.igdb.com/igdb/image/upload/t_cover_big/co1.jpg"
+        val games = listOf(
+            Game(id = 22, title = "Battlefield 4", platform = "PlayStation", igdbId = 1979, played = true, score = 8.5, coverUrl = cover),
+            Game(id = 589, title = "Battlefield 4", platform = "PlayStation", igdbId = 1979, played = true, dropped = true, finishedAt = 5, addedAt = 100),
+            // Wrong IGDB match without cover: same title still joins.
+            Game(id = 23, title = "No Man's Sky", platform = "PlayStation", igdbId = 3225, coverUrl = cover, played = true),
+            Game(id = 586, title = "No Man’s Sky", platform = "PlayStation", igdbId = 329714, addedAt = 100),
+            Game(id = 126, title = "Arise: A Simple Story", platform = "PlayStation", igdbId = 122563, coverUrl = cover),
+            Game(id = 585, title = "Arise", platform = "PlayStation", igdbId = 362992, addedAt = 100),
+            // Kept apart: other platform, other game with a cover, remaster with a cover.
+            Game(id = 449, title = "God of War", platform = RETRO, igdbId = 549, coverUrl = cover),
+            Game(id = 501, title = "God of War", platform = "PlayStation", igdbId = 19560, coverUrl = cover),
+            Game(id = 103, title = "Far Cry 3", platform = "PlayStation", igdbId = 529, coverUrl = cover),
+            Game(id = 525, title = "Far Cry 3: Classic Edition", platform = "PlayStation", igdbId = 86389, coverUrl = cover, addedAt = 100),
+        )
+        val groups = Duplicates.samePlatform(games).associate { (keep, rest) -> keep.id to rest.map { it.id } }
+        assertEquals(mapOf(22L to listOf(589L), 23L to listOf(586L), 126L to listOf(585L)), groups)
+    }
+
+    @Test
+    fun mergeKeepsUserDataAndFillsGaps() {
+        val mine = Game(id = 1, title = "Titanfall 2", platform = "PlayStation", played = true, score = 9.5, igdbId = 17447)
+        val imported = Game(id = 2, title = "Titanfall 2", platform = "PlayStation", played = true, dropped = true, platinumed = false,
+            finishedAt = 77, addedAt = 100, hours = 3.0, coverUrl = "c")
+        val m = Duplicates.merge(mine, imported)
+        assertEquals(1L, m.id)
+        assertEquals(9.5, m.score)
+        assertEquals(false, m.dropped)
+        assertEquals(77L, m.finishedAt)
+        assertEquals(3.0, m.hours)
+        assertEquals("c", m.coverUrl)
+        assertEquals(true, Duplicates.merge(Game(title = "X", wishlist = true), Game(title = "X", played = true, platinumed = true)).let { it.platinumed && it.played && !it.wishlist })
+    }
+
+    @Test
     fun lengthFilterAndQueueTime() {
         val games = listOf(
             Game(title = "A", timeToBeat = 8.0),

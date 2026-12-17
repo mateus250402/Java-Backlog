@@ -143,9 +143,71 @@ interface GameDao {
     /** Fills IGDB data without touching what the user edits (status, score, hours...). */
     @Query(
         "UPDATE games SET igdb_id = :igdbId, release_date = :releaseDate, " +
-            "genres = COALESCE(genres, :genres), themes = COALESCE(themes, :themes) WHERE id = :id",
+            "genres = COALESCE(genres, :genres), themes = COALESCE(themes, :themes), " +
+            "cover_url = COALESCE(NULLIF(cover_url, ''), :coverUrl) WHERE id = :id",
     )
-    suspend fun setIgdbMatch(id: Long, igdbId: Long, releaseDate: Long?, genres: String?, themes: String?)
+    suspend fun setIgdbMatch(id: Long, igdbId: Long, releaseDate: Long?, genres: String?, themes: String?, coverUrl: String?)
+
+    /** Games added since [since] without a cover are looked up on IGDB again (the background update fills the cover). */
+    @Query("UPDATE games SET igdb_id = NULL WHERE (cover_url IS NULL OR cover_url = '') AND added_at >= :since")
+    suspend fun rematchWithoutCover(since: Long): Int
+
+    @Query("UPDATE OR IGNORE collection_games SET game_id = :keep WHERE game_id = :drop")
+    suspend fun moveCollections(drop: Long, keep: Long)
+
+    @Query("DELETE FROM collection_games WHERE game_id = :id")
+    suspend fun deleteCollections(id: Long)
+
+    @Query("UPDATE play_sessions SET game_id = :keep WHERE game_id = :drop")
+    suspend fun moveSessions(drop: Long, keep: Long)
+
+    @Query("UPDATE game_photos SET game_id = :keep WHERE game_id = :drop")
+    suspend fun movePhotos(drop: Long, keep: Long)
+
+    @Query("UPDATE OR IGNORE game_notes SET game_id = :keep WHERE game_id = :drop")
+    suspend fun moveNote(drop: Long, keep: Long)
+
+    @Query("DELETE FROM game_notes WHERE game_id = :id")
+    suspend fun deleteNote(id: Long)
+
+    @Query("SELECT COUNT(*) FROM trophy_lists WHERE game_id = :id")
+    suspend fun hasTrophyList(id: Long): Int
+
+    @Query("UPDATE trophy_lists SET game_id = :keep WHERE game_id = :drop")
+    suspend fun moveTrophyList(drop: Long, keep: Long)
+
+    @Query("UPDATE trophies SET game_id = :keep WHERE game_id = :drop")
+    suspend fun moveTrophies(drop: Long, keep: Long)
+
+    @Query("DELETE FROM trophy_lists WHERE game_id = :id")
+    suspend fun deleteTrophyList(id: Long)
+
+    @Query("DELETE FROM trophies WHERE game_id = :id")
+    suspend fun deleteTrophies(id: Long)
+
+    /**
+     * Folds the duplicate [drop] into [keep]: its collections, sessions, photos and "onde parei" note move
+     * over; its trophy list too when [keep] has none (else [keep]'s list stays and the next sync marks
+     * what was earned). Then [drop] is deleted and [keep] saved.
+     */
+    @Transaction
+    suspend fun mergeInto(keep: GameEntity, drop: Long) {
+        moveCollections(drop, keep.id)
+        deleteCollections(drop)
+        moveSessions(drop, keep.id)
+        movePhotos(drop, keep.id)
+        moveNote(drop, keep.id)
+        deleteNote(drop)
+        if (hasTrophyList(keep.id) == 0 && hasTrophyList(drop) > 0) {
+            moveTrophyList(drop, keep.id)
+            moveTrophies(drop, keep.id)
+        } else {
+            deleteTrophyList(drop)
+            deleteTrophies(drop)
+        }
+        delete(drop)
+        update(keep)
+    }
 
     @Query("UPDATE games SET time_to_beat = :hours WHERE id = :id")
     suspend fun setTimeToBeat(id: Long, hours: Double)

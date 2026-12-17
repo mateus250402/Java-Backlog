@@ -283,7 +283,7 @@ class BacklogRepository(
                 for ((gameId, m) in matches) {
                     dao.setIgdbMatch(
                         gameId, m?.id ?: 0L, m?.let { it.releaseDate ?: NO_RELEASE_DATE },
-                        m?.genres?.joinToString(","), m?.themes?.joinToString(","),
+                        m?.genres?.joinToString(","), m?.themes?.joinToString(","), m?.coverUrl,
                     )
                 }
                 // 2. Time to beat.
@@ -344,6 +344,27 @@ class BacklogRepository(
     suspend fun update(game: Game) = dao.update(GameEntity.from(game))
 
     suspend fun delete(id: Long) = dao.delete(id)
+
+    /**
+     * Merges games entered twice on the same platform (account import next to the user's own entry),
+     * keeping the user's status and score and moving trophies, photos, sessions and collections over.
+     * Returns how many entries were folded away.
+     */
+    suspend fun mergeDuplicates(): Int = withContext(Dispatchers.IO) {
+        var merged = 0
+        com.gamesbacklog.core.Duplicates.samePlatform(dao.all().map { it.toGame() }).forEach { (keep, rest) ->
+            var result = keep
+            rest.forEach { other ->
+                result = com.gamesbacklog.core.Duplicates.merge(result, other)
+                dao.mergeInto(GameEntity.from(result), other.id)
+                merged++
+            }
+        }
+        merged
+    }
+
+    /** Once per call site's flag: imported games still without a cover are matched on IGDB again. */
+    suspend fun rematchImportedWithoutCover(since: Long): Int = withContext(Dispatchers.IO) { dao.rematchWithoutCover(since) }
 
     suspend fun restore(game: Game) = dao.insert(GameEntity.from(game))
 
