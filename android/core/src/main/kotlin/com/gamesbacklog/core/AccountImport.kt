@@ -42,7 +42,7 @@ enum class ImportGroup(val title: String, val hint: String) {
 /** Reading the games of the user's accounts: PSN trophy titles and Steam profile games. */
 object AccountImport {
     /** Below this trophy progress (%), a played game counts as dropped ("Abandonado"). */
-    const val DROPPED_PROGRESS = 15
+    const val DROPPED_PROGRESS = 30
     const val DROPPED_STEAM_MINUTES = 120
 
     private val json = Json { ignoreUnknownKeys = true }
