@@ -98,7 +98,7 @@ fun DuelScreen(onOpenGame: (Long) -> Unit) {
         EmptyState(Icons.Rounded.SportsEsports, "Poucos jogos com nota", "O duelo compara jogos que você já jogou e avaliou. Dê nota a pelo menos dois.")
         return
     }
-    val suggestions = remember(g, r) { ScoreDuel.suggestions(g, r) }
+    val suggestions = remember(g, r, originals) { ScoreDuel.suggestions(g, r, originals) }
 
     BackHandler(showSuggestions) { showSuggestions = false }
     AnimatedContent(showSuggestions, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "duel") { list ->

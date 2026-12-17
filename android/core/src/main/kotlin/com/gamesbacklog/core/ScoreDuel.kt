@@ -76,12 +76,16 @@ object ScoreDuel {
         return DetailedScore.roundHalf(MIN_SCORE + fraction * (MAX_SCORE - MIN_SCORE))
     }
 
-    /** Ranks every eligible game and returns the ones with [MIN_DUELS] or more, best first. */
-    fun suggestions(games: List<Game>, ratings: Map<Long, DuelRating>): List<DuelSuggestion> {
+    /**
+     * Ranks every eligible game and returns the ones with [MIN_DUELS] or more, best first.
+     * [originals] holds scores from before an accepted suggestion: the blend starts from them,
+     * so accepting twice doesn't pull a score down twice.
+     */
+    fun suggestions(games: List<Game>, ratings: Map<Long, DuelRating>, originals: Map<Long, Double> = emptyMap()): List<DuelSuggestion> {
         val ranked = eligible(games).sortedWith(compareByDescending<Game> { rating(it, ratings) }.thenByDescending { it.score })
         return ranked.mapIndexedNotNull { i, g ->
             val duels = ratings[g.id]?.duels ?: 0
-            if (duels < MIN_DUELS) null else DuelSuggestion(g, g.score, blend(g.score, scoreForRank(i, ranked.size), duels), duels)
+            if (duels < MIN_DUELS) null else DuelSuggestion(g, g.score, blend(originals[g.id] ?: g.score, scoreForRank(i, ranked.size), duels), duels)
         }
     }
 

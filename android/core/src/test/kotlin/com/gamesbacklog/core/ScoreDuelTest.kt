@@ -43,6 +43,17 @@ class ScoreDuelTest {
     }
 
     @Test
+    fun acceptedScoresBlendFromTheOriginal() {
+        val games = (1L..5L).map { game(it, 9.0) }
+        var r = emptyMap<Long, DuelRating>()
+        repeat(3) { r = ScoreDuel.record(r, games[4], games[0]) }
+        val accepted = games.map { if (it.id == 1L) it.copy(score = 4.0) else it }
+        val s = ScoreDuel.suggestions(accepted, r, originals = mapOf(1L to 9.0))
+        assertEquals(ScoreDuel.blend(9.0, 4.0, 3), s.last().suggested)
+        assertEquals(4.0, s.last().current)
+    }
+
+    @Test
     fun restoresScoresFromBackup() {
         val now = listOf(game(1, 5.0), game(2, 8.0), Game(id = 9, title = "Other", score = 4.0, played = true))
         val backup = listOf(game(1, 9.0), game(2, 8.0), Game(id = 3, title = "Other", score = 8.5, played = true))
