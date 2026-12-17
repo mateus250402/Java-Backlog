@@ -4,6 +4,10 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.526 (17/12/2026)
+- Troféus marcados à mão (ou ao mudar o status para Platinado) ganham a data real em que foram conquistados na PSN ou na Steam. A Retrospectiva e a Linha do tempo passam a mostrar a data certa das platinas antigas.
+- A sincronização que já roda ao abrir o app agora também corrige a data de troféus já marcados quando a conta tem uma data mais antiga. Ela nunca muda uma data para mais tarde.
+
 ## 1.3.523 (17/12/2026)
 - Tela do jogo: tempo de jogo (horas, data de término) e sessões agora ficam num grupo recolhível só
 - Retrospectiva e Linha do tempo usam as datas reais dos troféus: antes, a data de término (que o app marca como "hoje" ao mudar o status ou importar) jogava quase tudo para 2026
