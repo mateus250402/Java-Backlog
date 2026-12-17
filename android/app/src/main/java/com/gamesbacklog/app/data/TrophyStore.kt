@@ -234,12 +234,20 @@ class TrophyStore(private val context: android.content.Context, private val dao:
      * Manual search: PSN lists (yours first, marked "você jogou"). Exophase only when PSN has nothing,
      * since its pages are often blocked and would fail to load.
      */
-    suspend fun search(title: String, platform: String): List<TrophyList> = withContext(Dispatchers.IO) {
+    suspend fun search(title: String, game: com.gamesbacklog.core.Game, repo: BacklogRepository): List<TrophyList> = withContext(Dispatchers.IO) {
+        val platform = game.platform
         val fromPsn = if (platform == "PC") emptyList() else runCatching { psn.search(title) }.getOrDefault(emptyList()).map {
             val mine = if (it.accountId == "me") " · você jogou" else ""
             TrophyList(it.title.name, listOf("PSN · ${it.title.platform}$mine"), "psn", PsnStore.url(it), it.title.total, it.title.iconUrl)
         }
-        if (fromPsn.isNotEmpty()) fromPsn else Trophies.search(title, platform, ::http)
+        if (fromPsn.isNotEmpty()) return@withContext fromPsn
+        // The Steam version (IGDB knows its store link) works with no key and is never blocked: offer it first.
+        val steam = runCatching { repo.steamAppId(game) }.getOrNull()?.let { appId ->
+            val total = runCatching { Trophies.fetchSteam(appId, ::http).size }.getOrNull() ?: return@let null
+            TrophyList(game.title, listOf(if (platform == "PC") SOURCE_STEAM else SOURCE_STEAM_FOR_PS), "steam", Trophies.steamUrl(appId), total, null)
+        }
+        val exophase = runCatching { Trophies.search(title, platform, ::http) }
+        if (steam == null) exophase.getOrThrow() else listOf(steam) + exophase.getOrDefault(emptyList())
     }
 
     /** Downloads [list] and makes it the game's list; marks already made on the old list are kept. */

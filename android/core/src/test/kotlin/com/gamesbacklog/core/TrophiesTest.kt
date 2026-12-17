@@ -64,6 +64,18 @@ class TrophiesTest {
         assertEquals(21, lists[0].total)
         assertEquals("m.png", lists[0].iconUrl)
     }
+
+    @Test
+    fun oddSearchAnswersMeanNothingFound() {
+        assertEquals(0, Trophies.parseSearch("\"blocked\"").size)
+        assertEquals(0, Trophies.parseSearch("<html>Cloudflare</html>").size)
+        assertEquals(0, Trophies.parseSearch("""{"success":true,"games":null}""").size)
+        val lists = Trophies.parseSearch(
+            """{"games":{"list":[{"title":"Project Zomboid","endpoint_awards":"u","images":null,"platforms":null,"total_awards":null}]}}""",
+        )
+        assertEquals(1, lists.size)
+        assertEquals(null, lists[0].iconUrl)
+    }
 }
 
 class SteamTrophiesTest {

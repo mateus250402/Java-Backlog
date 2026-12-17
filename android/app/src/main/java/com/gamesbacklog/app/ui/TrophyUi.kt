@@ -311,6 +311,7 @@ fun SessionEndSheet(game: Game, onDismiss: () -> Unit) {
 @Composable
 fun TrophyListPicker(game: Game, onDismiss: () -> Unit, onChosen: () -> Unit) {
     val store = trophyStore()
+    val repo = LocalRepository.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf(game.title) }
     var results by remember { mutableStateOf<List<TrophyList>?>(null) }
@@ -324,7 +325,7 @@ fun TrophyListPicker(game: Game, onDismiss: () -> Unit, onChosen: () -> Unit) {
         loading = true
         error = null
         scope.launch {
-            runCatching { store.search(q, game.platform) }
+            runCatching { store.search(q, game, repo) }
                 .onSuccess { results = it }
                 .onFailure { error = it.message ?: "Não foi possível buscar." }
             loading = false
