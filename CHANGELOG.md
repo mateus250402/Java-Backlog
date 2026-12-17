@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.497 (16/12/2026)
+- Fica na tela do jogo ao salvar
+
 ## 1.3.494 (16/12/2026)
 - Importação: jogos com menos de 30% dos troféus entram como "Abandonado" (antes 15%). Os já importados como "Finalizado" abaixo de 30% passam para "Abandonado".
 
