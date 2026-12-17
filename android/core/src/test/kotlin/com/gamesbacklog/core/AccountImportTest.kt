@@ -70,7 +70,7 @@ class AccountImportTest {
         assertEquals(null, want.finishedAt)
         val low = AccountImport.fromPsn(listOf(PsnTitle("9", "trophy", "Absolver", "PS4", null, 40, earnedCount = 2, progress = 5))).single()
         assertEquals(true, AccountImport.toGame(low, "Absolver", null, 4).dropped)
-        val deep = AccountImport.fromPsn(listOf(PsnTitle("8", "trophy", "Bad North", "PS4", null, 40, earnedCount = 20, progress = 60))).single()
+        val deep = AccountImport.fromPsn(listOf(PsnTitle("8", "trophy", "Bad North", "PS4", null, 40, earnedCount = 20, progress = 35))).single()
         assertEquals(false, AccountImport.toGame(deep, "Bad North", null, 5).dropped)
     }
 }

@@ -55,7 +55,7 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
      * dated by their last trophy.
      */
     suspend fun fixImportedOnce(dao: TrophyDao) = withContext(Dispatchers.IO) {
-        if (psn.flag("played_fix_v2")) return@withContext
+        if (psn.flag("played_fix_v2")) return@withContext redoDroppedOnce(dao)
         val earned = dao.allEarned().groupBy { it.gameId }
         repo.allGames().filter { !it.played && !it.playing && !it.wishlist && (it.platinumed || earned[it.id] != null) }.forEach { g ->
             val mine = earned[g.id].orEmpty()
@@ -70,6 +70,22 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
             )
         }
         psn.setFlag("played_fix_v2")
+        redoDroppedOnce(dao)
+    }
+
+    /**
+     * Once, after the threshold went from 15% to 30%: games imported from the accounts (added since
+     * 2026-12-16) that went in as "Finalizado" with under 30% of their trophies become "Abandonado".
+     */
+    private suspend fun redoDroppedOnce(dao: TrophyDao) {
+        if (psn.flag("dropped_30")) return
+        val since = java.time.LocalDate.of(2026, 12, 16).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val earned = dao.allEarned().groupBy { it.gameId }
+        repo.allGames().filter { it.played && !it.dropped && !it.platinumed && (it.addedAt ?: 0L) >= since && earned[it.id] != null }.forEach { g ->
+            val total = dao.trophies(g.id).size
+            if (total > 0 && earned[g.id].orEmpty().size * 100 / total < AccountImport.DROPPED_PROGRESS) repo.update(g.copy(dropped = true))
+        }
+        psn.setFlag("dropped_30")
     }
 
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */
