@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.540 (17/12/2026)
+- Duelo de notas: sugestões menos duras e desfazer
+
 ## 1.3.535 (17/12/2026)
 - Corrige build do Duelo de notas (import do ícone)
 
