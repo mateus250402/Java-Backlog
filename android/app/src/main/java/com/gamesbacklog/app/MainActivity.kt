@@ -327,9 +327,10 @@ private fun App(snackbar: SnackbarHostState, themeMode: ThemeMode, widgetLink: M
                     onBack = { nav.popBackStack() },
                     onOpenDiary = { nav.navigate(Routes.diary(it)) { launchSingleTop = true } },
                     onOpenTrophies = { nav.navigate(Routes.trophies(it)) { launchSingleTop = true } },
+                    // Stays on the game after saving, so more edits don't need reopening it.
                     onSaved = {
-                        nav.popBackStack()
-                        scope.launch { snackbar.showSnackbar("Alterações salvas") }
+                        snackbar.currentSnackbarData?.dismiss()
+                        scope.launch { snackbar.showSnackbar("Alterações salvas", duration = androidx.compose.material3.SnackbarDuration.Short) }
                     },
                     onDelete = { game ->
                         nav.popBackStack()
