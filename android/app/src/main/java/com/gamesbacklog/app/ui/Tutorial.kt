@@ -252,7 +252,7 @@ object Tutorial {
             listOf(
                 TutorialTip(
                     Icons.Rounded.CompareArrows, "Duelo de notas",
-                    "Notas muito altas? Em Sua história > Duelo de notas, escolha o melhor de dois jogos várias vezes e o app sugere notas novas de 3 a 10.",
+                    "Notas muito altas? Em Sua história > Duelo de notas, escolha o melhor de dois jogos várias vezes e o app sugere notas novas de 4 a 10.",
                 ),
             ),
         ),
@@ -264,8 +264,8 @@ object Tutorial {
                     "Compare só o que você sentiu jogando, não o que o jogo propôs. Na dúvida, pense em qual recomendaria primeiro a um amigo. A nota atual fica escondida para não influenciar.",
                 ),
                 TutorialTip(
-                    Icons.Rounded.CheckCircle, "Notas novas, de 3 a 10",
-                    "Cada jogo precisa de 2 duelos para ganhar uma nota sugerida. Em Ver notas sugeridas, aceite todas de uma vez ou uma por uma. Empate, Pular e Desfazer ajudam nos casos difíceis.",
+                    Icons.Rounded.CheckCircle, "Notas novas, de 4 a 10",
+                    "Cada jogo precisa de 2 duelos para ganhar uma nota sugerida, e quanto mais duelos, mais ela se afasta da nota atual. Dá para desfazer as aceitas. Em Ver notas sugeridas, aceite todas de uma vez ou uma por uma. Empate, Pular e Desfazer ajudam nos casos difíceis.",
                 ),
             ),
         ),
