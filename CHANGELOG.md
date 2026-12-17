@@ -4,6 +4,9 @@ Novidades do app Android, da mais recente para a mais antiga. As versões novas 
 
 <!-- novas-versoes -->
 
+## 1.3.494 (16/12/2026)
+- Importação: jogos com menos de 30% dos troféus entram como "Abandonado" (antes 15%). Os já importados como "Finalizado" abaixo de 30% passam para "Abandonado".
+
 ## 1.3.491 (16/12/2026)
 - Novo status "Abandonado", para jogos que você testou ou largou. Conta como já jogado.
 - Jogos importados da PSN e da Steam com troféu ou tempo de jogo entram como "Finalizado"; com menos de 15% dos troféus (ou menos de 2 h na Steam), como "Abandonado"; platinados como "Platinado".
