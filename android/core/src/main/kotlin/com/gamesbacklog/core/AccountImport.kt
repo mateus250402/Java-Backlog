@@ -18,7 +18,22 @@ data class AccountGame(
     val platinum: Boolean = false,
     /** Pre-selected in the list; off for demos, betas, tools and the like. */
     val suggested: Boolean = true,
+    /** Evidence the user actually played it: trophies earned, Steam play time; null when unknown. */
+    val played: Boolean? = null,
+    /** Short proof shown to the user: "12 troféus · 35%", "4,5 h jogadas". */
+    val playedInfo: String? = null,
+    val group: ImportGroup = ImportGroup.NEW,
+    /** The backlog game this one looks like (other platform, remaster, edition), when [group] is SIMILAR. */
+    val similarTo: String? = null,
 )
+
+/** Sections of the import list, in display order. Only [NEW] starts selected. */
+enum class ImportGroup(val title: String, val hint: String) {
+    NEW("Jogados e ainda não estão no app", "Marcados para adicionar."),
+    SIMILAR("Parecidos com jogos que você já tem", "Outra plataforma, remaster ou edição. Marque só se quiser os dois."),
+    UNPLAYED("Sem sinal de que você jogou", "Nenhum troféu ganho ou tempo de jogo. Talvez só estejam na conta."),
+    OTHER("Demos, betas e programas", ""),
+}
 
 /** Reading the games of the user's accounts: PSN trophy titles and Steam profile games. */
 object AccountImport {
@@ -38,21 +53,66 @@ object AccountImport {
     fun fromPsn(titles: List<PsnTitle>): List<AccountGame> = dedupe(
         titles.map { t ->
             val n = cleanTitle(t.name)
-            AccountGame(n, "PlayStation", "PSN · ${t.platform}", t.iconUrl, t.earnedPlatinum, suggested(n))
+            AccountGame(
+                n, "PlayStation", "PSN · ${t.platform}", t.iconUrl, t.earnedPlatinum, suggested(n),
+                played = t.earnedCount > 0,
+                playedInfo = if (t.earnedCount > 0) "${t.earnedCount} troféus · ${t.progress}%" else "0 troféus",
+            )
         },
     )
 
-    fun fromSteam(games: List<Pair<Long, String>>): List<AccountGame> = dedupe(
+    /** [minutes] null = play time unknown (recent games of the profile: played lately). */
+    fun fromSteam(games: List<Pair<Long, String>>, minutes: Map<Long, Int>? = null): List<AccountGame> = dedupe(
         games.map { (app, name) ->
             val n = cleanTitle(name)
-            AccountGame(n, "PC", "Steam", "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/$app/capsule_184x69.jpg", false, suggested(n))
+            val m = minutes?.get(app)
+            AccountGame(
+                n, "PC", "Steam", "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/$app/capsule_184x69.jpg", false, suggested(n),
+                played = if (minutes == null) true else (m ?: 0) > 0,
+                playedInfo = when {
+                    minutes == null -> "jogado recentemente"
+                    (m ?: 0) == 0 -> "nunca aberto"
+                    else -> "%.1f h jogadas".format(java.util.Locale.forLanguageTag("pt-BR"), m!! / 60.0)
+                },
+            )
         },
     )
+
+    private val editionWords = Regex(
+        "(?i)\\b(remaster(ed)?|remake|definitive|complete|ultimate|deluxe|gold|goty|game of the year|director'?s cut|" +
+            "enhanced|anniversary|edition|hd|collection|bundle|ps[345]|ps vita|cross-?gen|standard|digital|premium|special)\\b",
+    )
+
+    /** Name without editions/remaster words, for "looks like" matching. */
+    fun baseKey(name: String): String = GameIdentity.key(editionWords.replace(name.split(':', '–', '—').first(), " ")).ifEmpty { GameIdentity.key(name) }
+
+    /**
+     * Drops games already in the backlog on the same platform, and sorts the rest into groups:
+     * same name on another platform or same base name (remaster, edition) → SIMILAR with the owned
+     * name; no sign of play → UNPLAYED; demos and tools → OTHER; the rest → NEW.
+     */
+    fun classify(found: List<AccountGame>, owned: List<Game>): List<AccountGame> {
+        val byKey = owned.groupBy { GameIdentity.key(it.title) }
+        val byBase = owned.groupBy { baseKey(it.title) }
+        return found.mapNotNull { g ->
+            val exact = byKey[GameIdentity.key(g.name)].orEmpty()
+            if (exact.any { it.platform == g.platform }) return@mapNotNull null
+            val like = exact.firstOrNull() ?: byBase[baseKey(g.name)]?.firstOrNull()
+            val group = when {
+                !g.suggested -> ImportGroup.OTHER
+                like != null -> ImportGroup.SIMILAR
+                g.played == false -> ImportGroup.UNPLAYED
+                else -> ImportGroup.NEW
+            }
+            g.copy(group = group, similarTo = like?.let { "${it.title} · ${it.platform}" })
+        }.sortedWith(compareBy<AccountGame> { it.group.ordinal }.thenBy { it.name.lowercase() })
+    }
 
     /** One entry per game and platform (PS4 and PS5 sets of the same game are one), platinum kept. */
     fun dedupe(games: List<AccountGame>): List<AccountGame> =
         games.groupBy { GameIdentity.key(it.name) + "|" + it.platform }.values.map { same ->
-            same.first().copy(platinum = same.any { it.platinum })
+            val best = same.maxByOrNull { if (it.played == true) 1 else 0 } ?: same.first()
+            best.copy(platinum = same.any { it.platinum }, played = same.any { it.played == true }.takeIf { it } ?: best.played)
         }
 
     /** Recently played games listed on a public Steam profile page (works without a key). */
@@ -68,6 +128,16 @@ object AccountImport {
         "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=$key&steamid=$steamId64&include_appinfo=1&include_played_free_games=1"
 
     /** Steam Web API GetOwnedGames answer → (appid, name). Empty when the library is private. */
+    /** Play time in minutes per app, from the same GetOwnedGames answer. */
+    fun parseSteamMinutes(body: String): Map<Long, Int> {
+        val games = (json.parseToJsonElement(body).jsonObject["response"] as? JsonObject)?.get("games")?.jsonArray ?: return emptyMap()
+        return games.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val app = o["appid"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            app to (o["playtime_forever"]?.jsonPrimitive?.longOrNull ?: 0L).toInt()
+        }.toMap()
+    }
+
     fun parseSteamOwned(body: String): List<Pair<Long, String>> {
         val games = (json.parseToJsonElement(body).jsonObject["response"] as? JsonObject)?.get("games")?.jsonArray ?: return emptyList()
         return games.mapNotNull { el ->

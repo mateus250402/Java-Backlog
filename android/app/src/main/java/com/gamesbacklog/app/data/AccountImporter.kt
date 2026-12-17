@@ -30,21 +30,23 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
             notes += "Steam: salve o link do seu perfil para trazer seus jogos de PC."
         } else {
             val key = psn.steamApiKeyFlow.first()
-            val owned = key?.let {
+            val ownedBody = key?.let {
                 runCatching {
                     val id = AccountImport.parseSteamId64(Trophies.get("$profile/?xml=1")) ?: error("perfil não encontrado")
-                    AccountImport.parseSteamOwned(Trophies.get(AccountImport.steamOwnedUrl(it, id)))
+                    Trophies.get(AccountImport.steamOwnedUrl(it, id))
                 }.onFailure { e -> notes += "Steam (chave da API): ${e.message}" }.getOrNull()
             }
-            val games = owned?.takeIf { it.isNotEmpty() } ?: runCatching { AccountImport.parseSteamProfileGames(Trophies.get(profile)) }
-                .onFailure { notes += "Steam: ${it.message}" }.getOrDefault(emptyList())
-                .also { if (key == null) notes += "Steam: sem chave da API, só os jogos recentes do perfil aparecem." }
-            found += AccountImport.fromSteam(games)
+            val owned = ownedBody?.let { AccountImport.parseSteamOwned(it) }.orEmpty()
+            if (owned.isNotEmpty()) {
+                found += AccountImport.fromSteam(owned, AccountImport.parseSteamMinutes(ownedBody!!))
+            } else {
+                val recent = runCatching { AccountImport.parseSteamProfileGames(Trophies.get(profile)) }
+                    .onFailure { notes += "Steam: ${it.message}" }.getOrDefault(emptyList())
+                if (key == null) notes += "Steam: sem chave da API, só os jogos recentes do perfil aparecem."
+                found += AccountImport.fromSteam(recent)
+            }
         }
-        val owned = com.gamesbacklog.core.GameIdentity.Index(repo.allGames())
-        val missing = found.filter { g -> owned.find(com.gamesbacklog.core.GameRef(g.name, null)).isEmpty() }
-            .sortedWith(compareByDescending<AccountGame> { it.suggested }.thenBy { it.name.lowercase() })
-        AccountScan(missing, notes)
+        AccountScan(AccountImport.classify(found, repo.allGames()), notes)
     }
 
     /** Adds each game matched on IGDB (skipping ones the backlog already has), then finds and syncs its trophies. */
@@ -53,11 +55,15 @@ class AccountImporter(private val repo: BacklogRepository, private val psn: PsnS
         games.forEachIndexed { i, g ->
             onProgress(i)
             val match = runCatching { IgdbQueries.bestMatch(repo.search(g.name), g.name, null, g.platform) }.getOrNull()
-            if (repo.findOwned(match?.id, match?.name, g.name) != null) return@forEachIndexed
+            // A game picked from "parecidos" is added even if IGDB names it like the one already in the app.
+            val existing = repo.findOwned(match?.id, match?.name, g.name)
+            if (existing != null && (existing.platform == g.platform || g.group != com.gamesbacklog.core.ImportGroup.SIMILAR)) return@forEachIndexed
             runCatching {
                 repo.add(Game(title = match?.name ?: g.name, coverUrl = match?.coverUrl, platform = g.platform, platinumed = g.platinum, igdbId = match?.id))
             }.onSuccess { added++ } .onFailure { return@forEachIndexed }
-            val game = repo.findOwned(match?.id, match?.name ?: g.name) ?: return@forEachIndexed
+            val game = repo.allGames().filter { it.platform == g.platform }
+                .lastOrNull { com.gamesbacklog.core.GameIdentity.key(it.title) == com.gamesbacklog.core.GameIdentity.key(match?.name ?: g.name) }
+                ?: return@forEachIndexed
             runCatching { trophies.autoFind(game, repo, force = true) }
         }
         added

@@ -37,6 +37,7 @@ import com.gamesbacklog.app.LocalRepository
 import com.gamesbacklog.app.LocalSnackbar
 import com.gamesbacklog.app.data.AccountImporter
 import com.gamesbacklog.core.AccountGame
+import com.gamesbacklog.core.ImportGroup
 import kotlinx.coroutines.launch
 
 /** Ajustes → APIs e contas: find PSN/Steam games missing from the backlog and pick which to add. */
@@ -71,7 +72,7 @@ private fun AccountImportSheet(onDismiss: () -> Unit) {
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         runCatching { importer.scan() }
-            .onSuccess { s -> games = s.games; notes = s.notes; selected = s.games.filter { it.suggested }.toSet() }
+            .onSuccess { s -> games = s.games; notes = s.notes; selected = s.games.filter { it.group == ImportGroup.NEW }.toSet() }
             .onFailure { error = it.message ?: "Não foi possível ler as contas." }
     }
 
@@ -89,26 +90,38 @@ private fun AccountImportSheet(onDismiss: () -> Unit) {
                     Text("  $adding", style = MaterialTheme.typography.bodyMedium)
                 }
                 else -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${selected.size} de ${list.size} selecionados", modifier = Modifier.weight(1f))
-                        TextButton(onClick = { selected = if (selected.size == list.size) emptySet() else list.toSet() }) {
-                            Text(if (selected.size == list.size) "Nenhum" else "Todos")
-                        }
-                    }
-                    LazyColumn(Modifier.height(420.dp)) {
-                        items(list, key = { it.name + it.platform }) { g ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { selected = if (g in selected) selected - g else selected + g }.padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(checked = g in selected, onCheckedChange = { selected = if (it) selected + g else selected - g })
-                                Column(Modifier.weight(1f)) {
-                                    Text(g.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        g.source + if (g.platinum) " · platinado" else "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                    Text("${selected.size} de ${list.size} selecionados", style = MaterialTheme.typography.bodyMedium)
+                    LazyColumn(Modifier.height(440.dp)) {
+                        list.groupBy { it.group }.toSortedMap().forEach { (group, inGroup) ->
+                            item(key = "h_" + group.name) {
+                                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${group.title} (${inGroup.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        if (group.hint.isNotEmpty()) Text(group.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    val all = inGroup.all { it in selected }
+                                    TextButton(onClick = { selected = if (all) selected - inGroup.toSet() else selected + inGroup }) {
+                                        Text(if (all) "Nenhum" else "Todos")
+                                    }
+                                }
+                            }
+                            items(inGroup, key = { it.group.name + it.name + it.platform }) { g ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { selected = if (g in selected) selected - g else selected + g }.padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(checked = g in selected, onCheckedChange = { selected = if (it) selected + g else selected - g })
+                                    Column(Modifier.weight(1f)) {
+                                        Text(g.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            listOfNotNull(g.source, g.playedInfo, "platinado".takeIf { g.platinum }).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        g.similarTo?.let {
+                                            Text("Você tem: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                                        }
+                                    }
                                 }
                             }
                         }

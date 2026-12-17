@@ -26,6 +26,10 @@ data class PsnTitle(
     val total: Int,
     /** Whether the account read has this set's platinum (own titles only). */
     val earnedPlatinum: Boolean = false,
+    /** Trophies the account read has earned in this set (own titles only). */
+    val earnedCount: Int = 0,
+    /** Completion 0–100 of the account read. */
+    val progress: Int = 0,
 )
 
 class PsnException(message: String, val status: Int? = null) : Exception(message)
@@ -144,6 +148,8 @@ object Psn {
                 iconUrl = t.str("trophyTitleIconUrl"),
                 total = defined?.values?.sumOf { runCatching { it.jsonPrimitive.intOrNull ?: 0 }.getOrDefault(0) } ?: 0,
                 earnedPlatinum = ((t["earnedTrophies"] as? JsonObject)?.get("platinum")?.jsonPrimitive?.intOrNull ?: 0) > 0,
+                earnedCount = (t["earnedTrophies"] as? JsonObject)?.values?.sumOf { runCatching { it.jsonPrimitive.intOrNull ?: 0 }.getOrDefault(0) } ?: 0,
+                progress = t["progress"]?.jsonPrimitive?.intOrNull ?: 0,
             )
         }
 
